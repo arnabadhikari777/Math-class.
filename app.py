@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""MathMania Academy - entry point.
+"""Arnab Math Class - entry point.
 
 * Local:          python app.py
 * PythonAnywhere: the WSGI file does  ``from app import app as application``
