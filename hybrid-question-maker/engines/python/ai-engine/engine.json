@@ -1,0 +1,50 @@
+{
+  "name": "ai-engine",
+  "version": "0.2.0",
+  "language": "python",
+  "protocol_version": "1",
+  "operations": [
+    "describe",
+    "ping",
+    "understand_question",
+    "generate_questions",
+    "reason_math",
+    "verify_answer",
+    "list_models"
+  ],
+  "planned_operations": [],
+  "command": [
+    "python3",
+    "-m",
+    "ai_engine"
+  ],
+  "env": {
+    "PYTHONPATH": "src"
+  },
+  "timeout_ms": 180000,
+  "max_concurrency": 2,
+  "env_passthrough": [
+    "AI_PROVIDER",
+    "AI_FALLBACK_PROVIDERS",
+    "AI_TIMEOUT_S",
+    "AI_MAX_RETRIES",
+    "AI_RETRY_BASE_S",
+    "AI_MAX_OUTPUT_TOKENS",
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "GEMINI_API_KEY",
+    "COMPAT_API_KEY",
+    "AI_OPENAI_BASE_URL",
+    "AI_OPENAI_MODELS",
+    "AI_OPENAI_DEFAULT_MODEL",
+    "AI_ANTHROPIC_BASE_URL",
+    "AI_ANTHROPIC_MODELS",
+    "AI_ANTHROPIC_DEFAULT_MODEL",
+    "AI_GEMINI_BASE_URL",
+    "AI_GEMINI_MODELS",
+    "AI_GEMINI_DEFAULT_MODEL",
+    "AI_COMPAT_BASE_URL",
+    "AI_COMPAT_MODELS",
+    "AI_COMPAT_DEFAULT_MODEL"
+  ]
+}

@@ -1,0 +1,32 @@
+# Render Blueprint - Hybrid Question Maker backend (Go orchestrator + Python + C++ engines) as ONE Docker service.
+# STATUS: written in Phase 2, NOT yet deployed on Render (see docs/DEPLOYMENT.md "Verification status").
+# The old Flask service blueprint is kept as deployment/render.flask-legacy.yaml.
+# Repo layout: the Math Class project is the repository root; this project lives in hybrid-question-maker/, so the Docker
+# build context is that folder. Use:  Dashboard > New > Blueprint > pick this repo > blueprint path
+#   hybrid-question-maker/deployment/render.yaml
+services:
+  - type: web
+    name: hybrid-question-maker-api
+    runtime: docker
+    dockerContext: ./hybrid-question-maker
+    dockerfilePath: ./hybrid-question-maker/deployment/Dockerfile
+    healthCheckPath: /api/v1/health            # liveness only; MongoDB/engine problems show up on /api/v1/health/ready
+    autoDeploy: true
+    # plan: free works for demos (512 MB RAM, spins down after 15 min idle); use a paid plan for real OCR workloads
+    envVars:
+      - {key: HYBRID_ENV, value: production}
+      - {key: HYBRID_DATABASE_NAME, value: hybrid_question_maker}   # dedicated database, must start with "hybrid"
+      - {key: HYBRID_SECRET_KEY, generateValue: true}
+      - {key: INTERNAL_API_SECRET, generateValue: true}
+      - {key: HYBRID_MONGODB_URI, sync: false}        # paste in the dashboard (Atlas must allow Render's outbound IPs)
+      - {key: HYBRID_API_KEYS, sync: false}           # name:role:key,...  (role admin|user, keys >= 32 chars)
+      - {key: HYBRID_ALLOWED_ORIGINS, sync: false}    # https://<your-pages-project>.pages.dev
+      - {key: HYBRID_WORK_DIR, value: /data/work}     # temporary files; cleaned automatically after HYBRID_WORK_TTL_HOURS
+      - {key: HYBRID_MAX_JOBS, value: "1"}            # increase with RAM; each OCR job uses ~300-600 MB
+      - {key: HYBRID_PAGE_WORKERS, value: "1"}
+      # AI providers (optional; without them the offline "local" provider is used). Paste keys in the dashboard only.
+      - {key: AI_PROVIDER, value: local}
+      - {key: AI_FALLBACK_PROVIDERS, sync: false}
+      - {key: OPENAI_API_KEY, sync: false}
+      - {key: ANTHROPIC_API_KEY, sync: false}
+      - {key: GEMINI_API_KEY, sync: false}

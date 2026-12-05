@@ -1,0 +1,158 @@
+/** Shapes of the documented /api/v1 contract (see docs/API.md and shared/contracts). */
+export interface ApiErrorBody {
+  code: string;
+  message: string;
+  request_id: string | null;
+}
+export type ApiEnvelope<T> = { ok: true; data: T } | { ok: false; error: ApiErrorBody; data?: unknown };
+
+export interface HealthData {
+  status: string;
+  service: string;
+  api_version: string;
+  version: string;
+  time: string;
+}
+
+export type JobStatus = "queued" | "running" | "retrying" | "succeeded" | "failed" | "cancelled";
+export type PipelineName = "auto" | "normal_pdf" | "scanned_pdf" | "image" | "ai";
+
+export interface JobError {
+  code: string;
+  message: string;
+  retryable: boolean;
+  details?: Record<string, unknown>;
+}
+export interface JobStep {
+  name: string;
+  engine?: string;
+  operation?: string;
+  page?: number;
+  status: "pending" | "running" | "succeeded" | "failed" | "skipped";
+  attempts?: number;
+  done?: number;
+  total?: number;
+  duration_ms?: number;
+  warnings?: string[];
+  error?: JobError;
+}
+export interface OutputRef {
+  id: string;
+  kind: "image" | "json" | "file";
+  media_type?: string;
+  size_bytes?: number;
+  page?: number;
+  url: string;
+}
+export interface Job {
+  job_id: string;
+  status: JobStatus;
+  engine: string;
+  operation: string;
+  attempts: number;
+  created_at: string;
+  updated_at: string;
+  error?: JobError;
+  pipeline?: PipelineName;
+  progress?: { percent: number; stage: string; steps?: JobStep[] };
+  files?: { name: string; kind: "pdf" | "image"; size_bytes: number }[];
+  output_refs?: OutputRef[];
+  result?: Record<string, unknown>;
+  result_available: boolean;
+  warnings?: string[];
+  cancel_requested?: boolean;
+  retry_of?: string;
+  options?: Record<string, unknown>;
+}
+
+export interface EngineInfo {
+  name: string;
+  version: string;
+  language: string;
+  protocol_version: string;
+  operations: string[];
+  planned_operations: string[];
+  max_concurrency: number;
+  timeout_ms: number;
+  status: "ok" | "down" | "unknown";
+  latency_ms?: number;
+  error_code?: string;
+  checked_at?: string;
+}
+export interface EnginesData {
+  engines: EngineInfo[];
+  pipelines: { name: PipelineName; description: string }[];
+}
+
+export interface OcrWord {
+  text: string;
+  confidence: number;
+  uncertain: boolean;
+}
+export interface OcrLine {
+  id: string;
+  text: string;
+  confidence: number;
+  uncertain: boolean;
+  bbox: [number, number, number, number];
+  words?: OcrWord[];
+}
+export interface MathExpression {
+  id: string;
+  text: string;
+  latex: null;
+  status: "approximate" | "uncertain" | "unsupported";
+  reason: string;
+  confidence: number;
+  needs_review: true;
+  source: { image: string; bbox: number[]; crop_ref_id?: string };
+}
+export interface ContentPage {
+  file_index: number;
+  file_name: string;
+  page_number: number;
+  text: string;
+  text_source: "pdf_text" | "ocr" | "none" | "input";
+  classification?: string;
+  confidence?: number;
+  needs_review: boolean;
+  review_reasons?: string[];
+  uncertain_words?: number;
+  language?: string;
+  image_ref?: string;
+  lines?: OcrLine[];
+  math?: MathExpression[];
+  figures?: unknown[];
+  figure_crops?: string[];
+  error?: { step: string; code: string; message: string };
+}
+export interface AiResult {
+  understanding?: Record<string, unknown>;
+  operation?: string;
+  result?: Record<string, unknown>;
+  error?: { step: string; code: string; message: string };
+  validated: boolean;
+}
+export interface StructuredContent {
+  schema_version: 1;
+  job_id: string;
+  pipeline: PipelineName;
+  files: { index: number; name: string; kind: string; page_count: number }[];
+  pages: ContentPage[];
+  warnings: string[];
+  stats: Record<string, number>;
+  ai?: AiResult;
+}
+
+export interface JobOptions {
+  pipeline?: PipelineName;
+  pages?: number[];
+  languages?: string;
+  dpi?: number;
+  math?: boolean;
+  auto_orient?: boolean;
+  min_confidence?: number;
+  ai?: { operation: string; params?: Record<string, unknown> };
+  text?: string;
+  content_job_id?: string;
+}

@@ -1,0 +1,19 @@
+{
+  "name": "image-processing",
+  "version": "0.2.0",
+  "language": "cpp",
+  "protocol_version": "1",
+  "operations": [
+    "describe",
+    "ping",
+    "preprocess_image",
+    "crop_regions",
+    "detect_diagrams"
+  ],
+  "planned_operations": [],
+  "command": [
+    "./build/image_processing"
+  ],
+  "timeout_ms": 60000,
+  "max_concurrency": 2
+}

@@ -1,0 +1,10 @@
+{
+  "job_id": "job-0123456789ab", "status": "running", "engine": "orchestrator", "operation": "pipeline", "attempts": 1,
+  "created_at": "2026-12-04T10:00:00Z", "updated_at": "2026-12-04T10:00:05Z", "pipeline": "auto",
+  "progress": {"percent": 40, "stage": "ocr_pages:paper.pdf", "steps": [
+    {"name": "extract_text:paper.pdf", "engine": "pdf-extraction", "operation": "extract_text", "status": "succeeded", "attempts": 1, "duration_ms": 120},
+    {"name": "ocr_pages:paper.pdf", "engine": "ocr-engine", "operation": "recognize_text", "status": "running", "done": 1, "total": 3}]},
+  "files": [{"name": "paper.pdf", "kind": "pdf", "size_bytes": 12345}],
+  "output_refs": [{"id": "f1-page-0002", "kind": "image", "media_type": "image/png", "size_bytes": 5000, "page": 2, "url": "/api/v1/jobs/job-0123456789ab/files/f1-page-0002"}],
+  "result_available": false, "options": {"pipeline": "auto", "dpi": 250}
+}

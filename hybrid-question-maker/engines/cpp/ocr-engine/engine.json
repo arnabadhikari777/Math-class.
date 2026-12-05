@@ -1,0 +1,25 @@
+{
+  "name": "ocr-engine",
+  "version": "0.2.0",
+  "language": "cpp",
+  "protocol_version": "1",
+  "operations": [
+    "describe",
+    "ping",
+    "recognize_text",
+    "recognize_math"
+  ],
+  "planned_operations": [],
+  "command": [
+    "./build/ocr_engine"
+  ],
+  "timeout_ms": 120000,
+  "max_concurrency": 2,
+  "env": {
+    "OMP_THREAD_LIMIT": "1"
+  },
+  "env_passthrough": [
+    "TESSDATA_PREFIX",
+    "HQM_TESSDATA_DIR"
+  ]
+}

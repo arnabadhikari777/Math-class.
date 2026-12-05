@@ -1,0 +1,16 @@
+{
+  "en_lines": [
+    "Mathematics Class Test Paper",
+    "Question 1: Solve the equation 2x + 3 = 11.",
+    "Question 2: Find the area of a circle with radius 7 cm."
+  ],
+  "bn_lines": [
+    "গণিত ক্লাস পরীক্ষা",
+    "প্রশ্ন ১: সমীকরণটি সমাধান করো।",
+    "দুইটি সংখ্যার যোগফল ২০।"
+  ],
+  "math_lines": [
+    "x^2 + 5x + 6 = 0",
+    "Find x"
+  ]
+}

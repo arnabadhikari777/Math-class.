@@ -1,0 +1,22 @@
+# Build context is hybrid-question-maker/ (see deployment/Dockerfile). Keep it small and free of secrets.
+.env
+.env.*
+!.env.example
+**/.git
+**/node_modules
+**/build
+**/dist
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.venv
+**/work
+**/logs
+frontend
+backend
+docs
+**/*.sandbox.mod
+**/*.sandbox.sum
+**/tests
+shared/conformance
+shared/fixtures

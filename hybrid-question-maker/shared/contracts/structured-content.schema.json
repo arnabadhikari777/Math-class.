@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hqm.invalid/contracts/structured-content.schema.json",
+  "title": "Structured content (output of pipelines A-C, input of pipeline D)",
+  "type": "object",
+  "required": ["schema_version", "job_id", "pipeline", "files", "pages", "warnings", "stats"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "job_id": {"type": "string"},
+    "source_job_id": {"type": "string"},
+    "pipeline": {"enum": ["auto", "normal_pdf", "scanned_pdf", "image", "ai"]},
+    "files": {"type": "array", "items": {
+      "type": "object", "required": ["index", "name", "kind", "page_count"],
+      "properties": {"index": {"type": "integer"}, "name": {"type": "string"}, "kind": {"enum": ["pdf", "image", "text"]}, "page_count": {"type": "integer"}},
+      "additionalProperties": false}},
+    "pages": {"type": "array", "items": {"$ref": "#/$defs/page"}},
+    "warnings": {"type": "array", "items": {"type": "string"}},
+    "stats": {"type": "object", "additionalProperties": {"type": "integer"}},
+    "ai": {"$ref": "#/$defs/ai"}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "page": {
+      "type": "object",
+      "required": ["file_index", "file_name", "page_number", "text", "text_source", "needs_review"],
+      "properties": {
+        "file_index": {"type": "integer"}, "file_name": {"type": "string"}, "page_number": {"type": "integer", "minimum": 0},
+        "text": {"type": "string"},
+        "text_source": {"enum": ["pdf_text", "ocr", "none", "input"], "description": "where the text came from; \"none\" = nothing usable"},
+        "classification": {"type": "string"},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 100, "description": "OCR mean word confidence"},
+        "needs_review": {"type": "boolean"},
+        "review_reasons": {"type": "array", "items": {"type": "string"}},
+        "uncertain_words": {"type": "integer"},
+        "language": {"type": "string"},
+        "image_ref": {"type": "string", "description": "output_ref id of the rendered page image"},
+        "lines": {"type": "array", "description": "OCR lines with bbox and confidence (engine format)"},
+        "math": {"type": "array", "description": "recognize_math expressions: never verified, always needs_review"},
+        "figures": {"type": "array", "description": "figure regions in processed-image coordinates"},
+        "figure_crops": {"type": "array", "items": {"type": "string"}},
+        "error": {"$ref": "#/$defs/error"}
+      },
+      "additionalProperties": false
+    },
+    "error": {"type": "object", "required": ["step", "code", "message"], "properties": {"step": {"type": "string"}, "code": {"type": "string"}, "message": {"type": "string"}}, "additionalProperties": false},
+    "ai": {
+      "type": "object", "required": ["validated"],
+      "properties": {"understanding": {"type": "object"}, "operation": {"type": "string"}, "result": {"type": "object"}, "error": {"$ref": "#/$defs/error"}, "validated": {"type": "boolean"}},
+      "additionalProperties": false
+    }
+  }
+}

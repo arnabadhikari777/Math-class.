@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hqm.invalid/contracts/job.schema.json",
+  "title": "Job record (orchestrator -> API/frontend processing status)",
+  "description": "Phase 1.1 fields are required; the Phase 2 fields are additive and optional (API/protocol stay v1).",
+  "type": "object",
+  "required": ["job_id", "status", "engine", "operation", "attempts", "created_at", "updated_at"],
+  "properties": {
+    "job_id": {"type": "string", "pattern": "^[A-Za-z0-9._-]{8,64}$"},
+    "status": {"enum": ["queued", "running", "retrying", "succeeded", "failed", "cancelled"]},
+    "engine": {"type": "string", "description": "Engine name, or \"orchestrator\" for pipeline jobs"},
+    "operation": {"type": "string", "description": "Engine operation, or \"pipeline\" for pipeline jobs"},
+    "attempts": {"type": "integer", "minimum": 0},
+    "created_at": {"type": "string"},
+    "updated_at": {"type": "string"},
+    "error": {"$ref": "engine-response.schema.json#/properties/error"},
+    "pipeline": {"enum": ["auto", "normal_pdf", "scanned_pdf", "image", "ai"]},
+    "progress": {"$ref": "#/$defs/progress"},
+    "files": {"type": "array", "items": {"$ref": "#/$defs/file"}},
+    "output_refs": {"type": "array", "items": {"$ref": "#/$defs/output_ref"}},
+    "result": {"type": "object", "description": "Small summary (pipeline jobs) or the engine data (single-operation jobs)"},
+    "result_available": {"type": "boolean"},
+    "warnings": {"type": "array", "items": {"type": "string"}},
+    "cancel_requested": {"type": "boolean"},
+    "retry_of": {"type": "string"},
+    "options": {"type": "object"}
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "progress": {
+      "type": "object",
+      "required": ["percent", "stage"],
+      "properties": {
+        "percent": {"type": "integer", "minimum": 0, "maximum": 100},
+        "stage": {"type": "string"},
+        "steps": {"type": "array", "items": {"$ref": "#/$defs/step"}}
+      },
+      "additionalProperties": false
+    },
+    "step": {
+      "type": "object",
+      "required": ["name", "status"],
+      "properties": {
+        "name": {"type": "string"}, "engine": {"type": "string"}, "operation": {"type": "string"}, "page": {"type": "integer"},
+        "status": {"enum": ["pending", "running", "succeeded", "failed", "skipped"]},
+        "attempts": {"type": "integer"}, "done": {"type": "integer"}, "total": {"type": "integer"},
+        "started_at": {"type": "string"}, "finished_at": {"type": "string"}, "duration_ms": {"type": "number"},
+        "warnings": {"type": "array", "items": {"type": "string"}},
+        "error": {"$ref": "engine-response.schema.json#/properties/error"}
+      },
+      "additionalProperties": false
+    },
+    "file": {
+      "type": "object",
+      "required": ["name", "kind", "size_bytes"],
+      "properties": {"name": {"type": "string"}, "kind": {"enum": ["pdf", "image"]}, "size_bytes": {"type": "integer", "minimum": 0}},
+      "additionalProperties": false
+    },
+    "output_ref": {
+      "type": "object",
+      "required": ["id", "kind", "url"],
+      "properties": {
+        "id": {"type": "string", "maxLength": 64}, "kind": {"enum": ["image", "json", "file"]}, "media_type": {"type": "string"},
+        "size_bytes": {"type": "integer"}, "page": {"type": "integer"}, "url": {"type": "string"}
+      },
+      "additionalProperties": false
+    }
+  }
+}

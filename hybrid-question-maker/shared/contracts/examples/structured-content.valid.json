@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "job_id": "job-0123456789ab",
+  "pipeline": "auto",
+  "files": [{"index": 0, "name": "paper.pdf", "kind": "pdf", "page_count": 2}],
+  "pages": [
+    {"file_index": 0, "file_name": "paper.pdf", "page_number": 1, "text": "Question 1: Solve 2x + 3 = 11.", "text_source": "pdf_text", "classification": "text_layer_ok", "needs_review": false},
+    {"file_index": 0, "file_name": "paper.pdf", "page_number": 2, "text": "প্রশ্ন ১", "text_source": "ocr", "confidence": 82.5, "needs_review": true, "review_reasons": ["low_ocr_confidence"], "language": "ben+eng", "image_ref": "f1-page-0002"}
+  ],
+  "warnings": [],
+  "stats": {"pages": 2, "pdf_text_pages": 1, "ocr_pages": 1, "needs_review_pages": 1, "failed_pages": 0}
+}

@@ -1,0 +1,27 @@
+# Render Blueprint for the Phase 1 Flask API (health/readiness only; no business endpoints).
+# STATUS: reference/legacy. The approved target is the Go orchestrator (see docs/DEPLOYMENT.md);
+# do not extend this service with new features. It stays valid so Phase 1 keeps working.
+# Kept here (not in the repo root) so the existing repository root is untouched.
+# Use it either way:
+#   A) Dashboard > New > Blueprint > choose this repo and, if offered, the blueprint path
+#      hybrid-question-maker/deployment/render.yaml;  or
+#   B) Create the Web Service by hand with the same values (see docs/DEPLOYMENT.md).
+services:
+  - type: web
+    name: hybrid-question-maker-api
+    runtime: python
+    rootDir: hybrid-question-maker/backend          # only this folder is built/deployed
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn wsgi:app --bind 0.0.0.0:$PORT --workers ${WEB_CONCURRENCY:-2} --timeout 60 --access-logfile -
+    healthCheckPath: /api/v1/health                 # liveness only; MongoDB hiccups never restart the service
+    autoDeploy: true                                # with rootDir, only changes under it trigger a deploy
+    envVars:
+      - {key: PYTHON_VERSION, value: 3.12.3}
+      - {key: HYBRID_ENV, value: production}
+      - {key: HYBRID_DEPLOY_TARGET, value: render}
+      - {key: HYBRID_DATABASE_NAME, value: hybrid_question_maker}
+      - {key: HYBRID_SECRET_KEY, generateValue: true}
+      - {key: INTERNAL_API_SECRET, generateValue: true}
+      - {key: HYBRID_MONGODB_URI, sync: false}      # paste in dashboard
+      - {key: HYBRID_API_BASE_URL, sync: false}     # https://<service>.onrender.com
+      - {key: HYBRID_ALLOWED_ORIGINS, sync: false}  # https://<frontend-host>

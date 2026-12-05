@@ -1,0 +1,24 @@
+{
+  "name": "pdf-extraction",
+  "version": "0.2.0",
+  "language": "python",
+  "protocol_version": "1",
+  "operations": [
+    "describe",
+    "ping",
+    "extract_text",
+    "extract_pages",
+    "extract_images"
+  ],
+  "planned_operations": [],
+  "command": [
+    "python3",
+    "-m",
+    "pdf_extraction"
+  ],
+  "env": {
+    "PYTHONPATH": "src"
+  },
+  "timeout_ms": 120000,
+  "max_concurrency": 2
+}

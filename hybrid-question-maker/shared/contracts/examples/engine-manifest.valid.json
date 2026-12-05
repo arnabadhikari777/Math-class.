@@ -1,0 +1,1 @@
+{"name":"example","version":"0.1.0","language":"python","protocol_version":"1","operations":["describe","ping"],"planned_operations":["extract_text"],"command":["python3","-m","example"],"env":{"PYTHONPATH":"src"},"timeout_ms":30000,"max_concurrency":2}

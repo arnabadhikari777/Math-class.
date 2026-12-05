@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hqm.invalid/contracts/engine-request.schema.json",
+  "title": "Engine request (one JSON object per line on stdin)",
+  "type": "object",
+  "required": ["protocol_version", "request_id", "job_id", "operation"],
+  "properties": {
+    "protocol_version": {"const": "1"},
+    "request_id": {"$ref": "#/$defs/id"},
+    "job_id": {"$ref": "#/$defs/id"},
+    "operation": {"$ref": "#/$defs/operation"},
+    "input": {
+      "type": "object",
+      "properties": {
+        "refs": {"type": "array", "items": {"$ref": "#/$defs/ref"}},
+        "params": {"type": "object"}
+      },
+      "additionalProperties": false
+    },
+    "limits": {
+      "type": "object",
+      "properties": {"timeout_ms": {"type": "integer", "minimum": 1}},
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "id": {"type": "string", "pattern": "^[A-Za-z0-9._-]{8,64}$"},
+    "operation": {"type": "string", "pattern": "^[a-z][a-z0-9_]{1,63}$"},
+    "ref": {
+      "description": "Large data is passed by reference, never inline. 'file' paths are relative to the shared work directory.",
+      "type": "object",
+      "required": ["id", "kind"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 64},
+        "kind": {"enum": ["file", "inline", "job_output"]},
+        "path": {"type": "string", "minLength": 1},
+        "data": {"type": "string", "maxLength": 1048576},
+        "job_id": {"$ref": "#/$defs/id"},
+        "media_type": {"type": "string"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "size_bytes": {"type": "integer", "minimum": 0}
+      },
+      "allOf": [
+        {"if": {"properties": {"kind": {"const": "file"}}}, "then": {"required": ["path"]}},
+        {"if": {"properties": {"kind": {"const": "inline"}}}, "then": {"required": ["data"]}},
+        {"if": {"properties": {"kind": {"const": "job_output"}}}, "then": {"required": ["job_id"]}}
+      ],
+      "additionalProperties": false
+    }
+  }
+}

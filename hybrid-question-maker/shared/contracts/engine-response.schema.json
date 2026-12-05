@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hqm.invalid/contracts/engine-response.schema.json",
+  "title": "Engine response (exactly one JSON object per request, one line on stdout)",
+  "description": "Same ok/data/error semantics as envelope.schema.json, extended with engine identity, status and metadata.",
+  "type": "object",
+  "required": ["protocol_version", "request_id", "job_id", "engine", "operation", "status", "ok"],
+  "properties": {
+    "protocol_version": {"const": "1"},
+    "request_id": {"type": ["string", "null"]},
+    "job_id": {"type": ["string", "null"]},
+    "engine": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {"name": {"type": "string", "minLength": 1}, "version": {"type": "string", "minLength": 1}},
+      "additionalProperties": false
+    },
+    "operation": {"type": ["string", "null"]},
+    "status": {"enum": ["succeeded", "failed"]},
+    "ok": {"type": "boolean", "description": "true exactly when status is succeeded"},
+    "data": {},
+    "output_refs": {"type": "array", "items": {"$ref": "engine-request.schema.json#/$defs/ref"}},
+    "error": {
+      "type": "object",
+      "required": ["code", "message", "retryable"],
+      "properties": {
+        "code": {"type": "string", "pattern": "^[a-z][a-z0-9_]*$"},
+        "message": {"type": "string"},
+        "retryable": {"type": "boolean"},
+        "details": {"type": "object"}
+      },
+      "additionalProperties": false
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "started_at": {"type": "string"},
+        "duration_ms": {"type": "number", "minimum": 0},
+        "warnings": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  },
+  "allOf": [
+    {"if": {"properties": {"status": {"const": "succeeded"}}}, "then": {"properties": {"ok": {"const": true}}, "not": {"required": ["error"]}}},
+    {"if": {"properties": {"status": {"const": "failed"}}}, "then": {"properties": {"ok": {"const": false}}, "required": ["error"]}}
+  ],
+  "additionalProperties": false
+}

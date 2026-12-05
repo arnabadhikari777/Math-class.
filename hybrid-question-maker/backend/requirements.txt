@@ -1,0 +1,10 @@
+# Hybrid Question Maker - backend (API only)
+# Own dependency file: install it in its OWN virtualenv / Render service.
+# Flask, Werkzeug and python-dotenv use the SAME pins as the Math Class
+# requirements.txt, so even a shared virtualenv cannot conflict.
+Flask==3.0.3
+Werkzeug==3.0.3
+python-dotenv==1.0.1
+pymongo==4.20.2
+dnspython==2.9.2        # needed for mongodb+srv:// (MongoDB Atlas) URIs
+gunicorn==27.0.1        # production server (Render / Linux)

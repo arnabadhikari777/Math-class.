@@ -1,0 +1,47 @@
+# Hybrid Question Maker - local ignore rules (the repo-root .gitignore is untouched)
+# Secrets: only .env.example is committed.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs, temp and runtime data are separate from Math Class and never committed
+logs/
+tmp/
+data/
+*.log
+*.tmp
+
+# Python / tooling
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+
+# Build outputs - never commit binaries or generated files (Go / C++ / TypeScript)
+build/
+bin/
+dist/
+node_modules/
+*.exe
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.dll
+CMakeCache.txt
+CMakeFiles/
+
+# Phase 2 build/runtime artifacts
+**/build/
+**/dist/
+**/node_modules/
+**/__pycache__/
+**/.pytest_cache/
+**/.venv/
+work/
+engines/go/backend-orchestrator/bin/
