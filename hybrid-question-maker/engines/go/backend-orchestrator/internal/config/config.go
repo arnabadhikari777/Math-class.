@@ -49,6 +49,8 @@ type Config struct {
 	EngineRetries  int
 	LogLevel       string
 	UseMemoryStore bool
+	// RequiredEngines must all be installed and answering for /api/v1/health/ready to report "ready".
+	RequiredEngines []string
 }
 
 func (c Config) Production() bool { return c.Env == "production" }
@@ -66,7 +68,7 @@ func (p *problems) add(f string, a ...any) { *p = append(*p, fmt.Sprintf(f, a...
 func Load(env func(string) string) (Config, error) {
 	get := func(k string) string { return strings.TrimSpace(env(k)) }
 	var pr problems
-	c := Config{Env: strings.ToLower(get("HYBRID_ENV"))}
+	c := Config{Env: strings.ToLower(get("HYBRID_ENV")), RequiredEngines: []string{"pdf-extraction", "ai-engine", "ocr-engine", "image-processing"}}
 	if c.Env == "" {
 		c.Env = "production"
 	}
@@ -108,6 +110,8 @@ func Load(env func(string) string) (Config, error) {
 		pr.add("HYBRID_MONGODB_URI is missing (required; set HYBRID_STORE=memory for local development without MongoDB)")
 	case !strings.HasPrefix(c.MongoURI, "mongodb://") && !strings.HasPrefix(c.MongoURI, "mongodb+srv://"):
 		pr.add("HYBRID_MONGODB_URI must start with mongodb:// or mongodb+srv://")
+	case hasPlaceholder(c.MongoURI):
+		pr.add("HYBRID_MONGODB_URI still contains a placeholder (<...>, USERNAME, PASSWORD or CLUSTER): paste your real Atlas connection string with the real database user and password (no < > brackets)")
 	}
 	if !c.UseMemoryStore {
 		if c.DatabaseName == "" {
@@ -163,6 +167,21 @@ func Load(env func(string) string) (Config, error) {
 		return c, errors.New("invalid configuration:\n - " + strings.Join(pr, "\n - "))
 	}
 	return c, nil
+}
+
+// hasPlaceholder spots connection strings copied from documentation or from Atlas without filling them in
+// (Atlas shows <db_password>; a real password never contains a raw < or >, they must be percent-encoded).
+func hasPlaceholder(uri string) bool {
+	if strings.ContainsAny(uri, "<>") {
+		return true
+	}
+	up := strings.ToUpper(uri)
+	for _, w := range []string{"USERNAME:PASSWORD", "YOUR_PASSWORD", "YOUR-PASSWORD", "YOUR_CLUSTER"} {
+		if strings.Contains(up, w) {
+			return true
+		}
+	}
+	return false
 }
 
 func intIn(raw string, def, lo, hi int, name string, pr *problems) int {

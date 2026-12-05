@@ -1,5 +1,6 @@
 # Render Blueprint - Hybrid Question Maker backend (Go orchestrator + Python + C++ engines) as ONE Docker service.
-# STATUS: written in Phase 2, NOT yet deployed on Render (see docs/DEPLOYMENT.md "Verification status").
+# STATUS: NOT yet deployed on Render. Easiest route is the manual Docker Web Service described in DEPLOYMENT_GUIDE_BN.md
+# (Render expects a Blueprint file named render.yaml in the repository ROOT; this one lives in a sub-folder, so copy it there only if you want a Blueprint).
 # The old Flask service blueprint is kept as deployment/render.flask-legacy.yaml.
 # Repo layout: the Math Class project is the repository root; this project lives in hybrid-question-maker/, so the Docker
 # build context is that folder. Use:  Dashboard > New > Blueprint > pick this repo > blueprint path
@@ -12,7 +13,7 @@ services:
     dockerfilePath: ./hybrid-question-maker/deployment/Dockerfile
     healthCheckPath: /api/v1/health            # liveness only; MongoDB/engine problems show up on /api/v1/health/ready
     autoDeploy: true
-    # plan: free works for demos (512 MB RAM, spins down after 15 min idle); use a paid plan for real OCR workloads
+    plan: free                                 # set explicitly (Blueprint default is not guaranteed): 512 MB RAM, spins down after 15 min idle; choose a paid plan for real OCR workloads
     envVars:
       - {key: HYBRID_ENV, value: production}
       - {key: HYBRID_DATABASE_NAME, value: hybrid_question_maker}   # dedicated database, must start with "hybrid"

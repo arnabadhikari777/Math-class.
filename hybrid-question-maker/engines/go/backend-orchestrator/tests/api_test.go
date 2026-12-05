@@ -326,3 +326,15 @@ func TestResultJSONIsValidEnvelope(t *testing.T) {
 		t.Fatalf("%d %s", r.Status, r.Raw)
 	}
 }
+
+func TestReadinessFailsWhenARequiredEngineIsNotInstalled(t *testing.T) {
+	e := helperEnv(t, "ok", nil, func(c *config.Config) { c.RequiredEngines = []string{"helper-engine", "ocr-engine"} })
+	rd := e.get("/api/v1/health/ready", "")
+	if rd.Status != 503 || rd.data()["status"] != "degraded" || !strings.Contains(string(rd.Raw), "ocr-engine (not installed)") {
+		t.Fatalf("a missing required engine must make readiness fail: %d %s", rd.Status, rd.Raw)
+	}
+	ok := helperEnv(t, "ok", nil, func(c *config.Config) { c.RequiredEngines = []string{"helper-engine"} })
+	if rd := ok.get("/api/v1/health/ready", ""); rd.Status != 200 {
+		t.Fatalf("%d %s", rd.Status, rd.Raw)
+	}
+}

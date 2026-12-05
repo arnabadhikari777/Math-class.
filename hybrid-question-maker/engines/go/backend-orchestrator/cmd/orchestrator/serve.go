@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -54,6 +55,10 @@ func serve(enginesFlag string, stderr io.Writer) int {
 		log.Warn("using the in-memory job store: jobs are lost on restart (development only)")
 		store = jobs.NewMemory()
 	} else {
+		if err := jobs.ValidateURI(cfg.MongoURI); err != nil { // typo in the URI: say so at once, do not retry
+			fmt.Fprintln(stderr, "invalid configuration:\n - "+err.Error()+"\n   (a password with special characters such as @ : / ? # must be URL-encoded, e.g. @ becomes %40)")
+			return 2
+		}
 		var m *jobs.Mongo
 		for attempt := 1; ; attempt++ {
 			ctx, cancel := context.WithTimeout(context.Background(), cfg.MongoTimeout+5*time.Second)
@@ -62,11 +67,11 @@ func serve(enginesFlag string, stderr io.Writer) int {
 			if err == nil || attempt >= 6 {
 				break
 			}
-			log.Warn("MongoDB not reachable yet, retrying", "attempt", attempt, "error", err.Error())
+			log.Warn("MongoDB not reachable yet, retrying", "attempt", attempt, "error", err.Error(), "hint", mongoHint(err))
 			time.Sleep(time.Duration(attempt) * 2 * time.Second)
 		}
 		if err != nil {
-			log.Error("MongoDB initialisation failed", "error", err.Error())
+			log.Error("MongoDB initialisation failed", "error", err.Error(), "hint", mongoHint(err))
 			return 1
 		}
 		defer m.Close(context.Background())
@@ -116,4 +121,20 @@ func serve(enginesFlag string, stderr io.Writer) int {
 	_ = srv.Shutdown(ctx)
 	svc.Shutdown(ctx)
 	return 0
+}
+
+// mongoHint turns a MongoDB error into a short, secret-free hint for the operator (what to check in Atlas / Render).
+func mongoHint(err error) string {
+	m := strings.ToLower(err.Error())
+	switch {
+	case strings.Contains(m, "auth") || strings.Contains(m, "scram") || strings.Contains(m, "credential"):
+		return "authentication failed: check the Atlas Database User name and password in HYBRID_MONGODB_URI (URL-encode special characters in the password)"
+	case strings.Contains(m, "no such host") || strings.Contains(m, "lookup") || strings.Contains(m, "dns"):
+		return "host name not found: check the cluster address in HYBRID_MONGODB_URI (copy it again from Atlas > Connect)"
+	case strings.Contains(m, "server selection") || strings.Contains(m, "timeout") || strings.Contains(m, "deadline") || strings.Contains(m, "connection refused") || strings.Contains(m, "i/o timeout"):
+		return "MongoDB is not reachable: in Atlas > Network Access allow the Render service (0.0.0.0/0 for a quick start, or Render's outbound IPs), and make sure the cluster is running"
+	case strings.Contains(m, "does not belong") || strings.Contains(m, "dedicated database"):
+		return "use a dedicated database name that starts with 'hybrid' (HYBRID_DATABASE_NAME)"
+	}
+	return "see docs: DEPLOYMENT_GUIDE_BN.md"
 }

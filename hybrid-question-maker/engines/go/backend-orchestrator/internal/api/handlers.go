@@ -58,10 +58,18 @@ func (s *Server) readiness(w http.ResponseWriter, r *http.Request, _ map[string]
 	}
 	engines := s.health.check(ctx, false)
 	engOK, down := true, []string{}
+	present := map[string]bool{}
 	for _, e := range engines {
+		present[e.Name] = true
 		if e.Status != "ok" {
 			engOK = false
 			down = append(down, e.Name)
+		}
+	}
+	for _, name := range s.cfg.RequiredEngines { // an engine whose manifest is missing from the image must not look "ready"
+		if !present[name] {
+			engOK = false
+			down = append(down, name+" (not installed)")
 		}
 	}
 	checks := map[string]any{"database": dbCheck, "database_init": map[string]any{"status": s.dbInit},

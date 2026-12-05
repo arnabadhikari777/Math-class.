@@ -18,7 +18,7 @@ database, logs and deployment. Nothing in Math Class imports, reads or depends o
 - **Phase 1** (done): Flask API foundation (config, health, MongoDB isolation, logging, tests). Kept as the compatibility reference.
 - **Phase 1.1** (done): multi-language architecture and the JSON Lines engine protocol.
 - **Phase 2** (this): all planned engine operations, the Go HTTP orchestrator with MongoDB persistence, pipelines A-D, a working TypeScript frontend, Docker/Render/Cloudflare deployment files.
-  Exact status, test results, known limitations and bugs: **`docs/PHASE2_REPORT.md`**. Quick start: `docs/INSTALL.md`; API: `docs/API.md`; engines: `docs/ENGINE_OPERATIONS.md`.
+  Exact status, test results, known limitations and bugs: **`docs/PHASE2_REPORT.md`**. Deploying to Render + MongoDB Atlas (Bengali, step by step): **`DEPLOYMENT_GUIDE_BN.md`**; audit: `docs/DEPLOYMENT_AUDIT.md`. Quick start: `docs/INSTALL.md`; API: `docs/API.md`; engines: `docs/ENGINE_OPERATIONS.md`.
   Not started (later phases): question editor, approval dashboard, Math Class integration, question-bank management.
 
 ## Layout

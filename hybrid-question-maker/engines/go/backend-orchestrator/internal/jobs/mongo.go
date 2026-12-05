@@ -50,6 +50,18 @@ func ConnectMongo(ctx context.Context, uri, dbName string, timeout time.Duration
 	return m, nil
 }
 
+// ValidateURI checks the connection string without touching the network, so a typo is reported at once instead of
+// after several connection retries. The returned message never contains the URI (it holds the password).
+func ValidateURI(uri string) error {
+	// mongodb+srv:// would make the driver do a DNS lookup while parsing; a DNS hiccup is not a typo, so the syntax
+	// (user info, host, options) is checked on the plain mongodb:// form and the real lookup happens when connecting.
+	plain := strings.Replace(uri, "mongodb+srv://", "mongodb://", 1)
+	if err := options.Client().ApplyURI(plain).Validate(); err != nil {
+		return fmt.Errorf("HYBRID_MONGODB_URI is not a valid MongoDB connection string: %w", sanitize(sanitize(err, uri), plain))
+	}
+	return nil
+}
+
 // sanitize removes the connection string (which holds credentials) from driver errors.
 func sanitize(err error, uri string) error {
 	msg := err.Error()

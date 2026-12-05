@@ -153,3 +153,49 @@ func TestMemoryStoreContract(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+func TestConfigRejectsMongoPlaceholdersAndKeepsRealUris(t *testing.T) {
+	bad := []string{
+		"mongodb+srv://myUser:<db_password>@cluster0.abcde.mongodb.net/",
+		"mongodb+srv://USERNAME:PASSWORD@CLUSTER.mongodb.net/",
+		"mongodb+srv://alice:secret@cluster.mongodb.net/?appName=<name>",
+	}
+	for _, uri := range bad {
+		m := goodProd()
+		m["HYBRID_MONGODB_URI"] = uri
+		_, err := config.Load(envOf(m))
+		if err == nil || !strings.Contains(err.Error(), "placeholder") {
+			t.Errorf("%q: expected a placeholder error, got %v", uri, err)
+			continue
+		}
+		if strings.Contains(err.Error(), "secret") || strings.Contains(err.Error(), "db_password") {
+			t.Errorf("error repeats part of the URI: %v", err)
+		}
+	}
+	for _, uri := range []string{"mongodb://root:password@localhost:27017/", "mongodb+srv://alice:p%40ss%3Aw0rd@cluster0.abcde.mongodb.net/?retryWrites=true&w=majority"} {
+		m := goodProd()
+		m["HYBRID_MONGODB_URI"] = uri
+		if _, err := config.Load(envOf(m)); err != nil {
+			t.Errorf("%q should be accepted: %v", uri, err)
+		}
+	}
+	if c, _ := config.Load(envOf(goodProd())); len(c.RequiredEngines) != 4 {
+		t.Fatalf("the four approved engines must be required: %v", c.RequiredEngines)
+	}
+}
+
+func TestValidateURIReportsTypoWithoutLeakingPassword(t *testing.T) {
+	if err := jobs.ValidateURI("mongodb+srv://alice:p%40ss@cluster0.abcde.mongodb.net/?retryWrites=true"); err != nil {
+		t.Fatalf("valid URI rejected: %v", err)
+	}
+	for _, uri := range []string{"mongodb://alice:Sup3r@Secret@host.example.net/", "mongodb://alice:Sup3rSecret@host.example.net:notaport/"} {
+		err := jobs.ValidateURI(uri)
+		if err == nil {
+			t.Errorf("%q: expected an error", uri)
+			continue
+		}
+		if strings.Contains(err.Error(), "Sup3r") {
+			t.Errorf("error leaks the password: %v", err)
+		}
+	}
+}

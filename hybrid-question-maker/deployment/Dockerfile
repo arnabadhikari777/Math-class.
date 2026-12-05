@@ -20,10 +20,14 @@ RUN set -eux; for e in image-processing ocr-engine; do \
       cmake --build engines/cpp/$e/build --parallel "$(nproc)" --target "$(echo $e | tr - _)"; \
     done
 
-# Go orchestrator (official MongoDB Go driver). go.sum is created here if it was not committed.
+# Go orchestrator (official MongoDB Go driver).
+# `go mod tidy` ALWAYS runs here: it downloads the modules and (re)writes go.mod/go.sum with hashes verified against
+# sum.golang.org. A committed go.sum is therefore optional - and a stale or wrong one can no longer break the build.
+# GOTOOLCHAIN=local: never download another Go toolchain during the build (Ubuntu 24.04 ships Go 1.22).
 COPY engines/go ./engines/go
 WORKDIR /src/engines/go/backend-orchestrator
-RUN set -eux; [ -f go.sum ] || go mod tidy; \
+ENV GOTOOLCHAIN=local
+RUN set -eux; go mod tidy; \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/orchestrator ./cmd/orchestrator
 
 # ---------------------------------------------------------------- runtime stage
