@@ -13,6 +13,7 @@ because the Flask server makes ZERO outbound network requests:
 
 import hashlib
 import hmac
+import secrets
 import time
 from urllib.parse import urlencode, urlparse
 
@@ -192,3 +193,76 @@ def consume_hosted_token(conn, token, email, purpose):
     )
     conn.commit()
     return True
+
+
+def create_hosted_reset_ticket(conn, email, ttl_seconds=600):
+    """Create a DB-backed single-use password-reset ticket (survives PWA <-> Custom Tab)."""
+    clean_email = (email or "").strip().lower()
+    raw_ticket = secrets.token_urlsafe(32)
+    ticket_hash = "es_rt_" + hashlib.sha256(raw_ticket.encode("utf-8")).hexdigest()[:48]
+    now_ts = int(time.time())
+    exp_ts = now_ts + int(ttl_seconds)
+    # Invalidate older unused hosted reset tickets for this email
+    conn.execute(
+        "UPDATE otp_codes SET is_used=1 WHERE email=? AND purpose='hosted_reset_ticket' AND is_used=0",
+        (clean_email,),
+    )
+    conn.execute(
+        """INSERT INTO otp_codes (email, otp_code, purpose, created_at, expires_at, is_used, attempts)
+           VALUES (?,?,?,?,?,0,0)""",
+        (clean_email, ticket_hash, "hosted_reset_ticket", str(now_ts), str(exp_ts)),
+    )
+    conn.commit()
+    return raw_ticket
+
+
+def peek_hosted_reset_ticket(conn, raw_ticket):
+    """Return verified email for a valid, unused, unexpired reset ticket (or None)."""
+    tok = (raw_ticket or "").strip()
+    if not tok:
+        return None
+    ticket_hash = "es_rt_" + hashlib.sha256(tok.encode("utf-8")).hexdigest()[:48]
+    row = conn.execute(
+        """SELECT email, expires_at FROM otp_codes
+           WHERE otp_code=? AND purpose='hosted_reset_ticket' AND is_used=0
+           ORDER BY id DESC LIMIT 1""",
+        (ticket_hash,),
+    ).fetchone()
+    if row is None:
+        return None
+    try:
+        if int(row["expires_at"]) < int(time.time()):
+            return None
+    except (TypeError, ValueError):
+        return None
+    return (row["email"] or "").strip().lower() or None
+
+
+def consume_hosted_reset_ticket(conn, raw_ticket, expected_email):
+    """Atomically consume a valid reset ticket for expected_email. Returns bool."""
+    tok = (raw_ticket or "").strip()
+    clean_email = (expected_email or "").strip().lower()
+    if not tok or not clean_email:
+        return False
+    ticket_hash = "es_rt_" + hashlib.sha256(tok.encode("utf-8")).hexdigest()[:48]
+    row = conn.execute(
+        """SELECT id, email, expires_at FROM otp_codes
+           WHERE otp_code=? AND purpose='hosted_reset_ticket' AND is_used=0
+           ORDER BY id DESC LIMIT 1""",
+        (ticket_hash,),
+    ).fetchone()
+    if row is None:
+        return False
+    if (row["email"] or "").strip().lower() != clean_email:
+        return False
+    try:
+        if int(row["expires_at"]) < int(time.time()):
+            return False
+    except (TypeError, ValueError):
+        return False
+    cur = conn.execute(
+        "UPDATE otp_codes SET is_used=1 WHERE id=? AND is_used=0",
+        (row["id"],),
+    )
+    conn.commit()
+    return cur.rowcount == 1
