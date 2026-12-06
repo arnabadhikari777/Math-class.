@@ -2,19 +2,54 @@
 """Login, logout, registration, OTP verification and password reset (students + teacher)."""
 
 import hashlib
+import time
 from datetime import datetime
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from flask import flash, redirect, render_template, request, session, url_for
+from flask import Response, flash, redirect, render_template, request, session, url_for
 
-from backend.config import EMAIL_RE, EMAIL_SENDER_NAME, RESET_COOLDOWN_SECONDS, RESET_EMAIL_PER_HOUR, SITE_NAME
+from backend.config import (
+    EMAIL_RE,
+    EMAIL_SENDER_NAME,
+    RESET_COOLDOWN_SECONDS,
+    RESET_EMAIL_PER_HOUR,
+    SITE_NAME,
+    SYNC_VERIFY_TOKEN,
+)
 from backend.core import app
 from backend.db.connection import get_db
 from backend.middleware.auth import revoke_current_session, start_session
 from backend.middleware.rate_limit import _bucket_ok, rate_limit
 from backend.services.activity_service import log_activity
+from backend.services.email_sender_otp import (
+    build_hosted_start_url,
+    consume_hosted_token,
+    is_hosted_otp_enabled,
+    verify_hosted_callback,
+)
 from backend.services.email_service import _send_email_async
 from backend.services.otp_service import create_and_send_otp, verify_otp_code
+
+
+def _hosted_callback_url():
+    return url_for("otp_hosted_callback", _external=True)
+
+
+def _redirect_hosted_otp(email, purpose):
+    return redirect(build_hosted_start_url(email, purpose, _hosted_callback_url()))
+
+
+def _has_verified_reset_session(email):
+    verified_email = (session.get("reset_verified_email") or "").strip().lower()
+    exp = int(session.get("reset_verified_exp") or 0)
+    return bool(email and verified_email == email and exp >= int(time.time()))
+
+
+@app.route("/.well-known/sync-verify.txt")
+def sync_verify_well_known():
+    if not SYNC_VERIFY_TOKEN:
+        return Response("Not configured", status=404, mimetype="text/plain")
+    return Response(SYNC_VERIFY_TOKEN, status=200, mimetype="text/plain")
 from backend.services.teacher_auth_service import check_teacher_credentials
 from backend.utils.validators import normalize_mobile, validate_password_strength
 from backend.utils.timeutil import now_ist_iso
@@ -78,6 +113,8 @@ def register():
                 assign_username(conn, existing["id"], name)    # no-op when it already has one
             conn.commit()
         session["pending_email"] = email
+        if is_hosted_otp_enabled():
+            return _redirect_hosted_otp(email, "register")
         ok, msg, _ = create_and_send_otp(email, purpose="registration")
         flash(msg, "success" if ok else "error")
         return redirect(url_for("verify_otp"))
@@ -91,6 +128,8 @@ def verify_otp():
     if not email:
         flash("Please complete registration first.", "error")
         return redirect(url_for("register"))
+    if is_hosted_otp_enabled() and request.method == "GET":
+        return _redirect_hosted_otp(email, "register")
     if request.method == "POST":
         entered_code = request.form.get("otp_code", "")
         ok, msg = verify_otp_code(email, entered_code, purpose="registration")
@@ -112,9 +151,64 @@ def resend_otp():
     email = session.get("pending_email")
     if not email:
         return redirect(url_for("register"))
+    if is_hosted_otp_enabled():
+        return _redirect_hosted_otp(email, "register")
     ok, msg, _ = create_and_send_otp(email, purpose="registration")
     flash(msg, "success" if ok else "error")
     return redirect(url_for("verify_otp"))
+
+
+@app.route("/auth/otp-callback", methods=["GET"])
+def otp_hosted_callback():
+    """Zero-Proxy callback from Email Sender's hosted verify.html page."""
+    token = request.args.get("token", "")
+    email = request.args.get("email", "")
+    purpose = request.args.get("purpose", "")
+    exp = request.args.get("exp", "")
+    sig = request.args.get("sig", "")
+
+    ok, msg, data = verify_hosted_callback(
+        token=token,
+        email=email,
+        purpose=purpose,
+        exp=exp,
+        sig=sig,
+    )
+    if not ok or not data:
+        flash(msg, "error")
+        return redirect(url_for("login"))
+
+    verified_email = data["email"]
+    verified_purpose = data["purpose"]
+
+    with get_db() as conn:
+        if not consume_hosted_token(conn, data["token"], verified_email, verified_purpose):
+            flash("This verification link was already used. Please request a new OTP.", "error")
+            return redirect(url_for("login"))
+
+        if verified_purpose == "register":
+            conn.execute("UPDATE students SET is_verified=1 WHERE email=?", (verified_email,))
+            conn.commit()
+            session.pop("pending_email", None)
+            flash("Account verified! You can now log in.", "success")
+            return redirect(url_for("login"))
+
+        if verified_purpose == "forgot_password":
+            student = conn.execute(
+                "SELECT id FROM students WHERE email=? AND is_verified=1 AND is_blocked=0",
+                (verified_email,),
+            ).fetchone()
+            if student is None:
+                flash("Account not eligible for password reset.", "error")
+                return redirect(url_for("forgot_password"))
+            session["reset_email"] = verified_email
+            session["reset_verified_email"] = verified_email
+            session["reset_verified_exp"] = int(time.time()) + 600
+            flash("OTP verified! Now choose your new password.", "success")
+            return redirect(url_for("reset_password"))
+
+    flash("Verification complete.", "success")
+    return redirect(url_for("login"))
 
 
 # Forgot password (email OTP only)
@@ -150,6 +244,26 @@ def forgot_password():
         if not EMAIL_RE.match(email):
             flash("Please enter a valid email address.", "error")
             return redirect(url_for("forgot_password"))
+        if is_hosted_otp_enabled():
+            h = hashlib.sha256(email.encode("utf-8")).hexdigest()[:32]
+            if not _bucket_ok(f"forgot_cd:{h}", 1, RESET_COOLDOWN_SECONDS):
+                flash(f"Please wait {RESET_COOLDOWN_SECONDS} seconds before requesting another OTP.", "error")
+                return redirect(url_for("forgot_password"))
+            if not _bucket_ok(f"forgot_hr:{h}", RESET_EMAIL_PER_HOUR, 3600):
+                flash("Too many OTP requests for this email. Please try again after an hour.", "error")
+                return redirect(url_for("forgot_password"))
+            with get_db() as conn:
+                student = conn.execute(
+                    "SELECT is_verified, is_blocked FROM students WHERE email=?",
+                    (email,),
+                ).fetchone()
+            session["reset_email"] = email
+            session.pop("reset_verified_email", None)
+            session.pop("reset_verified_exp", None)
+            if student and student["is_verified"] == 1 and not student["is_blocked"]:
+                return _redirect_hosted_otp(email, "forgot_password")
+            flash(RESET_GENERIC_MSG, "success")
+            return redirect(url_for("forgot_password"))
         ok, msg = _request_password_reset(email)
         flash(msg, "success" if ok else "error")
         session["reset_email"] = email
@@ -177,7 +291,8 @@ def reset_password():
         otp = request.form.get("otp_code", "").strip()
         new_pw = request.form.get("password", "")
         confirm = request.form.get("confirm_password", "")
-        if not EMAIL_RE.match(email) or not otp or not new_pw:
+        hosted_ok = _has_verified_reset_session(email)
+        if not EMAIL_RE.match(email) or not new_pw or (not hosted_ok and not otp):
             flash("Please fill all fields.", "error")
             return redirect(url_for("reset_password"))
         # Check the password first so a typo never burns a valid OTP
@@ -189,10 +304,11 @@ def reset_password():
             flash(pw_err, "error")
             return redirect(url_for("reset_password"))
 
-        ok, msg = verify_otp_code(email, otp, purpose="password_reset", generic=True)
-        if not ok:
-            flash(msg, "error")
-            return redirect(url_for("reset_password"))
+        if not hosted_ok:
+            ok, msg = verify_otp_code(email, otp, purpose="password_reset", generic=True)
+            if not ok:
+                flash(msg, "error")
+                return redirect(url_for("reset_password"))
 
         with get_db() as conn:
             student = conn.execute(
@@ -214,6 +330,8 @@ def reset_password():
             )
             conn.commit()
         session.pop("reset_email", None)
+        session.pop("reset_verified_email", None)
+        session.pop("reset_verified_exp", None)
         log_activity("student", "password_reset", f"{student['name']} (id={student['id']})")
         _send_email_async(
             email, f"Your password was changed - {SITE_NAME}",
@@ -224,7 +342,12 @@ def reset_password():
         flash("Password changed successfully. You were logged out from all devices — "
               "please log in with your new password.", "success")
         return redirect(url_for("login"))
-    return render_template("auth/reset_password.html", email=session.get("reset_email", ""))
+    reset_email = session.get("reset_email", "")
+    return render_template(
+        "auth/reset_password.html",
+        email=reset_email,
+        hosted_verified=_has_verified_reset_session(reset_email),
+    )
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -255,6 +378,8 @@ def login():
             return redirect(url_for("login"))
         if student["is_verified"] == 0:
             session["pending_email"] = email
+            if is_hosted_otp_enabled():
+                return _redirect_hosted_otp(email, "register")
             ok, msg, _ = create_and_send_otp(email, purpose="registration")
             flash(
                 "Account not verified. " + msg,

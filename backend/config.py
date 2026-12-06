@@ -29,6 +29,18 @@ EMAIL_ADDRESS = os.environ.get("EMAIL_ADDRESS", "")
 EMAIL_APP_PASSWORD = os.environ.get("EMAIL_APP_PASSWORD", "")
 EMAIL_SENDER_NAME = os.environ.get("EMAIL_SENDER_NAME", "Arnab Math Class")
 
+# --- Email Sender OTP Studio (Zero-Proxy Hosted Verify — works on PythonAnywhere Free) ---
+# When EMAIL_SENDER_OTP_KEY is set (and LOCAL_OTP_MODE != 'console'), registration and
+# forgot-password OTP flows redirect to Email Sender's hosted Vercel verify page with
+# zero outbound server HTTP calls. Leave empty to keep local SMTP / console OTP.
+EMAIL_SENDER_OTP_KEY = os.environ.get("EMAIL_SENDER_OTP_KEY", "").strip()
+EMAIL_SENDER_OTP_BASE = os.environ.get(
+    "EMAIL_SENDER_OTP_BASE",
+    "https://email-sender-vercel-otp.vercel.app/api/v1/otp",
+).strip().rstrip("/")
+EMAIL_SENDER_OTP_DOMAIN = os.environ.get("EMAIL_SENDER_OTP_DOMAIN", "").strip()
+SYNC_VERIFY_TOKEN = os.environ.get("SYNC_VERIFY_TOKEN", "").strip()
+
 OTP_EXPIRY_MINUTES = 10
 OTP_MAX_ATTEMPTS = 5            # wrong guesses allowed per OTP before it is burned
 RESET_EMAIL_PER_HOUR = 5        # forgot-password OTP requests per email per hour
