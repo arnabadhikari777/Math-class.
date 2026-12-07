@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"hybridquestionmaker/orchestrator/internal/auth"
 	"hybridquestionmaker/orchestrator/internal/config"
 	"hybridquestionmaker/orchestrator/internal/jobs"
 	"hybridquestionmaker/orchestrator/internal/service"
@@ -37,12 +38,11 @@ const (
 	keyPrincipal
 )
 
+// Principal is whoever is calling. There is no admin role: the teacher is the only operator, and everyone sees only their own data.
 type Principal struct {
-	Name string
-	Role config.Role
+	Name        string // owner key: the teacher id from sign-in, or the API key name
+	DisplayName string
 }
-
-func (p Principal) Admin() bool { return p.Role == config.RoleAdmin }
 
 type Server struct {
 	cfg     config.Config
@@ -55,12 +55,12 @@ type Server struct {
 	health  *engineHealth
 	dbInit  string
 	routes  []route
+	nonces  auth.NonceStore
 }
 
 type keyHash struct {
 	sum  [32]byte
 	name string
-	role config.Role
 }
 
 func New(cfg config.Config, store jobs.Store, svc *service.Service, log *slog.Logger, dbInit string) *Server {
@@ -69,9 +69,10 @@ func New(cfg config.Config, store jobs.Store, svc *service.Service, log *slog.Lo
 		s.origins[o] = true
 	}
 	for _, k := range cfg.APIKeys {
-		s.keys = append(s.keys, keyHash{sha256.Sum256([]byte(k.Key)), k.Name, k.Role})
+		s.keys = append(s.keys, keyHash{sha256.Sum256([]byte(k.Key)), k.Name})
 	}
 	s.health = newEngineHealth(svc)
+	s.nonces = auth.NewMemoryNonces()
 	s.buildRoutes()
 	return s
 }
@@ -248,7 +249,7 @@ func (s *Server) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 
 func (s *Server) authenticate(r *http.Request) (Principal, bool) {
 	if s.cfg.AuthDisabled {
-		return Principal{Name: "dev", Role: config.RoleAdmin}, true
+		return Principal{Name: "dev", DisplayName: "Development"}, true
 	}
 	tok := ""
 	if a := r.Header.Get("Authorization"); strings.HasPrefix(a, "Bearer ") {
@@ -258,6 +259,16 @@ func (s *Server) authenticate(r *http.Request) (Principal, bool) {
 	}
 	if tok == "" {
 		return Principal{}, false
+	}
+	if strings.HasPrefix(tok, "eyJ") && strings.Count(tok, ".") == 2 { // a signed session token from Math Class sign-in
+		if len(s.cfg.SessionSecret) == 0 {
+			return Principal{}, false
+		}
+		c, err := auth.Verify([]byte(s.cfg.SessionSecret), tok, time.Now(), auth.Want{Issuer: sessionIssuer, Audience: sessionAudience, Typ: auth.TypSession})
+		if err != nil {
+			return Principal{}, false
+		}
+		return Principal{Name: c.Sub, DisplayName: c.Name}, true
 	}
 	sum := sha256.Sum256([]byte(tok))
 	var found *keyHash
@@ -269,7 +280,7 @@ func (s *Server) authenticate(r *http.Request) (Principal, bool) {
 	if found == nil {
 		return Principal{}, false
 	}
-	return Principal{Name: found.name, Role: found.role}, true
+	return Principal{Name: found.name, DisplayName: found.name}, true
 }
 
 // ---- rate limiting ----------------------------------------------------------------------------------
@@ -304,3 +315,6 @@ func (l *limiter) Allow(key string) (bool, time.Duration) {
 	l.hits[key] = append(h, now)
 	return true, 0
 }
+
+// SetNonceStore replaces the in-memory single-use store (production uses MongoDB so single use survives restarts).
+func (s *Server) SetNonceStore(n auth.NonceStore) { s.nonces = n }

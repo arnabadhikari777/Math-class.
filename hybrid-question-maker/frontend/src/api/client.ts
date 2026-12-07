@@ -1,9 +1,9 @@
-import type { ApiEnvelope, EnginesData, HealthData, Job, JobOptions, StructuredContent } from "./types";
+import type { ApiEnvelope, EnginesData, HealthData, Job, JobOptions, Question, QuestionPatch, QuestionSet, SessionInfo, StructuredContent } from "./types";
 
 /** Public settings only. The API base URL is not a secret; the access key is typed by the user at run time. */
 export interface RuntimeConfig {
   apiBaseUrl: string;
-  /** returns the user's access key (kept in memory / sessionStorage by the UI), or "" */
+  /** returns the current bearer token (a Math Class sign-in session, or a developer API key), or "" */
   getKey?: () => string;
 }
 
@@ -60,6 +60,39 @@ export class ApiClient {
       throw new ApiError(0, "network_error", "Could not reach the server. Check your connection and the API address.");
     }
     return this.parse<T>(response);
+  }
+
+  /** Single sign-on: trade the 60-second launch token from Math Class for a session. No credentials are sent. */
+  exchangeLaunchToken(token: string): Promise<SessionInfo> {
+    return this.request("POST", "api/v1/auth/sso/exchange", { token });
+  }
+  refreshSession(): Promise<{ session_token: string; expires_at: string }> {
+    return this.request("POST", "api/v1/auth/session/refresh");
+  }
+
+  // ---- question bank ----
+  listSets(): Promise<{ sets: QuestionSet[] }> {
+    return this.request("GET", "api/v1/question-sets");
+  }
+  getSet(id: string): Promise<QuestionSet> {
+    return this.request("GET", `api/v1/question-sets/${encodeURIComponent(id)}`);
+  }
+  listQuestions(query: Record<string, string | number | boolean | undefined>): Promise<{ questions: Question[]; total: number }> {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== "") q.set(k, String(v));
+    return this.request("GET", `api/v1/questions?${q.toString()}`);
+  }
+  createQuestion(body: QuestionPatch & { set_id?: string }): Promise<Question> {
+    return this.request("POST", "api/v1/questions", body);
+  }
+  patchQuestion(id: string, body: QuestionPatch): Promise<Question> {
+    return this.request("PATCH", `api/v1/questions/${encodeURIComponent(id)}`, body);
+  }
+  deleteQuestion(id: string): Promise<{ deleted: number }> {
+    return this.request("DELETE", `api/v1/questions/${encodeURIComponent(id)}`);
+  }
+  deleteQuestions(ids: string[]): Promise<{ deleted: number }> {
+    return this.request("POST", "api/v1/questions/bulk-delete", { ids });
   }
 
   health(): Promise<HealthData> {

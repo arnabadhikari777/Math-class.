@@ -19,6 +19,7 @@ import (
 	"hybridquestionmaker/orchestrator/internal/config"
 	"hybridquestionmaker/orchestrator/internal/jobs"
 	"hybridquestionmaker/orchestrator/internal/orchestrator"
+	"hybridquestionmaker/orchestrator/internal/questions"
 	"hybridquestionmaker/orchestrator/internal/registry"
 	"hybridquestionmaker/orchestrator/internal/service"
 	"hybridquestionmaker/orchestrator/internal/workspace"
@@ -30,6 +31,8 @@ const (
 	keyAlice = "alice-key-0123456789abcdef"
 	keyBob   = "bob-key-0123456789abcdefgh"
 	keyAdmin = "admin-key-0123456789abcdefg"
+
+	ssoSecret = "sso-secret-0123456789abcdef-0123456789"
 )
 
 type env struct {
@@ -44,7 +47,8 @@ type env struct {
 func testConfig(t *testing.T) config.Config {
 	return config.Config{
 		Env: "testing", AllowedOrigins: []string{"https://app.example.test"}, InternalSecret: "internal-secret-0123456789abcdef-xyz",
-		APIKeys:      []config.APIKey{{Name: "alice", Role: config.RoleUser, Key: keyAlice}, {Name: "bob", Role: config.RoleUser, Key: keyBob}, {Name: "root", Role: config.RoleAdmin, Key: keyAdmin}},
+		APIKeys:   []config.APIKey{{Name: "alice", Key: keyAlice}, {Name: "bob", Key: keyBob}, {Name: "root", Key: keyAdmin}},
+		SSOSecret: ssoSecret, SSOIssuer: "math-class", SSOAudience: "hybrid-question-maker", SessionSecret: "session-secret-0123456789abcdef-xyz", SessionTTL: 2 * time.Hour, SessionMaxAge: 12 * time.Hour,
 		MaxFileBytes: 20 << 20, MaxTotalBytes: 60 << 20, MaxFiles: 5, MaxJobs: 2, PageWorkers: 2, JobTimeout: 3 * time.Minute, RatePerMinute: 1000, EngineRetries: 2,
 	}
 }
@@ -64,6 +68,8 @@ func newEnv(t *testing.T, reg *registry.Registry, mod func(*config.Config)) *env
 	mgr := orchestrator.New(reg, store, orchestrator.RetryPolicy{MaxAttempts: cfg.EngineRetries, BaseDelay: 5 * time.Millisecond, MaxDelay: 20 * time.Millisecond})
 	mgr.SetWorkDir(ws.Root)
 	svc := service.New(mgr, store, ws, service.Config{MaxJobs: cfg.MaxJobs, PageWorkers: cfg.PageWorkers, JobTimeout: cfg.JobTimeout}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	qs := questions.NewMemory()
+	svc.SetQuestionStore(qs)
 	srv := httptest.NewServer(api.New(cfg, store, svc, slog.New(slog.NewTextHandler(io.Discard, nil)), "memory"))
 	t.Cleanup(func() { srv.Close(); svc.Shutdown(context.Background()) })
 	return &env{t, srv, store, svc, ws, cfg}

@@ -10,6 +10,7 @@ import re
 from typing import Any, Dict
 
 from .. import mathcheck
+from ..mcqparse import parse_mcqs
 from .base import Provider
 
 _BN_RANGE = re.compile(r"[\u0980-\u09FF]")
@@ -86,6 +87,10 @@ class LocalProvider(Provider):
         agrees = any(mathcheck.same_value(proposed, s) for s in sols)
         return {"verdict": "correct" if agrees else "incorrect", "expected_answer": r["final_answer"], "confidence": 0.9, "issues": [] if agrees else ["proposed answer differs from the symbolic solution"],
                 "explanation": f"Symbolic solution: {r['final_answer']}; proposed answer: {proposed}."}
+
+    def _extract_mcqs(self, p):
+        """Verbatim extraction of questions that already have labelled options. Invents nothing: no answers, no options."""
+        return {"questions": parse_mcqs(p.get("text", "")), "notes": ["rule-based extraction: only questions that already have labelled options are found"]}
 
     def _generate(self, p):
         rng = random.Random(p.get("seed", 0))

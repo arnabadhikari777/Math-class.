@@ -62,3 +62,18 @@ Test fixtures (Bengali, English, maths, scanned/garbled PDFs, diagram, skewed an
 - No engine may talk to MongoDB, the network (except `ai-engine` to LLM providers), or another engine. Data in and out is `input`/`output_refs`.
 - The orchestrator never contains PDF/OCR/image/AI logic; engines never contain scheduling/retry logic.
 - Changing a contract = new `protocol_version`, never a silent change.
+
+
+## Phase 3 additions
+- **`mcq-engine` (Python, standard library only)** - `validate_mcqs`: takes AI output (`params.questions` or an inline JSON reference), returns standardised MCQs
+  (`shared/contracts/mcq-question.schema.json`): exactly four options A-D with copied labels removed, answer mapped to A-D (never guessed: a text/number answer
+  that could mean two options is left empty and flagged), NFC + whitespace only (maths symbols, Bengali and English untouched), `requires_image` /
+  `image_requirement_note` ("Image Required"), source file/page, duplicate detection (`content_key`), and an issue list (`error | warning | info`) with a
+  status `valid | needs_review | invalid`. It never calls AI and never touches MongoDB; the Go orchestrator stores the result. A teacher's explicit approval
+  (`teacher_reviewed`) settles warnings but never errors or a missing answer.
+- **`ai-engine` 0.3.0** - new `extract_mcqs`: built-in rules (no teacher prompt needed; the optional instruction text only adjusts that job and cannot switch rules off),
+  chunking of the extracted text, `requires_image` detection (the AI never draws or invents a figure), answers flagged as not verified. It receives **only text and
+  permitted metadata** (page ids, OCR confidence, review reasons, figure ids) - never image bytes, image paths or the original files; this is tested.
+  Multi-key pool (`<PROVIDER>_API_KEY_1..10`), rotation on 429/quota/rejected key only, state kept between runs in a small file, provider fallback, free offline
+  `local` extractor. See `ai-engine/src/ai_engine/keypool.py` and `router.py`.
+- **`pdf-extraction`** is now also asked (by the orchestrator) for the embedded images of text-layer pages so a question that depends on a diagram can be flagged.

@@ -1,0 +1,1 @@
+# Standard library only on purpose: this engine validates and normalises data, it needs no third-party package.

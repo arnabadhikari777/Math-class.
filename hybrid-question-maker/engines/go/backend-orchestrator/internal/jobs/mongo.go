@@ -111,6 +111,9 @@ func (m *Mongo) init(ctx context.Context, allowNonEmpty bool) error {
 	return err
 }
 
+// Database exposes the dedicated database so the question bank and sign-in nonces live next to the jobs.
+func (m *Mongo) Database() *mongo.Database { return m.db }
+
 func (m *Mongo) Close(ctx context.Context) error { return m.client.Disconnect(ctx) }
 func (m *Mongo) Ping(ctx context.Context) error  { return m.client.Ping(ctx, nil) }
 

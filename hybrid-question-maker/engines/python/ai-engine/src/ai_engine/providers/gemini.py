@@ -9,14 +9,14 @@ from .base import Completion, Provider, ProviderError, check_https
 class GeminiProvider(Provider):
     name = "gemini"
 
-    def _headers(self):
-        return {"x-goog-api-key": self.cfg.api_key}
+    def _headers(self, api_key=None):
+        return {"x-goog-api-key": self._key(api_key)}
 
-    def complete(self, system, user, model, max_tokens, temperature, timeout_s) -> Completion:
+    def complete(self, system, user, model, max_tokens, temperature, timeout_s, api_key=None) -> Completion:
         check_https(self.cfg.base_url)
         body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": [{"role": "user", "parts": [{"text": user}]}],
                 "generationConfig": {"temperature": temperature, "maxOutputTokens": max_tokens}}
-        out = self._http("POST", f"{self.cfg.base_url}/v1beta/models/{model}:generateContent", self._headers(), body, timeout_s)
+        out = self._http("POST", f"{self.cfg.base_url}/v1beta/models/{model}:generateContent", self._headers(api_key), body, timeout_s)
         try:
             parts = out["candidates"][0]["content"]["parts"]
             text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
@@ -27,7 +27,7 @@ class GeminiProvider(Provider):
         meta = out.get("usageMetadata") if isinstance(out.get("usageMetadata"), dict) else {}
         return Completion(text, model, {k: v for k, v in meta.items() if isinstance(v, int)})
 
-    def live_models(self, timeout_s) -> List[str]:
+    def live_models(self, timeout_s, api_key=None) -> List[str]:
         check_https(self.cfg.base_url)
-        out = self._http("GET", f"{self.cfg.base_url}/v1beta/models", self._headers(), None, timeout_s)
+        out = self._http("GET", f"{self.cfg.base_url}/v1beta/models", self._headers(api_key), None, timeout_s)
         return sorted(str(m.get("name", "")).removeprefix("models/") for m in out.get("models", []) if isinstance(m, dict) and m.get("name"))

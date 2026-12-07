@@ -83,7 +83,8 @@ class V3(AppCase):
         for url in pages:
             r = t.get(url)
             self.assertEqual(r.status_code, 200, url)
-            html = r.get_data(as_text=True)
+            # "Hybrid Question Bank" is the NEW, separate Hybrid Question Maker section (named by the Phase 3 brief); the old name is still banned
+            html = r.get_data(as_text=True).replace("Hybrid Question Bank", "")
             for old in ("Question Bank", "Question Studio", "Test questions", "Saved questions"):
                 self.assertNotIn(old, html, "%s still shows %r" % (url, old))
         html = t.get("/teacher/bank/questions").get_data(as_text=True)

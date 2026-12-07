@@ -1,0 +1,76 @@
+# Render Blueprint - Hybrid Question Maker: ONE Render Project, TWO services.
+#   1. hybrid-question-maker-api  Docker Web Service  (Go orchestrator + Python + C++ engines)
+#   2. hybrid-question-maker-web  Static Site         (TypeScript + Vite frontend)
+# Math Class itself stays on PythonAnywhere (unchanged URL). It is NOT part of this file.
+#
+# If the Docker service already exists in your Render Project, change `name:` of the first service to EXACTLY that name:
+# Render then updates the existing service instead of creating a second one (or skip the Blueprint and add only the static
+# site by hand - settings are listed in hybrid-question-maker/DEPLOYMENT_GUIDE_BN.md).
+#
+# Public URLs: Render gives each service  https://<service-name>.onrender.com  (a random suffix is added when the name is taken).
+# If yours differs, edit the three places marked  <== URL  and the CSP line below.
+services:
+  # ------------------------------------------------------------------ 1. backend
+  - type: web
+    name: hybrid-question-maker-api
+    runtime: docker
+    dockerContext: ./hybrid-question-maker
+    dockerfilePath: ./hybrid-question-maker/deployment/Dockerfile
+    healthCheckPath: /api/v1/health            # liveness only; MongoDB/engine problems show on /api/v1/health/ready
+    autoDeploy: true
+    plan: free                                 # 512 MB RAM, sleeps after ~15 min idle, no persistent disk (see the guide)
+    envVars:
+      - {key: HYBRID_ENV, value: production}
+      - {key: HYBRID_DATABASE_NAME, value: hybrid_question_maker}   # dedicated database; the name must start with "hybrid"
+      - {key: HYBRID_SECRET_KEY, generateValue: true}
+      - {key: INTERNAL_API_SECRET, generateValue: true}
+      - {key: HYBRID_MONGODB_URI, sync: false}         # paste in the dashboard only (Atlas URI, never in Git)
+      - {key: HYBRID_SSO_SECRET, sync: false}          # 32+ chars; the SAME value goes into Math Class's .env
+      - {key: HYBRID_SSO_ISSUER, value: math-class}
+      - {key: HYBRID_SSO_AUDIENCE, value: hybrid-question-maker}
+      # browsers allowed to call the API: this site + your Math Class site (origins only: https://host, no path, no slash)
+      - {key: HYBRID_ALLOWED_ORIGINS, sync: false}     # https://hybrid-question-maker-web.onrender.com,https://<you>.pythonanywhere.com
+      - {key: HYBRID_WORK_DIR, value: /data/work}      # temporary files only; wiped on restart on the free plan (jobs keep their results in MongoDB)
+      - {key: HYBRID_MAX_JOBS, value: "1"}             # each OCR job needs ~300-600 MB
+      - {key: HYBRID_PAGE_WORKERS, value: "1"}
+      - {key: HYBRID_MAX_UPLOAD_MB, value: "15"}
+      - {key: HYBRID_MAX_TOTAL_UPLOAD_MB, value: "30"}
+      - {key: HYBRID_MAX_FILES, value: "8"}
+      - {key: HYBRID_JOB_TIMEOUT_MIN, value: "25"}
+      # ---- AI: free quotas first. Several keys per provider are used in order 1, 2, 3 ... then the next provider. ----
+      - {key: AI_PROVIDER, value: gemini}
+      - {key: AI_FALLBACK_PROVIDERS, value: "compat,local"}   # local = offline rule-based extraction, always free
+      - {key: GEMINI_API_KEY_1, sync: false}
+      - {key: GEMINI_API_KEY_2, sync: false}
+      - {key: GEMINI_API_KEY_3, sync: false}
+      # Compatible providers with a free tier (Groq, OpenRouter free models, ...): fill the 4 values below to use one.
+      - {key: AI_COMPAT_BASE_URL, sync: false}
+      - {key: AI_COMPAT_MODELS, sync: false}
+      - {key: COMPAT_API_KEY_1, sync: false}
+      - {key: COMPAT_API_KEY_2, sync: false}
+      # OpenAI / Anthropic have NO free API tier: leave empty unless you knowingly accept charges (then add them to AI_FALLBACK_PROVIDERS).
+      - {key: OPENAI_API_KEY_1, sync: false}
+      - {key: ANTHROPIC_API_KEY_1, sync: false}
+
+  # ------------------------------------------------------------------ 2. frontend
+  - type: web
+    name: hybrid-question-maker-web
+    runtime: static
+    rootDir: hybrid-question-maker/frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    autoDeploy: true
+    envVars:
+      - {key: NODE_VERSION, value: "22"}
+      - {key: VITE_API_BASE_URL, value: "https://hybrid-question-maker-api.onrender.com"}   # <== URL  (public, not a secret)
+      - {key: VITE_MATH_CLASS_URL, sync: false}                                             # <== URL  https://<you>.pythonanywhere.com
+    headers:
+      - {path: /*, name: X-Content-Type-Options, value: nosniff}
+      - {path: /*, name: Referrer-Policy, value: no-referrer}
+      - {path: /*, name: X-Frame-Options, value: DENY}
+      - {path: /*, name: Permissions-Policy, value: "camera=(), microphone=(), geolocation=()"}
+      # connect-src = this site + the API only  <== URL (keep it equal to VITE_API_BASE_URL)
+      - {path: /*, name: Content-Security-Policy, value: "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https://res.cloudinary.com; connect-src 'self' https://hybrid-question-maker-api.onrender.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}
+      - {path: /assets/*, name: Cache-Control, value: "public, max-age=31536000, immutable"}
+      - {path: /index.html, name: Cache-Control, value: "no-cache"}
+      - {path: /config.json, name: Cache-Control, value: "no-store"}

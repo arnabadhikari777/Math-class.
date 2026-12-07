@@ -11,16 +11,10 @@ import (
 	"time"
 )
 
-type Role string
-
-const (
-	RoleAdmin Role = "admin"
-	RoleUser  Role = "user"
-)
-
+// APIKey is an optional machine credential (scripts, health tooling). There is no admin role: the teacher is the only
+// operator, and every principal sees only its own data.
 type APIKey struct {
 	Name string
-	Role Role
 	Key  string
 }
 
@@ -38,6 +32,13 @@ type Config struct {
 	WorkDir        string
 	APIKeys        []APIKey
 	AuthDisabled   bool
+	// Math Class single sign-on (see internal/auth)
+	SSOSecret     string
+	SSOIssuer     string
+	SSOAudience   string
+	SessionSecret string
+	SessionTTL    time.Duration
+	SessionMaxAge time.Duration
 	MaxFileBytes   int64
 	MaxTotalBytes  int64
 	MaxFiles       int
@@ -68,7 +69,7 @@ func (p *problems) add(f string, a ...any) { *p = append(*p, fmt.Sprintf(f, a...
 func Load(env func(string) string) (Config, error) {
 	get := func(k string) string { return strings.TrimSpace(env(k)) }
 	var pr problems
-	c := Config{Env: strings.ToLower(get("HYBRID_ENV")), RequiredEngines: []string{"pdf-extraction", "ai-engine", "ocr-engine", "image-processing"}}
+	c := Config{Env: strings.ToLower(get("HYBRID_ENV")), RequiredEngines: []string{"pdf-extraction", "ai-engine", "ocr-engine", "image-processing", "mcq-engine"}}
 	if c.Env == "" {
 		c.Env = "production"
 	}
@@ -147,8 +148,29 @@ func Load(env func(string) string) (Config, error) {
 		pr.add("%v", err)
 	}
 	c.APIKeys = keys
-	if len(c.APIKeys) == 0 && !c.AuthDisabled {
-		pr.add("HYBRID_API_KEYS is required (format name:role:key,... with role admin or user) unless HYBRID_AUTH_DISABLED=1 in development")
+	c.SSOSecret = get("HYBRID_SSO_SECRET")
+	c.SSOIssuer, c.SSOAudience = get("HYBRID_SSO_ISSUER"), get("HYBRID_SSO_AUDIENCE")
+	if c.SSOIssuer == "" {
+		c.SSOIssuer = "math-class"
+	}
+	if c.SSOAudience == "" {
+		c.SSOAudience = "hybrid-question-maker"
+	}
+	if c.SSOSecret != "" && (len(c.SSOSecret) < 32 || (prod && (c.SSOSecret == c.SecretKey || c.SSOSecret == c.InternalSecret))) {
+		pr.add("HYBRID_SSO_SECRET must be at least 32 characters and different from the other secrets")
+	}
+	// session tokens are signed with their own secret; by default one derived from HYBRID_SECRET_KEY so sessions survive a restart
+	c.SessionSecret = get("HYBRID_SESSION_SECRET")
+	if c.SessionSecret == "" && len(c.SecretKey) >= 32 {
+		c.SessionSecret = "session:" + c.SecretKey
+	}
+	if c.SSOSecret != "" && len(c.SessionSecret) < 32 {
+		pr.add("HYBRID_SESSION_SECRET (or a HYBRID_SECRET_KEY of 32+ characters) is required when HYBRID_SSO_SECRET is set")
+	}
+	c.SessionTTL = time.Duration(intIn(get("HYBRID_SESSION_MINUTES"), 120, 5, 24*60, "HYBRID_SESSION_MINUTES", &pr)) * time.Minute
+	c.SessionMaxAge = time.Duration(intIn(get("HYBRID_SESSION_MAX_HOURS"), 12, 1, 72, "HYBRID_SESSION_MAX_HOURS", &pr)) * time.Hour
+	if len(c.APIKeys) == 0 && c.SSOSecret == "" && !c.AuthDisabled {
+		pr.add("sign-in is not configured: set HYBRID_SSO_SECRET (Math Class single sign-on) and/or HYBRID_API_KEYS, or HYBRID_AUTH_DISABLED=1 in development")
 	}
 	c.MaxFileBytes = int64(intIn(get("HYBRID_MAX_UPLOAD_MB"), 50, 1, 500, "HYBRID_MAX_UPLOAD_MB", &pr)) << 20
 	c.MaxTotalBytes = int64(intIn(get("HYBRID_MAX_TOTAL_UPLOAD_MB"), 150, 1, 2000, "HYBRID_MAX_TOTAL_UPLOAD_MB", &pr)) << 20
@@ -196,7 +218,8 @@ func intIn(raw string, def, lo, hi int, name string, pr *problems) int {
 	return n
 }
 
-// parseKeys reads "name:role:key,name2:role:key2" (the key is everything after the second colon).
+// parseKeys reads "name:key,name2:key2" (the key is everything after the first colon). The older "name:role:key" form is still
+// accepted; the role is ignored because there are no roles any more.
 func parseKeys(raw string, prod bool) ([]APIKey, error) {
 	var out []APIKey
 	seen := map[string]bool{}
@@ -205,18 +228,22 @@ func parseKeys(raw string, prod bool) ([]APIKey, error) {
 		if item == "" {
 			continue
 		}
-		parts := strings.SplitN(item, ":", 3)
-		if len(parts) != 3 || !nameRe.MatchString(parts[0]) || (Role(parts[1]) != RoleAdmin && Role(parts[1]) != RoleUser) {
-			return nil, errors.New("HYBRID_API_KEYS entries must look like name:role:key with role admin or user")
+		parts := strings.SplitN(item, ":", 2)
+		if len(parts) != 2 || !nameRe.MatchString(parts[0]) {
+			return nil, errors.New("HYBRID_API_KEYS entries must look like name:key")
 		}
-		if len(parts[2]) < 16 || (prod && len(parts[2]) < 32) {
+		key := parts[1]
+		if legacy := strings.SplitN(key, ":", 2); len(legacy) == 2 && (legacy[0] == "admin" || legacy[0] == "user") {
+			key = legacy[1]
+		}
+		if len(key) < 16 || (prod && len(key) < 32) {
 			return nil, fmt.Errorf("API key for %q is too short (min 32 characters in production, 16 otherwise)", parts[0])
 		}
 		if seen[parts[0]] {
 			return nil, fmt.Errorf("duplicate API key name %q", parts[0])
 		}
 		seen[parts[0]] = true
-		out = append(out, APIKey{Name: parts[0], Role: Role(parts[1]), Key: parts[2]})
+		out = append(out, APIKey{Name: parts[0], Key: key})
 	}
 	return out, nil
 }

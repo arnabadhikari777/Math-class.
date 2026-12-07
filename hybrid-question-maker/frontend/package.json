@@ -1,8 +1,8 @@
 {
   "name": "hybrid-question-maker-frontend",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
-  "description": "Hybrid Question Maker frontend (TypeScript + Vite). Static site (Cloudflare Pages); talks to the API only.",
+  "description": "Hybrid Question Maker frontend (TypeScript + Vite). Static site (Render Static Site); talks to the API only.",
   "type": "module",
   "engines": {
     "node": ">=20"

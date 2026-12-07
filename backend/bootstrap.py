@@ -43,7 +43,7 @@ import backend.routes.teacher.communication  # noqa: E402,F401
 
 from backend.middleware import guards                                       # noqa: E402
 from backend.routes.api import ai_admin, ai_api, public_api, student_api, teacher_api  # noqa: E402
-from backend.routes.teacher import question_bank, question_studio           # noqa: E402
+from backend.routes.teacher import hybrid, question_bank, question_studio          # noqa: E402
 
 # Ensure tables exist on import (e.g. gunicorn / production)
 init_db()
@@ -71,4 +71,5 @@ app.register_blueprint(ai_api.bp)
 app.register_blueprint(ai_admin.bp)
 app.register_blueprint(question_bank.bp)
 app.register_blueprint(question_studio.bp)
+app.register_blueprint(hybrid.bp)
 app.jinja_env.globals["qimg"] = question_bank.question_image_url

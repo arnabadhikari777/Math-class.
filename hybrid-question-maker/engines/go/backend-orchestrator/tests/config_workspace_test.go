@@ -20,13 +20,14 @@ func goodProd() map[string]string {
 	return map[string]string{
 		"HYBRID_ENV": "production", "HYBRID_SECRET_KEY": strings.Repeat("s", 40), "INTERNAL_API_SECRET": strings.Repeat("i", 40),
 		"HYBRID_MONGODB_URI": "mongodb+srv://user:pw@cluster.example.net/", "HYBRID_DATABASE_NAME": "hybrid_question_maker",
-		"HYBRID_API_KEYS": "alice:user:" + strings.Repeat("a", 32) + ",root:admin:" + strings.Repeat("r", 32), "HYBRID_ALLOWED_ORIGINS": "https://app.pages.dev/",
+		"HYBRID_API_KEYS": "alice:" + strings.Repeat("a", 32) + ",ops:" + strings.Repeat("r", 32), "HYBRID_ALLOWED_ORIGINS": "https://hqm-frontend.onrender.com/",
+		"HYBRID_SSO_SECRET": strings.Repeat("o", 40),
 	}
 }
 
 func TestConfigProductionValid(t *testing.T) {
 	c, err := config.Load(envOf(goodProd()))
-	if err != nil || len(c.APIKeys) != 2 || c.AllowedOrigins[0] != "https://app.pages.dev" || c.Addr != ":8080" || c.MaxJobs != 2 {
+	if err != nil || len(c.APIKeys) != 2 || c.AllowedOrigins[0] != "https://hqm-frontend.onrender.com" || c.Addr != ":8080" || c.MaxJobs != 2 {
 		t.Fatalf("%v %+v", err, c)
 	}
 	m := goodProd()
@@ -46,9 +47,11 @@ func TestConfigRejectsUnsafeSettingsWithoutLeakingSecrets(t *testing.T) {
 		"wildcard cors":    func(m map[string]string) { m["HYBRID_ALLOWED_ORIGINS"] = "*" },
 		"auth disabled":    func(m map[string]string) { m["HYBRID_AUTH_DISABLED"] = "1" },
 		"memory store":     func(m map[string]string) { m["HYBRID_STORE"] = "memory" },
-		"no api keys":      func(m map[string]string) { delete(m, "HYBRID_API_KEYS") },
-		"bad key format":   func(m map[string]string) { m["HYBRID_API_KEYS"] = "alice:superuser:" + strings.Repeat("a", 32) },
-		"short api key":    func(m map[string]string) { m["HYBRID_API_KEYS"] = "alice:user:tooshort" },
+		"no sign-in":       func(m map[string]string) { delete(m, "HYBRID_API_KEYS"); delete(m, "HYBRID_SSO_SECRET") },
+		"bad key format":   func(m map[string]string) { m["HYBRID_API_KEYS"] = "alice" + strings.Repeat("a", 32) },
+		"short api key":    func(m map[string]string) { m["HYBRID_API_KEYS"] = "alice:tooshort" },
+		"short sso secret": func(m map[string]string) { m["HYBRID_SSO_SECRET"] = "tooshort" },
+		"sso equals other": func(m map[string]string) { m["HYBRID_SSO_SECRET"] = m["HYBRID_SECRET_KEY"] },
 		"bad port":         func(m map[string]string) { m["PORT"] = "99999" },
 		"bad limit":        func(m map[string]string) { m["HYBRID_MAX_JOBS"] = "0" },
 		"bad env":          func(m map[string]string) { m["HYBRID_ENV"] = "staging" },
@@ -61,7 +64,7 @@ func TestConfigRejectsUnsafeSettingsWithoutLeakingSecrets(t *testing.T) {
 			t.Errorf("%s: expected an error", name)
 			continue
 		}
-		for _, secret := range []string{strings.Repeat("s", 40), strings.Repeat("i", 40), strings.Repeat("a", 32), "pw@cluster"} {
+		for _, secret := range []string{strings.Repeat("s", 40), strings.Repeat("i", 40), strings.Repeat("a", 32), strings.Repeat("o", 40), "pw@cluster"} {
 			if strings.Contains(err.Error(), secret) {
 				t.Errorf("%s: error leaks a secret value", name)
 			}
@@ -179,8 +182,8 @@ func TestConfigRejectsMongoPlaceholdersAndKeepsRealUris(t *testing.T) {
 			t.Errorf("%q should be accepted: %v", uri, err)
 		}
 	}
-	if c, _ := config.Load(envOf(goodProd())); len(c.RequiredEngines) != 4 {
-		t.Fatalf("the four approved engines must be required: %v", c.RequiredEngines)
+	if c, _ := config.Load(envOf(goodProd())); len(c.RequiredEngines) != 5 {
+		t.Fatalf("the five engines (including mcq-engine) must be required: %v", c.RequiredEngines)
 	}
 }
 
@@ -197,5 +200,31 @@ func TestValidateURIReportsTypoWithoutLeakingPassword(t *testing.T) {
 		if strings.Contains(err.Error(), "Sup3r") {
 			t.Errorf("error leaks the password: %v", err)
 		}
+	}
+}
+
+func TestConfigSingleSignOn(t *testing.T) {
+	m := goodProd()
+	delete(m, "HYBRID_API_KEYS") // sign-in through Math Class alone is a valid setup
+	c, err := config.Load(envOf(m))
+	if err != nil || c.SSOIssuer != "math-class" || c.SSOAudience != "hybrid-question-maker" || c.SessionTTL.Hours() != 2 || len(c.SessionSecret) < 32 {
+		t.Fatalf("%v %+v", err, c)
+	}
+	m = goodProd()
+	delete(m, "HYBRID_API_KEYS")
+	delete(m, "HYBRID_SSO_SECRET")
+	if _, err := config.Load(envOf(m)); err == nil {
+		t.Fatal("no way to sign in must be rejected")
+	}
+	m = goodProd()
+	m["HYBRID_SESSION_MINUTES"], m["HYBRID_SSO_ISSUER"] = "30", "my-school"
+	if c, err := config.Load(envOf(m)); err != nil || c.SessionTTL.Minutes() != 30 || c.SSOIssuer != "my-school" {
+		t.Fatalf("%v", err)
+	}
+	// the legacy name:role:key form still loads, the role is ignored
+	m = goodProd()
+	m["HYBRID_API_KEYS"] = "alice:admin:" + strings.Repeat("a", 32)
+	if c, err := config.Load(envOf(m)); err != nil || c.APIKeys[0].Key != strings.Repeat("a", 32) {
+		t.Fatalf("%v", err)
 	}
 }

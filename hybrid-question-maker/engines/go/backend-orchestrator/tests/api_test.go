@@ -101,11 +101,11 @@ func TestAuthenticationAndAuthorization(t *testing.T) {
 	if r := e.do("GET", "/api/v1/engines", "", nil, map[string]string{"X-API-Key": keyAlice}); r.Status != 200 {
 		t.Fatalf("X-API-Key: %d", r.Status)
 	}
-	// ownership: alice's job is invisible to bob (404, not 403) and visible to the admin
+	// ownership: alice's job is invisible to everyone else (404, not 403); there is no admin role that can see other people's jobs
 	r := e.postJSON("/api/v1/jobs", keyAlice, map[string]any{"engine": "helper-engine", "operation": "ping"})
 	id := jobID(t, r)
 	e.wait(id, keyAlice)
-	if e.get("/api/v1/jobs/"+id, keyBob).Status != 404 || e.get("/api/v1/jobs/"+id, keyAdmin).Status != 200 {
+	if e.get("/api/v1/jobs/"+id, keyBob).Status != 404 || e.get("/api/v1/jobs/"+id, keyAdmin).Status != 404 || e.get("/api/v1/jobs/"+id, keyAlice).Status != 200 {
 		t.Fatal("job isolation broken")
 	}
 	if e.postJSON("/api/v1/jobs/"+id+"/cancel", keyBob, nil).Status != 404 {
@@ -114,7 +114,7 @@ func TestAuthenticationAndAuthorization(t *testing.T) {
 	if l := e.get("/api/v1/jobs", keyBob); l.Status != 200 || l.data()["count"].(float64) != 0 {
 		t.Fatalf("%s", l.Raw)
 	}
-	if l := e.get("/api/v1/jobs", keyAdmin); l.data()["count"].(float64) != 1 {
+	if l := e.get("/api/v1/jobs", keyAdmin); l.data()["count"].(float64) != 0 { // no admin role: "root" sees only its own (none)
 		t.Fatalf("%s", l.Raw)
 	}
 	if e.get("/api/v1/jobs/not-a-valid-id!", keyAlice).Status != 404 || e.get("/api/v1/jobs/job-doesnotexist00", keyAlice).Status != 404 {

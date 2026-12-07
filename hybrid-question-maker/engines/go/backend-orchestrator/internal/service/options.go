@@ -25,17 +25,18 @@ type AIOptions struct {
 }
 
 type Options struct {
-	Pipeline      string     `json:"pipeline"`
-	Pages         []int      `json:"pages,omitempty"`
-	Languages     string     `json:"languages"`
-	DPI           int        `json:"dpi"`
-	Math          bool       `json:"math"`
-	AutoOrient    bool       `json:"auto_orient"`
-	MinConfidence float64    `json:"min_confidence"`
-	OCR           bool       `json:"ocr"`
-	AI            *AIOptions `json:"ai,omitempty"`
-	Text          string     `json:"-"` // standalone AI pipeline: inline text
-	ContentJobID  string     `json:"content_job_id,omitempty"`
+	Pipeline      string      `json:"pipeline"`
+	Pages         []int       `json:"pages,omitempty"`
+	Languages     string      `json:"languages"`
+	DPI           int         `json:"dpi"`
+	Math          bool        `json:"math"`
+	AutoOrient    bool        `json:"auto_orient"`
+	MinConfidence float64     `json:"min_confidence"`
+	OCR           bool        `json:"ocr"`
+	AI            *AIOptions  `json:"ai,omitempty"`
+	MCQ           *MCQOptions `json:"mcq,omitempty"` // automatic question extraction + validation + saving
+	Text          string      `json:"-"`             // standalone AI pipeline: inline text
+	ContentJobID  string      `json:"content_job_id,omitempty"`
 }
 
 var aiOps = map[string]bool{"understand_question": true, "generate_questions": true, "reason_math": true, "verify_answer": true}
@@ -43,7 +44,7 @@ var aiOps = map[string]bool{"understand_question": true, "generate_questions": t
 // ParseOptions validates the user-supplied options object (strict: unknown keys are rejected).
 func ParseOptions(raw map[string]any, hasFiles bool) (Options, error) {
 	o := Options{Pipeline: PipelineAuto, Languages: "ben+eng", DPI: 250, MinConfidence: 70, OCR: true}
-	allowed := map[string]bool{"pipeline": true, "pages": true, "languages": true, "dpi": true, "math": true, "auto_orient": true, "min_confidence": true, "ocr": true, "ai": true, "text": true, "content_job_id": true}
+	allowed := map[string]bool{"pipeline": true, "pages": true, "languages": true, "dpi": true, "math": true, "auto_orient": true, "min_confidence": true, "ocr": true, "ai": true, "mcq": true, "text": true, "content_job_id": true}
 	var unknown []string
 	for k := range raw {
 		if !allowed[k] {
@@ -147,6 +148,19 @@ func ParseOptions(raw map[string]any, hasFiles bool) (Options, error) {
 			return o, fmt.Errorf("ai.params.text is not allowed: the extracted content is passed automatically")
 		}
 		o.AI = typed.AI
+	}
+	if mraw, present := raw["mcq"]; present {
+		m, err := parseMCQOptions(mraw)
+		if err != nil {
+			return o, err
+		}
+		if m != nil && o.AI != nil {
+			return o, fmt.Errorf("mcq and ai cannot be combined: mcq already runs the AI step itself")
+		}
+		if m != nil && o.Pipeline == PipelineAI {
+			return o, fmt.Errorf("mcq works on uploaded files, not on the standalone ai pipeline")
+		}
+		o.MCQ = m
 	}
 	if o.Pipeline == PipelineAI {
 		if o.AI == nil {

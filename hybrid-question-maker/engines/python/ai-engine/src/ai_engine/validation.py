@@ -98,3 +98,14 @@ REASON_SCHEMA = {"type": "object", "required": ["steps", "final_answer", "confid
 VERIFY_SCHEMA = {"type": "object", "required": ["verdict", "explanation", "confidence"],
                  "properties": {"verdict": {"enum": ["correct", "incorrect", "uncertain"]}, "expected_answer": {"type": ["string", "null"]}, "explanation": S, "confidence": CONF,
                                 "issues": {"type": "array", "items": S, "maxItems": 20}}}
+
+MCQ_ITEM = {"type": "object", "required": ["question_text", "options"],
+            "properties": {"question_text": {"type": "string", "minLength": 1, "maxLength": 4000}, "options": {"type": "array", "items": {"type": "string", "maxLength": 1000}, "minItems": 2, "maxItems": 8},
+                           "correct_option": {"type": ["string", "null"]}, "explanation": {"type": ["string", "null"], "maxLength": 4000},
+                           "subject": NS, "topic": NS, "difficulty": {"type": ["string", "null"]}, "language": {"type": ["string", "null"]},
+                           "requires_image": {"type": "boolean"}, "source_page_id": {"type": ["integer", "null"]},
+                           "source_kind": {"enum": ["extracted", "converted", "generated"]}, "answer_in_source": {"type": "boolean"},
+                           "confidence": {"type": ["number", "null"], "minimum": 0, "maximum": 1}, "flags": {"type": "array", "items": S, "maxItems": 20},
+                           "figure_ids": {"type": "array", "items": S, "maxItems": 10}}}
+EXTRACT_SCHEMA = {"type": "object", "required": ["questions"],
+                  "properties": {"questions": {"type": "array", "maxItems": 40, "items": MCQ_ITEM}, "notes": {"type": "array", "items": S, "maxItems": 20}}}

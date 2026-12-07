@@ -12,4 +12,4 @@
 | Frontend | `cd frontend && npm test` ; live: `HQM_E2E_API_URL=... HQM_E2E_KEY=... HQM_E2E_OTHER_KEY=... npm test` | file validation on real bytes, rendering/XSS safety (jsdom), and the client against a running Go API with real engines |
 MongoDB integration tests (`tests/mongo_test.go`, `mongo_pipeline_test.go`) run only when `HYBRID_TEST_MONGODB_URI` is set, and use a throw-away `hybrid_test_*` database that is dropped afterwards.
 Without the C++ builds or Python deps the real-engine Go tests skip with a message (they do not silently pass).
-Not covered: a real browser (no visual/drag-and-drop test), real LLM providers (no API keys), a real MongoDB server, Docker/Render/Cloudflare deployments, load testing.
+Not covered: a real browser (no visual/drag-and-drop test), real LLM providers (no API keys), a real MongoDB server, Docker/Render deployments, load testing.

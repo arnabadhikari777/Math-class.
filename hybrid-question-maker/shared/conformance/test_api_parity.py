@@ -129,7 +129,7 @@ def test_go_matches_flask(go_server, flask_client, method, path, headers):
 def test_go_responses_validate_against_job_and_error_schemas(go_server):
     h = {"Authorization": f"Bearer {KEY}"}
     status, _, body = go(go_server, "GET", "/api/v1/engines?check=true", h)
-    assert status == 200 and {e["name"] for e in body["data"]["engines"]} == {"pdf-extraction", "ai-engine", "ocr-engine", "image-processing"}
+    assert status == 200 and {e["name"] for e in body["data"]["engines"]} == {"pdf-extraction", "ai-engine", "ocr-engine", "image-processing", "mcq-engine"}
     assert all(e["status"] == "ok" for e in body["data"]["engines"]), body
     req = urllib.request.Request(go_server + "/api/v1/jobs", method="POST", headers={**h, "Content-Type": "application/json"},
                                  data=json.dumps({"engine": "ai-engine", "operation": "list_models"}).encode())

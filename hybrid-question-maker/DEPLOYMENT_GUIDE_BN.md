@@ -1,376 +1,300 @@
-# Hybrid Question Maker — Render + MongoDB Atlas ডিপ্লয় গাইড (বাংলা)
+# Hybrid Question Maker — সম্পূর্ণ ডিপ্লয়মেন্ট গাইড (বাংলা)
 
-এই গাইডে ধাপে ধাপে দেখানো হয়েছে কীভাবে **Hybrid Question Maker Backend** (Go + Python + C++) Render-এ ডিপ্লয় করবেন এবং MongoDB Atlas-এর সাথে যুক্ত করবেন। প্রতিটি ধাপে বলা আছে **কোথায়** কী করবেন এবং **কেন** করবেন।
-
-> **সৎ নোট:** Render ও Atlas-এর ওয়েবসাইটের বোতামের নাম বা জায়গা কিছুদিন পরপর বদলাতে পারে। নিচের ধাপগুলো তাদের ডকুমেন্টেশন অনুযায়ী লেখা। আমি আসল Render বা Atlas-এ ডিপ্লয় করে দেখতে পারিনি। তাই কোনো বোতাম না মিললে নামের কাছাকাছি অপশন খুঁজুন। শেষে "সাধারণ সমস্যা" অংশ দেখুন।
-
----
-
-## সূচিপত্র
-1. কী কী লাগবে (সংক্ষেপে বুঝে নিন)
-2. **A. MongoDB Atlas সেটআপ**
-3. **B. Render-এ ডিপ্লয়**
-4. **C. Environment Variables (প্রতিটির ব্যাখ্যা)**
-5. **D. ডিপ্লয় ঠিক হয়েছে কি না যাচাই**
-6. **E. নিরাপত্তা**
-7. সাধারণ সমস্যা ও সমাধান
-8. Frontend নিয়ে তথ্য (hosting এখনো ঠিক হয়নি)
+> এই গাইডটি Phase 3 অনুযায়ী লেখা। পুরনো Cloudflare Pages নির্দেশনা বাদ দেওয়া হয়েছে।
+> **শেষে "পরীক্ষা করা হয়েছে কী" অংশ দেখুন:** Render, MongoDB Atlas আর বাস্তব AI সার্ভিসে আমি নিজে ডিপ্লয় করে দেখতে পারিনি। নিচের ধাপগুলো কোড ও ডকুমেন্টেশন থেকে তৈরি, তাই প্রথমবার কোনো ছোট সমস্যা হলে "সাধারণ সমস্যা ও সমাধান" অংশ দেখুন।
 
 ---
 
-## ১. কী কী লাগবে
+## ১. পুরো ছবিটা এক নজরে
 
-| জিনিস | কাজ |
-|---|---|
-| GitHub অ্যাকাউন্ট ও Repository | Render আপনার কোড GitHub থেকে নেবে |
-| MongoDB Atlas অ্যাকাউন্ট | জব ও তাদের status সেভ রাখার ডাটাবেস |
-| Render অ্যাকাউন্ট | Backend চালানোর সার্ভার |
+```
+টিচার (ব্রাউজার)
+   │ ১) Math Class-এ লগইন (একবারই)
+   ▼
+Math Class — PythonAnywhere Free  ──(সই করা ৬০ সেকেন্ডের টোকেন)──►  Hybrid Frontend (Render Static Site)
+   ▲  ▲                                                                        │
+   │  └── "Hybrid Question Bank" পেজ (আপনার Math Class-এর ভেতরেই)                │ API কল
+   │         │ ব্রাউজার সরাসরি Hybrid API-কে ডাকে                                  ▼
+   │         └─────────────────────────────────────────────────────►  Hybrid Backend (Render Docker)
+   │                                                                              │  শুধু এই ব্যাকএন্ড
+   └─ নির্বাচিত প্রশ্ন "My Questions" ও আপনার Draft টেস্টে যোগ হয়               ▼
+                                                                          MongoDB Atlas (Free M0)
+```
 
-**মূল ধারণা:** Backend একটিই Docker সার্ভিস। এর ভেতরে Go orchestrator, Python (PDF ও AI) এবং C++ (OCR ও Image) engine একসাথে চলে। Go orchestrator-ই সবকিছু সমন্বয় করে।
+**মনে রাখার তিনটি নিয়ম**
+
+1. **MongoDB-তে শুধু Render-এর Hybrid ব্যাকএন্ড যুক্ত হয়।** PythonAnywhere **Free** প্ল্যানে ডাটাবেস সংযোগ (MongoDB) খোলা যায় না। এটা PythonAnywhere-এর সীমা, তাই Math Class সরাসরি Atlas-এ যায় না। এর বদলে আপনার ব্রাউজার Hybrid API-র সাথে কথা বলে। ফলে Math Class-এ কোনো MongoDB পাসওয়ার্ড বা AI key থাকে না।
+2. **AI কখনো ছবি বা PDF পায় না।** শুধু বের করা টেক্সট যায়।
+3. **সব নিয়ন্ত্রণ Math Class-এর টিচার সাইডে:** প্রশ্ন দেখা, এডিট, মোছা, ছবি যোগ, বাছাই, টেস্টে যোগ করা — সবই "Hybrid Question Bank" পেজ থেকে।
 
 ---
 
-## A. MongoDB Atlas সেটআপ
+## ২. আগে যা যা লাগবে (সবই ফ্রি)
 
-### A১. অ্যাকাউন্ট তৈরি
-1. ব্রাউজারে `https://www.mongodb.com/cloud/atlas` খুলুন।
-2. **Sign up** চাপুন। Google বা ইমেইল দিয়ে খুলতে পারেন।
-3. ইমেইল ভেরিফাই করুন।
-
-### A২. Free Cluster তৈরি
-1. Atlas ড্যাশবোর্ডে **Create** (বা **Build a Database / Create a cluster**) চাপুন।
-2. **Free (M0)** প্ল্যান বেছে নিন।
-3. Provider (AWS/Google/Azure) ও Region দিন। Render যে region-এ চালাবেন তার কাছাকাছি region নিলে দ্রুত হয় (যেমন Render Oregon হলে US West)।
-4. Cluster-এর নাম রাখুন (যেমন `Cluster0`) এবং **Create** চাপুন। তৈরি হতে কয়েক মিনিট লাগে।
-
-### A৩. Database User তৈরি (Username ও Password এখানেই বানাবেন)
-> **কেন?** MongoDB-তে ঢোকার জন্য আলাদা একটি "ডাটাবেস ব্যবহারকারী" লাগে। এটা আপনার Atlas লগইনের ইউজারনেম-পাসওয়ার্ড **নয়**।
-
-1. Atlas-এর বাঁ দিকের মেনুতে **Database Access** (Security অংশের নিচে) যান।
-2. **Add New Database User** চাপুন।
-3. Authentication Method: **Password**।
-4. **Username** লিখুন, যেমন `hqm_user`।
-5. **Password** লিখুন। **Autogenerate Secure Password** চাপলে Atlas নিজেই শক্ত পাসওয়ার্ড দেয়। পাসওয়ার্ড কপি করে নিরাপদ জায়গায় রাখুন, পরে আর দেখা যাবে না।
-6. **Database User Privileges**-এ ভালো হয় সীমিত অনুমতি দেওয়া:
-   - **Built-in Role** অংশে `Read and write to any database` দিলেও চলে (সহজ)।
-   - আরও নিরাপদ: **Specific Privileges**-এ role `readWrite`, database `hybrid_question_maker` দিন। তাহলে এই ইউজার অন্য ডাটাবেস ছুঁতে পারবে না।
-7. **Add User** চাপুন।
-
-### A৪. Network Access (IP Access List)
-> **কেন?** Atlas ডিফল্টে কাউকেই ঢুকতে দেয় না। Render-এর সার্ভারকে অনুমতি দিতে হবে। না দিলে Backend চালু হবে না এবং লগে "MongoDB is not reachable" দেখা যাবে।
-
-1. বাঁ মেনুতে **Network Access** যান।
-2. **Add IP Address** চাপুন।
-3. সহজ শুরুর উপায়: **Allow Access From Anywhere** চাপুন। এতে `0.0.0.0/0` বসে। **Confirm** চাপুন।
-4. **নিরাপত্তা সম্পর্কে:** `0.0.0.0/0` মানে যেকোনো আইপি থেকে চেষ্টা করা যাবে, তবে পাসওয়ার্ড ছাড়া ঢোকা যাবে না। তাই **শক্ত, লম্বা পাসওয়ার্ড** আবশ্যক। চাইলে পরে Render-এর outbound IP ঠিকানা (Render ড্যাশবোর্ডের সার্ভিস পেজে Connect/Outbound অংশে পাবেন) দিয়ে তালিকা ছোট করতে পারেন। মনে রাখুন, Render-এর IP বদলালে তালিকা আপডেট করতে হবে।
-5. স্ট্যাটাস **Active** না হওয়া পর্যন্ত অপেক্ষা করুন।
-
-### A৫. Connection String (URI) নেওয়া
-1. বাঁ মেনুতে **Database** (বা Clusters) যান।
-2. আপনার Cluster-এর পাশে **Connect** চাপুন।
-3. **Drivers** (বা "Connect your application") বেছে নিন।
-4. এমন একটি লাইন দেখাবে:
-
-```
-mongodb+srv://<db_username>:<db_password>@cluster0.abcde.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0
-```
-
-5. এটি কপি করুন।
-
-### A৬. URI-তে Username ও Password বসানো
-`<db_username>` ও `<db_password>` অংশ বদলে আসল মান দিন। **< এবং > চিহ্ন মুছে ফেলুন।**
-
-উদাহরণ (নকল মান): username `hqm_user`, password `MyS3cretPw`:
-
-```
-mongodb+srv://hqm_user:MyS3cretPw@cluster0.abcde.mongodb.net/?retryWrites=true&w=majority&appName=Cluster0
-```
-
-> আমাদের অ্যাপ আলাদা কোনো "পাসওয়ার্ড ভেরিয়েবল" চায় না। Username-Password URI-এর ভেতরেই থাকে। শুধু URL দিলেই হবে না। URL-এ **আসল Database User-এর নাম ও পাসওয়ার্ড** থাকতে হবে, আর Atlas-এ Network Access খোলা থাকতে হবে।
-
-### A৭. পাসওয়ার্ডে বিশেষ চিহ্ন থাকলে (URL Encoding)
-পাসওয়ার্ডে নিচের চিহ্ন থাকলে URI-তে সেগুলোকে কোড করে লিখতে হবে, নইলে URI ভুল হবে:
-
-| চিহ্ন | URI-তে লিখুন |
+| জিনিস | কোথা থেকে |
 |---|---|
-| `@` | `%40` |
-| `:` | `%3A` |
-| `/` | `%2F` |
-| `?` | `%3F` |
-| `#` | `%23` |
-| `%` | `%25` |
-| `<` / `>` | `%3C` / `%3E` |
-| স্পেস | `%20` |
+| GitHub রিপোজিটরি (Math Class + `hybrid-question-maker/`) | আপনার আছে |
+| Render অ্যাকাউন্ট ও একটি Project | আপনার আছে (নতুন Project বানাবেন না) |
+| MongoDB Atlas অ্যাকাউন্ট (Free M0) | atlas.mongodb.com |
+| PythonAnywhere Free অ্যাকাউন্ট (Math Class) | আপনার আছে |
+| AI API key (ফ্রি কোটা) | নিচে ধাপ ৬ |
 
-উদাহরণ: পাসওয়ার্ড `p@ss:word` হলে URI-তে লিখুন `p%40ss%3Aword`।
-**সহজ পরামর্শ:** শুরুতেই শুধু অক্ষর ও সংখ্যার পাসওয়ার্ড (বিশেষ চিহ্ন ছাড়া) বানালে এই ঝামেলা থাকে না।
-
-### A৮. Database name
-- Database name **URI-তে দিতে হবে না**। এটি আলাদা Environment Variable `HYBRID_DATABASE_NAME`-এ দেবেন।
-- নাম অবশ্যই **`hybrid` দিয়ে শুরু** হতে হবে (যেমন `hybrid_question_maker`)। এটা ইচ্ছাকৃত নিয়ম, যাতে ভুল করে Math Class-এর ডাটাবেসে লেখা না হয়।
-- নামে শুধু ইংরেজি অক্ষর, সংখ্যা, `_` ও `-` চলবে।
-- ডাটাবেস আগে থেকে তৈরি করতে হবে না। অ্যাপ প্রথমবার চালু হলে নিজেই বানিয়ে নেয়।
-- ডাটাবেসটি শুধু এই প্রজেক্টের জন্য আলাদা রাখুন। অন্য অ্যাপের collection আছে এমন ডাটাবেস অ্যাপ নিজেই প্রত্যাখ্যান করে।
-
----
-
-## B. Render-এ ডিপ্লয়
-
-### B১. GitHub Repository প্রস্তুত করা
-1. আপনার কোড GitHub Repository-তে push করুন। এই প্রজেক্ট (`hybrid-question-maker/` ফোল্ডার) Math Class repository-র ভেতরে থাকতে পারে, বা আলাদা repository-তেও থাকতে পারে। দুই ক্ষেত্রেই নিচে বলা আছে।
-2. **ভুলেও `.env` ফাইল push করবেন না।** প্রজেক্টের `.gitignore` এটি আটকায়, তবু নিজে একবার দেখে নিন। push করার আগে টার্মিনালে (প্রজেক্ট ফোল্ডারের ভেতরে):
-
-```bash
-git status
-```
-
-যদি তালিকায় `.env` দেখেন, `git add` করবেন না। MongoDB URI বা কোনো API key কোডে বা কোনো ফাইলে লিখে commit করবেন না।
-
-### B২. Render-এ লগইন
-1. `https://dashboard.render.com` খুলুন।
-2. **Sign in with GitHub** চাপুন এবং Render-কে আপনার repository দেখার অনুমতি দিন।
-
-### B৩. New Web Service তৈরি
-1. ড্যাশবোর্ডের উপরে **New +** চাপুন, তারপর **Web Service** বেছে নিন।
-2. **Build and deploy from a Git repository** বেছে নিন এবং **Next** চাপুন।
-3. তালিকা থেকে আপনার repository বেছে নিয়ে **Connect** চাপুন।
-
-### B৪. Root Directory, Runtime ও Dockerfile Path
-এই অংশটি ঠিকভাবে দেওয়া সবচেয়ে জরুরি। Render-এর ডকুমেন্টেশন বলে, Root Directory দিলে Dockerfile Path ও Docker Build Context সেই Root Directory-র সাপেক্ষে ধরা হয়।
-
-**ক্ষেত্র ১ — প্রজেক্ট Math Class repository-র ভেতরে `hybrid-question-maker/` ফোল্ডারে আছে (সবচেয়ে সম্ভাব্য):**
-
-| ঘর | মান |
-|---|---|
-| Name | `hybrid-question-maker-api` (যা খুশি) |
-| Language / Runtime | **Docker** |
-| Root Directory | `hybrid-question-maker` |
-| Dockerfile Path | `./deployment/Dockerfile` |
-| Docker Build Context Directory | `.` |
-
-(Root Directory ঘরটি "Advanced" অংশে থাকতে পারে।)
-
-**যদি "Dockerfile not found" বা "failed to read dockerfile" আসে**, Render-এর পুরোনো আচরণ অনুযায়ী পাথ repository-র মূল থেকে ধরা হতে পারে। তখন বিকল্প চেষ্টা করুন:
-
-| ঘর | মান |
-|---|---|
-| Root Directory | খালি রাখুন |
-| Dockerfile Path | `./hybrid-question-maker/deployment/Dockerfile` |
-| Docker Build Context Directory | `./hybrid-question-maker` |
-
-**ক্ষেত্র ২ — `hybrid-question-maker` নিজেই একটি আলাদা repository (ফোল্ডারের ভেতরের জিনিস repository-র মূলে):**
-
-| ঘর | মান |
-|---|---|
-| Root Directory | খালি |
-| Dockerfile Path | `./deployment/Dockerfile` |
-| Docker Build Context Directory | `.` |
-
-> **কেন Docker?** Render-এর নিজস্ব runtime-এ C++ নেই। আমাদের OCR ও Image engine C++ তাই Docker লাগে। Dockerfile-ই Go, Python, C++, OpenCV ও Tesseract সব ইনস্টল করে।
-
-### B৫. Instance (প্ল্যান) নির্বাচন
-| প্ল্যান | মেমোরি | মন্তব্য |
-|---|---|---|
-| **Free** | 512 MB | পরীক্ষা ও ডেমোর জন্য। ১৫ মিনিট কেউ ব্যবহার না করলে ঘুমিয়ে যায়, পরের রিকোয়েস্টে চালু হতে প্রায় ১ মিনিট লাগে। ফাইল স্থায়ী থাকে না (জবের ফলাফল MongoDB-তে থাকে)। |
-| **Starter** (পেইড) | 512 MB | সব সময় চালু থাকে। বাস্তব ব্যবহারে ভালো। |
-| বড় প্ল্যান | 2 GB+ | বড় PDF বা একসাথে অনেক জবের জন্য। |
-
-আমার পরীক্ষায় একটি ছোট স্ক্যান-করা নমুনা PDF প্রসেস করতে সবচেয়ে বড় engine প্রসেস ~১২০ MB নিয়েছে। তবে **বড় ও বেশি পৃষ্ঠার PDF-এ বেশি লাগবে**, আর Free-তে CPU কম। বড় কাজের জন্য প্রথমে Free-তে পরীক্ষা করে দেখুন, পরে দরকারে আপগ্রেড করুন। Render-এ মেমোরি শেষ হলে সার্ভিস রিস্টার্ট নেয় (লগে "out of memory" দেখায়)।
-
-### B৬. Health Check Path
-**Advanced** অংশে **Health Check Path** ঘরে লিখুন:
-
-```
-/api/v1/health
-```
-
-### B৭. Environment Variables যোগ করা
-**Environment Variables** অংশে **Add Environment Variable** চেপে নিচের **C অংশের** সব প্রয়োজনীয় ভেরিয়েবল একে একে যোগ করুন। সবচেয়ে জরুরি দুটি: `HYBRID_MONGODB_URI` ও `HYBRID_DATABASE_NAME`।
-
-### B৮. Deploy
-1. নিচে **Create Web Service** (বা **Deploy Web Service**) চাপুন।
-2. Render Docker image বানানো শুরু করবে।
-
-### B৯. Build Logs দেখা
-1. সার্ভিসের পেজে **Logs** ট্যাব বা deploy-এর লগ খুলুন।
-2. প্রথমবার build-এ বেশ সময় লাগে (OpenCV, Tesseract, Go ও Python ইনস্টল হয়), কয়েক মিনিট থেকে ২০ মিনিট পর্যন্ত হতে পারে।
-3. শেষের দিকে `verify-install: ALL CHECKS PASSED` দেখা গেলে বুঝবেন সব engine ও লাইব্রেরি ঠিকভাবে বসেছে। এই ধাপে কিছু ভুল থাকলে build ইচ্ছা করেই ফেল করে, তাই অর্ধেক-ভাঙা অবস্থায় ডিপ্লয় হবে না।
-4. build শেষে অ্যাপ চালু হলে এমন লাইন দেখবেন:
-
-```
-"msg":"orchestrator started" ... "store":"ok"
-```
-
-`"store":"ok"` মানে MongoDB-র সাথে সংযোগ ও কাজ সফল হয়েছে।
-
-### B১০. ডিপ্লয় সফল হয়েছে কি না যাচাই
-সার্ভিসের পেজে উপরে একটি URL থাকবে, যেমন `https://hybrid-question-maker-api.onrender.com`। স্ট্যাটাস **Live** হলে **D অংশের** পরীক্ষাগুলো করুন।
-
----
-
-## C. Environment Variables
-
-Render-এর **Environment** ট্যাবে এগুলো বসাবেন। **কোনো আসল পাসওয়ার্ড বা secret এই ফাইলে বা GitHub-এ লিখবেন না।**
-
-### প্রয়োজনীয় (এগুলো না দিলে অ্যাপ চালুই হবে না)
-
-| নাম | কাজ | কী মান দেবেন |
-|---|---|---|
-| `HYBRID_MONGODB_URI` | MongoDB Atlas-এর ঠিকানা ও ইউজার-পাসওয়ার্ড | `mongodb+srv://USERNAME:PASSWORD@CLUSTER.xxxxx.mongodb.net/?retryWrites=true&w=majority` (A৬ অনুযায়ী আসল মান বসিয়ে) |
-| `HYBRID_DATABASE_NAME` | কোন ডাটাবেসে ডেটা রাখবে | `hybrid_question_maker` (অবশ্যই `hybrid` দিয়ে শুরু) |
-| `HYBRID_ENV` | চালানোর মোড | `production` |
-| `HYBRID_SECRET_KEY` | অ্যাপের ভেতরের গোপন চাবি | কমপক্ষে ৩২ অক্ষরের এলোমেলো মান (নিচে বানানোর নিয়ম) |
-| `INTERNAL_API_SECRET` | অভ্যন্তরীণ গোপন চাবি | কমপক্ষে ৩২ অক্ষর, এবং `HYBRID_SECRET_KEY` থেকে **আলাদা** |
-| `HYBRID_API_KEYS` | কারা API ব্যবহার করতে পারবে | `নাম:ভূমিকা:চাবি` (নিচে ব্যাখ্যা) |
-
-**Secret বানানোর উপায়:** নিজের কম্পিউটারের টার্মিনালে (Python ইনস্টল থাকলে):
+নিজের জন্য গোপন কোড বানিয়ে নিন (তিনটি আলাদা কোড লাগবে। প্রতিটি আলাদা মান):
 
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-এটি একটি লম্বা এলোমেলো লেখা দেবে। দুটি আলাদা মানের জন্য দুইবার চালান। (Blueprint ব্যবহার করলে Render `HYBRID_SECRET_KEY` ও `INTERNAL_API_SECRET` নিজেই বানিয়ে দেয়।)
+এটা তিনবার চালান এবং আলাদা জায়গায় লিখে রাখুন (কোথাও GitHub-এ তুলবেন না):
 
-**`HYBRID_API_KEYS` ব্যাখ্যা:** ফরম্যাট `নাম:ভূমিকা:চাবি`। ভূমিকা `admin` (সব জব দেখতে পায়) বা `user` (শুধু নিজের জব)। চাবি কমপক্ষে ৩২ অক্ষর। একাধিক হলে কমা দিয়ে আলাদা করুন:
+- `HYBRID_SECRET_KEY`
+- `INTERNAL_API_SECRET`
+- `HYBRID_SSO_SECRET` ← **Math Class-এও ঠিক একই মান বসবে**
+
+---
+
+## ৩. MongoDB Atlas সেটআপ
+
+1. Atlas-এ লগইন → **Create** → **M0 (Free)** ক্লাস্টার তৈরি করুন (Region: Render-এর যে Region নেবেন তার কাছাকাছি, যেমন Singapore)।
+2. **Database Access** → Add New Database User → একটি username ও শক্তিশালী পাসওয়ার্ড দিন (Role: *Read and write to any database* যথেষ্ট)।
+3. **Network Access** → আপনি জানিয়েছেন প্রয়োজনীয় অ্যাক্সেস আগেই খোলা আছে। না থাকলে Render ফ্রি প্ল্যানের IP পরিবর্তনশীল, তাই সাধারণত `0.0.0.0/0` (সবখান থেকে) দিতে হয়। সেক্ষেত্রে ডাটাবেস ইউজারের পাসওয়ার্ড অবশ্যই শক্তিশালী রাখুন।
+4. **Connect → Drivers** থেকে URI কপি করুন। দেখতে এমন:
+   `mongodb+srv://USERNAME:PASSWORD@cluster0.xxxxx.mongodb.net/?retryWrites=true&w=majority`
+   - `< >` চিহ্ন সরিয়ে আসল পাসওয়ার্ড বসান।
+   - পাসওয়ার্ডে বিশেষ চিহ্ন থাকলে এনকোড করুন: `@`→`%40`, `:`→`%3A`, `/`→`%2F`, `?`→`%3F`, `#`→`%23`, `%`→`%25`।
+5. ডাটাবেসের নাম: `hybrid_question_maker` (অবশ্যই `hybrid` দিয়ে শুরু)। আপনাকে হাতে কিছু বানাতে হবে না। ব্যাকএন্ড প্রথমবার চালু হলে নিজেই `hqm_*` কালেকশন ও ইনডেক্স বানায়।
+
+> এই URI **শুধু Render-এ** বসবে। Math Class-এর `.env`-এ **বসাবেন না**।
+
+**কালেকশনগুলো (সবই `hqm_` দিয়ে শুরু):** `hqm_jobs`, `hqm_meta`, `hqm_question_sets`, `hqm_questions` (ডুপ্লিকেট প্রতিরোধের ইউনিক ইনডেক্স সহ), `hqm_sso_nonces` (এক-বার-ব্যবহারযোগ্য টোকেন, নিজে থেকে মুছে যায়)। Math Class-এর `mc_*` কালেকশন লাগে না, কারণ Math Class MongoDB ব্যবহার করে না। প্রশ্ন টেস্টে নেওয়া হলে সেগুলো Math Class-এর নিজস্ব SQLite টেবিলেই (`bank_questions`, `questions`) যায়।
+
+---
+
+## ৪. Render — একই Project-এ দুটি সার্ভিস
+
+আপনার Project-এ ইতিমধ্যে Docker Web Service (ব্যাকএন্ড) আছে। এখন একই Project-এ একটি **Static Site** যোগ হবে।
+
+### ৪.ক Docker ব্যাকএন্ড (আগে থেকে থাকা সার্ভিস)
+
+Dashboard → আপনার সার্ভিস → **Environment** → নিচের ভেরিয়েবলগুলো বসান।
+(আমাদের `render.yaml` ফাইলেও সব আছে — ৪.গ দেখুন।)
+
+| Key | মান |
+|---|---|
+| `HYBRID_ENV` | `production` |
+| `HYBRID_MONGODB_URI` | ধাপ ৩-এর URI |
+| `HYBRID_DATABASE_NAME` | `hybrid_question_maker` |
+| `HYBRID_SECRET_KEY` | ধাপ ২-এর প্রথম কোড |
+| `INTERNAL_API_SECRET` | ধাপ ২-এর দ্বিতীয় কোড |
+| `HYBRID_SSO_SECRET` | ধাপ ২-এর তৃতীয় কোড (Math Class-এও একই) |
+| `HYBRID_ALLOWED_ORIGINS` | `https://আপনার-static-site.onrender.com,https://আপনার-নাম.pythonanywhere.com` (দুটোই লাগবে; শেষে `/` বা পাথ নয়) |
+| `HYBRID_WORK_DIR` | `/data/work` |
+| `HYBRID_MAX_JOBS` | `1` |
+| `HYBRID_PAGE_WORKERS` | `1` |
+| `HYBRID_MAX_UPLOAD_MB` / `HYBRID_MAX_TOTAL_UPLOAD_MB` / `HYBRID_MAX_FILES` | `15` / `30` / `8` |
+| AI ভেরিয়েবল | ধাপ ৬ |
+
+Health Check Path: `/api/v1/health`।
+
+### ৪.খ Static Site (ফ্রন্টএন্ড)
+
+Dashboard → **New → Static Site** → একই GitHub রিপো → **একই Project** নির্বাচন করুন:
+
+| ঘর | মান |
+|---|---|
+| Root Directory | `hybrid-question-maker/frontend` |
+| Build Command | `npm ci && npm run build` |
+| Publish Directory | `dist` |
+| Environment | `NODE_VERSION` = `22` |
+| Environment | `VITE_API_BASE_URL` = ব্যাকএন্ডের পাবলিক URL (যেমন `https://hybrid-question-maker-api.onrender.com`) |
+| Environment | `VITE_MATH_CLASS_URL` = আপনার Math Class URL (যেমন `https://আপনার-নাম.pythonanywhere.com`) |
+
+**Headers** (Settings → Headers) — নিরাপত্তার জন্য যোগ করুন (Blueprint ব্যবহার করলে `render.yaml` নিজেই দেয়):
+
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: no-referrer`
+- `X-Frame-Options: DENY`
+- `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data: https://res.cloudinary.com; connect-src 'self' https://আপনার-ব্যাকএন্ড.onrender.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`
+
+> `connect-src`-এ ঠিক ব্যাকএন্ডের URL দিন, কারণ ফ্রন্টএন্ড শুধু সেখানেই কল করতে পারবে। `frame-ancestors 'none'` আছে কারণ আমরা iframe নয়, **একই ট্যাবে রিডাইরেক্ট** ব্যবহার করি (থার্ড-পার্টি কুকির ওপরও নির্ভর করি না)।
+
+### ৪.গ Blueprint (চাইলে এক ধাপে)
+
+রিপোর রুটে `render.yaml` আছে (দুটো সার্ভিসই লেখা)। ব্যবহার করতে: Dashboard → **New → Blueprint** → রিপো বাছুন।
+**সতর্কতা:** আপনার বিদ্যমান Docker সার্ভিসের নাম আর `render.yaml`-এর প্রথম সার্ভিসের `name` মিলতে হবে। না মিললে Render দ্বিতীয় ব্যাকএন্ড বানাতে পারে। মিলিয়ে নিন বা Static Site আলাদাভাবে (৪.খ) যোগ করুন।
+
+### ৪.ঘ Render Free-এর বাস্তব সীমা (জেনে রাখুন)
+
+- ১৫ মিনিট কাজ না থাকলে ব্যাকএন্ড **ঘুমিয়ে যায়**। পরের প্রথম অনুরোধে জাগতে প্রায় ১ মিনিট লাগতে পারে।
+- RAM ৫১২ MB। একসাথে একটি OCR কাজ (`HYBRID_MAX_JOBS=1`)। বড়/অনেক পেজের PDF ধীর হবে বা মেমরি শেষ হতে পারে। তাই ফাইলের আকার ও সংখ্যার সীমা কমানো আছে।
+- ফ্রি প্ল্যানে স্থায়ী ডিস্ক নেই: রিস্টার্টে `/data/work`-এর অস্থায়ী ফাইল মুছে যায়। তৈরি হওয়া প্রশ্ন **MongoDB-তে থাকে**, তাই হারায় না। শুধু চলতে থাকা কাজ থেমে যেতে পারে (আবার আপলোড করুন)।
+- বড় কাজের জন্য পেইড প্ল্যান লাগলে আমি নিজে কিছু বদলাইনি। সিদ্ধান্ত আপনার।
+
+---
+
+## ৫. PythonAnywhere (Math Class)
+
+Math Class-এর URL ও কোড অপরিবর্তিত থাকে। শুধু `.env`-এ চারটি লাইন যোগ হয় (পাথ: `~/আপনার-রিপো/.env`):
 
 ```
-HYBRID_API_KEYS=admin1:admin:এখানে-৩২+অক্ষরের-এলোমেলো-চাবি,teacher:user:আরেকটি-৩২+অক্ষরের-চাবি
+HYBRID_FRONTEND_URL=https://আপনার-static-site.onrender.com
+HYBRID_API_URL=https://আপনার-ব্যাকএন্ড.onrender.com
+HYBRID_SSO_SECRET=<ধাপ ২-এর তৃতীয় কোড — Render-এর সাথে হুবহু এক>
 ```
 
-এই চাবি ব্যবহারকারী Frontend-এ বা API রিকোয়েস্টে দেবেন। প্রতিটি চাবি আলাদা এবং গোপন রাখুন।
+`HYBRID_SSO_ISSUER`, `HYBRID_SSO_AUDIENCE`, `HYBRID_TEACHER_ID` ডিফল্টেই ঠিক আছে (বদলালে দুই পাশেই মেলাতে হবে)।
 
-### প্রস্তাবিত
+তারপর Web ট্যাব → **Reload**। এই চারটি না বসালে ফিচার বন্ধ থাকে (Math Class আগের মতোই চলে)। `pymongo` ইনস্টল করার দরকার নেই।
 
-| নাম | কাজ | মান |
+নতুন কিছু ইনস্টল না করেই চলে। পুরনো `add_questions.html` নামের অব্যবহৃত টেমপ্লেট ফাইলটি মুছে ফেলা হয়েছে।
+
+---
+
+## ৬. AI সেটআপ — একাধিক key, একাধিক প্রোভাইডার, ফ্রি কোটা
+
+### কীভাবে কাজ করে
+
+প্রতিটি প্রোভাইডারে ১ থেকে ১০টি পর্যন্ত key রাখা যায় (`GEMINI_API_KEY_1`, `_2`, `_3` …)।
+
+1. সবসময় আগে **Key 1** ব্যবহার হয়।
+2. Key 1-এর কোটা শেষ বা rate limit (HTTP 429) হলে **Key 2**, তারপর **Key 3**।
+3. একই প্রোভাইডারের সব key ব্যবহারের অযোগ্য হলে `AI_FALLBACK_PROVIDERS`-এর ক্রমে **পরের প্রোভাইডার**।
+4. কোটা-শেষ key কিছুক্ষণ বিশ্রামে যায় (প্রথমে প্রায় ৬৫ সেকেন্ড, বারবার হলে বাড়ে)। বাতিল/ভুল key ২৪ ঘণ্টা বন্ধ থাকে, আর key বদলালে নতুন করে শুরু হয়।
+5. ভুল ইনপুট, সার্ভার ডাউন বা টাইমআউট হলে key ঘোরানো হয় না। অকারণে কোটা নষ্ট হয় না। মোট চেষ্টাও সীমিত, অসীম লুপ নেই।
+6. কোন প্রোভাইডারের কোন slot ব্যবহার হয়েছে তা কাজের ফলাফলে (`key_slots_used`) থাকে। key নিজে কখনো লগে বা API-তে আসে না।
+7. সব AI বন্ধ হলেও **"local"** অফলাইন মোড কাজ করে: যেসব প্রশ্নে আগে থেকেই অপশন আছে সেগুলো হুবহু বের করে (কিছু বানায় না, উত্তর না থাকলে খালি রাখে, নিশ্চিত নয় বলে চিহ্নিত করে)।
+
+### ফ্রি Gemini (প্রস্তাবিত শুরু)
+
+1. aistudio.google.com → **Get API key**।
+2. **গুরুত্বপূর্ণ:** ২০২৬-এ Google-এর ফ্রি কোটা **প্রজেক্ট ধরে** গোনা হয়, key ধরে নয়। একই প্রজেক্টের তিনটি key একই কোটা ভাগ করে। তাই প্রতিটি key **আলাদা Google Cloud প্রজেক্টে** বানান, নইলে Key 2/Key 3 কোনো বাড়তি কোটা দেবে না।
+3. ফ্রি ধাপে পাঠানো লেখা Google তাদের মডেল উন্নত করতে ব্যবহার করতে পারে। অর্থাৎ পরীক্ষার প্রশ্ন বাইরে যাবে এটা মেনে নিলে ব্যবহার করুন।
+4. পুরনো মডেল `gemini-2.0-flash` ২০২৬-এর ১ জুনে বন্ধ হয়েছে। তাই ডিফল্ট `gemini-flash-lite-latest` (সবচেয়ে নতুন Flash-Lite-কে অনুসরণ করে) রাখা হয়েছে। **এই নামটা আমি বাস্তব API-তে পরীক্ষা করিনি।** কাজ না করলে (লগে/কাজের ত্রুটিতে "does not know this model" আসবে) AI Studio থেকে বর্তমান ফ্রি মডেলের নাম দেখে `AI_GEMINI_DEFAULT_MODEL` এবং `AI_GEMINI_MODELS` দিন।
+5. ফ্রি লিমিট ছোট (প্রতি মিনিটে ও প্রতিদিন নির্দিষ্ট অনুরোধ), তাই একসাথে অনেক পেজ দিলে ধীর হবে বা কোটা শেষ হবে। প্রতিটি আপলোডে সর্বোচ্চ `AI_MAX_MCQ_CHUNKS` (ডিফল্ট ১২) টি AI অনুরোধ হয়।
+
+Render-এ:
+
+```
+AI_PROVIDER=gemini
+AI_FALLBACK_PROVIDERS=compat,local
+GEMINI_API_KEY_1=...   (প্রজেক্ট ১)
+GEMINI_API_KEY_2=...   (প্রজেক্ট ২)
+GEMINI_API_KEY_3=...   (প্রজেক্ট ৩)
+```
+
+### অন্য ফ্রি প্রোভাইডার (OpenAI-সামঞ্জস্যপূর্ণ — "compat")
+
+Groq বা OpenRouter-এর `:free` মডেল ইত্যাদি। প্রোভাইডারের বর্তমান শর্ত নিজে দেখে নিন:
+
+```
+AI_COMPAT_BASE_URL=https://<প্রোভাইডারের-api-ঠিকানা>/v1
+AI_COMPAT_MODELS=<মডেলের-নাম>
+COMPAT_API_KEY_1=...
+COMPAT_API_KEY_2=...
+```
+
+### OpenAI / Anthropic — সাবধান
+
+এদের **ফ্রি API ধাপ নেই** — ব্যবহার করলে টাকা কাটে। আমরা এদের key ডিফল্টে খালি রেখেছি এবং `AI_FALLBACK_PROVIDERS`-এ রাখিনি, তাই নিজে থেকে কখনো ব্যবহার হবে না। জেনেশুনে ব্যবহার করতে চাইলে key বসান এবং ক্রমে নাম যোগ করুন (যেমন `AI_FALLBACK_PROVIDERS=compat,openai,local`)। এদের ডিফল্ট মডেলের নামও বর্তমান আছে কি না আপনাকে যাচাই করতে হবে।
+
+কোনো প্রোভাইডারের ফ্রি কোটা চিরকাল থাকবে এমন ধরে নেওয়া হয়নি। কোটা শেষ হলে বা বিলিং চাইলে ওপরের নিয়মে পরের key/প্রোভাইডারে যায়, আর কিছু না পেলে স্পষ্ট ত্রুটি দেখায়।
+
+---
+
+## ৭. টিচার সাইন-ইন (SSO) কীভাবে কাজ করে
+
+1. আপনি Math Class-এ লগইন করেন (বিদ্যমান ব্যবস্থা)।
+2. Dashboard-এর **Hybrid Question Maker** বাটনে চাপ দিলে Math Class একটি **সই করা টোকেন** বানায়: ৬০ সেকেন্ড মেয়াদ, **একবার** ব্যবহারযোগ্য, issuer ও audience সহ।
+3. ব্রাউজার একই ট্যাবে Hybrid ফ্রন্টএন্ডে যায়। টোকেন ঠিকানার `#` অংশে থাকে (কোনো সার্ভারের লগে যায় না)। ফ্রন্টএন্ড সঙ্গে সঙ্গে ঠিকানা থেকে মুছে ফেলে।
+4. Hybrid ব্যাকএন্ড সই, issuer, audience, মেয়াদ ও একবার-ব্যবহার যাচাই করে একটি স্বল্পমেয়াদী সেশন দেয় (ডিফল্ট ২ ঘণ্টা, সর্বোচ্চ ১২ ঘণ্টা)। আর পাসওয়ার্ড লাগে না।
+5. মেয়াদোত্তীর্ণ, নকল বা পুনর্ব্যবহৃত টোকেন বাতিল হয়।
+
+**একটি সিদ্ধান্ত যা ব্রিফ থেকে আলাদা:** ব্রিফে "secure session cookies" লেখা ছিল। কিন্তু ফ্রন্টএন্ড ও ব্যাকএন্ড দুটোই `onrender.com`-এর আলাদা সাবডোমেইন (cross-site), আর ব্রাউজাররা থার্ড-পার্টি কুকি ক্রমশ আটকাচ্ছে। তাই সেশন একটি স্বল্পমেয়াদী signed টোকেন, যা ট্যাবের `sessionStorage`-এ থাকে (ট্যাব বন্ধ হলে চলে যায়)। কঠোর CSP থাকায় (শুধু নিজের স্ক্রিপ্ট চলে) XSS ঝুঁকি কমানো আছে। কাস্টম ডোমেইন নিলে ভবিষ্যতে কুকিতে যাওয়া যাবে।
+
+**দুই পাশে মেলাতে হবে:** `HYBRID_SSO_SECRET` (হুবহু), `HYBRID_SSO_ISSUER`, `HYBRID_SSO_AUDIENCE`।
+
+---
+
+## ৮. ডিপ্লয়ের পর স্বাস্থ্য পরীক্ষা
+
+ব্রাউজারে বা টার্মিনালে (প্রথমবার ঘুম ভাঙতে সময় লাগতে পারে):
+
+```bash
+curl https://আপনার-ব্যাকএন্ড.onrender.com/api/v1/health         # {"ok":true,...,"status":"ok"}
+curl https://আপনার-ব্যাকএন্ড.onrender.com/api/v1/health/ready   # MongoDB ও ইঞ্জিন প্রস্তুত কি না
+```
+
+`health/ready`-এ ব্যর্থ হলে: MongoDB URI, Atlas Network Access, বা ইঞ্জিন (ocr, mcq-engine ইত্যাদি) সমস্যা — বার্তায় কারণ লেখা থাকে। Docker বিল্ডের সময় `verify-install.sh` নিজে পরীক্ষা করে সব ইঞ্জিন, OCR ভাষা (`ben`, `eng`, `osd`) আর লাইব্রেরি আছে কি না। না থাকলে বিল্ডই ব্যর্থ হয়।
+
+---
+
+## ৯. আপলোড ও প্রশ্নব্যাংক পরীক্ষা (ধাপে ধাপে)
+
+1. Math Class-এ লগইন → Teacher Dashboard → **Hybrid Question Maker**। Hybrid-এ আপনি নিজে নিজে ঢুকে যাবেন, "Signed in as …" দেখাবে এবং ওপরে "← Back to Math Class" লিংক থাকবে।
+2. একটি ছবি (JPG/PNG/WEBP) বা PDF দিন। নির্দেশনার ঘরটি **ঐচ্ছিক**, খালি রাখলেও পুরো প্রক্রিয়া নিজে চলে। চাইলে লিখতে পারেন (যেমন "ক্লাস ১০ এর জন্য সহজ প্রশ্ন")। সেটা শুধু ওই আপলোডের জন্য।
+3. **Start processing** চাপুন। "Progress" অংশে ধাপগুলো দেখাবে: পাঠ্য বের করা → (ছবি/স্ক্যান পেজে) পরিষ্কার করা ও OCR → AI → যাচাই → সংরক্ষণ।
+4. শেষ হলে নিচে প্রশ্নগুলো আসে। প্রতিটির অবস্থা: **Ready** / **Needs review** / **Has errors**।
+   - **Image Required:** যে প্রশ্নে চিত্র/গ্রাফ লাগবে সেটার পাশে ইংরেজিতে `Image Required` লেখা আসে। AI কখনো ছবি বানায় না।
+   - OCR/AI-এর অনিশ্চিত অংশ সতর্কবার্তায় দেখায়। **Approve** না চাপা পর্যন্ত "Needs review" প্রশ্ন টেস্টে যায় না। উত্তর না থাকলে নিজে বেছে দিতে হবে।
+5. এডিট করুন, প্রশ্ন যোগ/মুছুন, নির্বাচন করুন, "Save for later" দিন।
+6. **Use selected in Math Class** বা **Use all in Math Class** চাপলে একই ট্যাবে Math Class-এর **Hybrid Question Bank** পেজ খোলে, আপনার নির্বাচনসহ।
+7. সেই পেজে `Image Required` প্রশ্নে **Attach image** চাপুন। আপনার বিদ্যমান Image Library থেকে বাছুন বা নতুন আপলোড করুন (একই ইমেজ সার্ভিস, একই Cloudinary)। ছবি যোগ না হওয়া পর্যন্ত ওই প্রশ্ন টেস্টে যোগ করা যায় না।
+8. **Choose a draft test** থেকে টেস্ট বাছুন → **Add selected to test**। প্রশ্ন আগে "My Questions"-এ (ডুপ্লিকেট হলে বিদ্যমানটাই ব্যবহার হয়), তারপর বিদ্যমান `import_into_test` দিয়ে টেস্টে যায়। **Published** টেস্ট তালিকায় আসে না, তাতে যোগও করা যায় না।
+9. টেস্ট দেওয়া/Draft→Publish আগের মতোই। কিছু বদলায়নি।
+
+একই ছবি/PDF আবার দিলে ডুপ্লিকেট প্রশ্ন আবার সংরক্ষিত হয় না ("N duplicate(s) were skipped")।
+
+---
+
+## ১০. সাধারণ সমস্যা ও সমাধান
+
+| লক্ষণ | কারণ | সমাধান |
 |---|---|---|
-| `HYBRID_ALLOWED_ORIGINS` | কোন ওয়েবসাইট থেকে (ব্রাউজারে) API ডাকা যাবে | Frontend হোস্ট ঠিক হলে তার ঠিকানা, যেমন `https://আপনার-ফ্রন্টএন্ড.example`। `*` দেওয়া যাবে না। এখনো না থাকলে খালি রাখুন। |
-| `HYBRID_WORK_DIR` | অস্থায়ী ফাইলের ফোল্ডার | `/data/work` |
-| `HYBRID_MAX_JOBS` | একসাথে কয়টি জব | `1` (Free/512MB-এর জন্য) |
-| `HYBRID_PAGE_WORKERS` | এক জবের ভেতরে একসাথে কয় পৃষ্ঠা | `1` |
-| `HYBRID_WORK_TTL_HOURS` | পুরোনো জবের অস্থায়ী ফাইল কত ঘণ্টা পর মুছবে | ডিফল্ট `24` |
-
-### ঐচ্ছিক (AI সেবা)
-না দিলে অফলাইন "local" AI ব্যবহার হয় (সীমিত)। পাবলিক AI চাইলে ড্যাশবোর্ডে শুধু (GitHub-এ নয়):
-`AI_PROVIDER` (`openai`/`anthropic`/`gemini`/`local`) এবং সংশ্লিষ্ট `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY`।
-
-### Render নিজে যা দেয়
-`PORT` — Render নিজেই বসায়। অ্যাপ এটি পড়ে সেই পোর্টে চালু হয়। আপনাকে কিছু করতে হবে না।
-
----
-
-## D. Deployment Verification
-
-নিচে `আপনার-সার্ভিস.onrender.com`-এর জায়গায় আপনার আসল Render URL বসান। কমান্ড চালান **নিজের কম্পিউটারের টার্মিনালে** (Windows-এ PowerShell/CMD বা Git Bash, Mac/Linux-এ Terminal)। `curl` না থাকলে ব্রাউজারের ঠিকানা-বারেও প্রথম দুটি লিংক খুলে দেখতে পারেন।
-
-> Free প্ল্যানে সার্ভিস ঘুমিয়ে থাকলে প্রথম রিকোয়েস্টে ১ মিনিট পর্যন্ত লাগতে পারে। ধৈর্য ধরুন।
-
-### D১. Health পরীক্ষা (অ্যাপ বেঁচে আছে কি?)
-```bash
-curl https://আপনার-সার্ভিস.onrender.com/api/v1/health
-```
-আশা করা উত্তর: `"status":"ok"` এবং `"ok":true`।
-**কেন:** এটি শুধু দেখায় প্রোগ্রামটি চলছে। MongoDB বা engine ঠিক আছে কি না এখানে দেখা যায় না।
-
-### D২. Readiness পরীক্ষা (সবকিছু সত্যিই তৈরি?)
-```bash
-curl -i https://আপনার-সার্ভিস.onrender.com/api/v1/health/ready
-```
-সফল হলে **HTTP 200** এবং:
-```json
-{"data":{"checks":{"database":{"status":"ok",...},"database_init":{"status":"ok"},"engines":{"count":4,"down":[],"status":"ok"}},"status":"ready"},"ok":true}
-```
-- `database: ok` মানে MongoDB-তে বাস্তবে ping সফল।
-- `engines: count 4, down: []` মানে চারটি engine (pdf-extraction, ai-engine, ocr-engine, image-processing) আছে এবং উত্তর দিচ্ছে।
-- কোনো একটি না থাকলে বা সাড়া না দিলে **HTTP 503** এবং `"status":"degraded"` আসে। অর্থাৎ ভুলভাবে "Ready" দেখানো হয় না। `down` তালিকায় কোনটি সমস্যা তা লেখা থাকে।
-
-### D৩. MongoDB সংযোগ পরীক্ষা
-- D২-এ `database` ও `database_init` দুটোই `ok` হলে MongoDB সংযোগ ও প্রয়োজনীয় অপারেশন (collection ও index তৈরি, লেখা-পড়া) সফল।
-- Atlas-এ পাশাপাশি দেখতে পারেন: **Database → Browse Collections** → ডাটাবেস `hybrid_question_maker` এবং `hqm_jobs`, `hqm_meta` collection।
-- সংযোগ না হলে অ্যাপ চালুই হয় না (লগে কারণ ও hint আসে), আর চালু অবস্থায় MongoDB চলে গেলে Readiness 503 হয়।
-
-### D৪. Engine availability পরীক্ষা
-আপনার `HYBRID_API_KEYS`-এর একটি চাবি দিয়ে:
-```bash
-curl -H "Authorization: Bearer আপনার-API-চাবি" "https://আপনার-সার্ভিস.onrender.com/api/v1/engines?check=true"
-```
-প্রতিটি engine-এর পাশে `"status":"ok"` থাকার কথা।
-
-### D৫. API রিকোয়েস্ট পরীক্ষা (চাবি কাজ করছে কি?)
-```bash
-curl -H "Authorization: Bearer আপনার-API-চাবি" https://আপনার-সার্ভিস.onrender.com/api/v1/jobs
-```
-চাবি ঠিক থাকলে জবের তালিকা (প্রথমে খালি) আসে। ভুল বা চাবি ছাড়া হলে `401` আসে।
-
-### D৬. Job Processing পরীক্ষা
-একটি ছোট PDF দিয়ে (ফাইলটি যেখানে আছে সেখানে টার্মিনাল খুলুন):
-```bash
-curl -H "Authorization: Bearer আপনার-API-চাবি" \
-  -F "files=@test.pdf" -F 'options={"pipeline":"normal_pdf"}' \
-  https://আপনার-সার্ভিস.onrender.com/api/v1/jobs
-```
-উত্তরে `job_id` আসবে (যেমন `job-1234...`)। এরপর কয়েক সেকেন্ড পর:
-```bash
-curl -H "Authorization: Bearer আপনার-API-চাবি" https://আপনার-সার্ভিস.onrender.com/api/v1/jobs/job-1234...
-```
-`"status":"succeeded"` হলে জব প্রসেসিং ও MongoDB-তে সংরক্ষণ কাজ করছে। ফলাফল পেতে শেষে `/result` যোগ করুন।
-স্ক্যান-করা PDF বা ছবির জন্য `"pipeline":"scanned_pdf"` বা `"image"` দিন।
-
-> Windows CMD-তে `\` দিয়ে লাইন ভাঙা কাজ করে না। কমান্ডটি এক লাইনে লিখুন, অথবা Git Bash ব্যবহার করুন।
-
-### D৭. সাধারণ সমস্যা ও সমাধান
-
-| লক্ষণ / লগের বার্তা | কারণ | সমাধান |
-|---|---|---|
-| `HYBRID_MONGODB_URI is missing` | ভেরিয়েবল দেওয়া হয়নি | Render Environment-এ যোগ করে Save করুন |
-| `must start with mongodb:// or mongodb+srv://` | URI ভুল ফরম্যাট | Atlas থেকে আবার কপি করুন |
-| `still contains a placeholder` | `<db_password>` বা `USERNAME:PASSWORD` বদলানো হয়নি | আসল মান বসান, `<` `>` মুছুন |
-| `not a valid MongoDB connection string` | পাসওয়ার্ডে `@ : / ? #` ইত্যাদি এনকোড করা নেই | A৭ দেখুন, বা সহজ পাসওয়ার্ড দিন |
-| `MongoDB is not reachable` | Atlas Network Access-এ অনুমতি নেই, বা cluster বন্ধ | A৪ করুন (`0.0.0.0/0`), cluster চালু আছে কি দেখুন |
-| `authentication failed` | ইউজারনেম/পাসওয়ার্ড ভুল, বা ইউজারের অনুমতি নেই | Atlas **Database Access**-এ পাসওয়ার্ড রিসেট করে URI আপডেট করুন |
-| `HYBRID_DATABASE_NAME must start with 'hybrid'` | নাম নিয়ম মানে না | `hybrid_question_maker` দিন |
-| `already contains ... collection(s) that do not belong` | ডাটাবেসে অন্য অ্যাপের ডেটা আছে | নতুন আলাদা ডাটাবেস নাম দিন |
-| `HYBRID_SECRET_KEY ... at least 32 characters` | সিক্রেট ছোট বা নেই | C অংশ দেখে ৩২+ অক্ষরের মান দিন; দুটি সিক্রেট আলাদা রাখুন |
-| `HYBRID_API_KEYS is required` / `entries must look like name:role:key` | চাবির ফরম্যাট ভুল | `নাম:admin বা user:৩২+অক্ষরের চাবি` |
-| Build-এ `Dockerfile not found` | Root Directory / Dockerfile Path ভুল | B৪-র বিকল্প সারণি চেষ্টা করুন |
-| Build-এ `verify-install: FAILED` | কোনো লাইব্রেরি বা engine বসেনি | লগে কোন লাইনে `FAIL` আছে দেখুন, সেটি জানিয়ে সাহায্য নিন |
-| Readiness `503`, `engines.down` তালিকায় নাম | ওই engine সাড়া দিচ্ছে না | Logs দেখুন; মেমোরি কম হলে বড় প্ল্যান নিন |
-| হঠাৎ রিস্টার্ট, লগে "out of memory" / exit 137 | মেমোরি শেষ | `HYBRID_MAX_JOBS=1` রাখুন, বড় প্ল্যান নিন |
-| প্রথম রিকোয়েস্ট খুব ধীর | Free প্ল্যান ঘুমিয়ে ছিল | অপেক্ষা করুন বা Starter প্ল্যান নিন |
-| জব `failed` এবং `interrupted` কোড | চলার সময় সার্ভার রিস্টার্ট হয়েছিল | জবটি retry করুন (`POST /api/v1/jobs/{id}/retry`) |
-| ব্রাউজারে CORS ত্রুটি | Frontend-এর ঠিকানা অনুমোদিত নয় | `HYBRID_ALLOWED_ORIGINS`-এ হুবহু ঠিকানা দিন (শেষে `/` ছাড়া) |
-
-> MongoDB-তে সংযোগ না হলে অ্যাপ ইচ্ছা করেই বন্ধ হয়ে যায় (প্রায় আধা মিনিট পুনঃচেষ্টার পর) এবং Render বারবার চালু করার চেষ্টা করে। লগে ভুলের কারণ ও hint দেখবেন, এভাবেই ঠিক না হওয়া পর্যন্ত "Ready" দেখানো হয় না।
+| Dashboard-এ বাটন চাপলে "not set up yet" | Math Class `.env`-এ তিনটি `HYBRID_*` নেই বা `HYBRID_SSO_SECRET` ৩২ অক্ষরের কম | `.env` ঠিক করে PythonAnywhere-এ Reload |
+| Hybrid-এ "sign-in link expired or already used" | টোকেন ৬০ সেকেন্ডের/একবারের; রিলোড বা ব্যাক-বাটনে পুনর্ব্যবহার | Math Class থেকে আবার বাটন চাপুন |
+| সবসময় "invalid_token" | দুই পাশে `HYBRID_SSO_SECRET`/issuer/audience মেলেনি, বা দুই সার্ভারের ঘড়ির পার্থক্য ৫ সেকেন্ডের বেশি | মান হুবহু মেলান; ঘড়ি ঠিক আছে কি দেখুন |
+| Hybrid Question Bank পেজে "Could not reach the server" | ব্যাকএন্ড ঘুমিয়ে ছিল; বা CORS | ১ মিনিট পর আবার চেষ্টা; `HYBRID_ALLOWED_ORIGINS`-এ **Math Class origin**ও আছে কি দেখুন |
+| ব্রাউজার কনসোলে CORS ত্রুটি | origin তালিকায় নেই / শেষে `/` বা পাথ আছে / `http` বনাম `https` | শুধু `https://host` লিখুন, কমা দিয়ে আলাদা |
+| Math Class পেজে কিছু লোড হয় না, কনসোলে "Content Security Policy" | `HYBRID_API_URL` ভুল বা বদলেছে | `.env` ঠিক করে Reload (CSP স্বয়ংক্রিয়ভাবে ওই এক origin-ই অনুমতি দেয়) |
+| Hybrid ফ্রন্টএন্ড ফাঁকা বা API-তে পৌঁছায় না | `VITE_API_BASE_URL` ভুল, বা CSP-র `connect-src` ভিন্ন URL | দুটো মেলান, Static Site আবার deploy করুন |
+| `/health/ready` ব্যর্থ, MongoDB বার্তা | URI ভুল / পাসওয়ার্ড এনকোড হয়নি / Network Access বন্ধ | ধাপ ৩ আবার দেখুন |
+| ব্যাকএন্ড চালু হয়েই বন্ধ, লগে "HYBRID_SSO_SECRET must be at least 32" | ছোট secret | ৩২+ অক্ষরের দিন |
+| লগে "database name must start with hybrid" | ভুল ডাটাবেস নাম | `HYBRID_DATABASE_NAME=hybrid_question_maker` |
+| কাজ ব্যর্থ: "provider_keys_exhausted" / "All API keys … paused" | সব key-র কোটা শেষ | একটু পর আবার চেষ্টা (key নিজে ফিরে আসে), আলাদা প্রজেক্টের আরও key যোগ করুন, বা `local` মোডে কিছু প্রশ্ন বের হবে |
+| "does not know this model" | মডেলের নাম বর্তমানে নেই | `AI_GEMINI_DEFAULT_MODEL` ঠিক করুন (ধাপ ৬) |
+| কাজ মাঝপথে থেমে গেল ("Only part of the content…") | AI কোটা শেষ হয়ে যায়; পাওয়া প্রশ্ন সংরক্ষিত আছে | পরে বাকি অংশ আবার আপলোড করুন (ডুপ্লিকেট নিজে বাদ যাবে) |
+| বাংলা লেখা ভুল পড়েছে | স্ক্যানের মান কম / হাতের লেখা | স্পষ্ট ছবি দিন; ভুল অংশ "Needs review" হিসেবে চিহ্নিত হবে, নিজে ঠিক করুন |
+| ভগ্নাংশ, মূল, সূত্র ঠিক আসে না | Tesseract জটিল গণিত চেনে না (সীমাবদ্ধতা) | ওই প্রশ্ন নিজে এডিট করুন। সিস্টেম এগুলোকে "যাচাইকৃত" বলে না |
+| আপলোড ব্যর্থ "too large" | ফ্রি সীমা (১৫ MB/ফাইল, ৮টি) | ছোট করে বা ভাগ করে দিন |
+| ব্যাকএন্ড রিস্টার্টের পর কাজ হারাল | Render Free-এ অস্থায়ী ডিস্ক | আবার আপলোড; সংরক্ষিত প্রশ্ন নিরাপদ |
 
 ---
 
-## E. Security (নিরাপত্তা)
+## ১১. নিরাপত্তা ও পরিচ্ছন্নতা
 
-1. **MongoDB URI কখনো GitHub-এ commit করবেন না।** এতে পাসওয়ার্ড আছে।
-2. **`.env` ফাইল GitHub-এ আপলোড করবেন না।** প্রজেক্টের `.gitignore` ও `.dockerignore` এটি বাদ দেয়, তবু নিজে `git status` দিয়ে দেখুন। শুধু `.env.example` (ফাঁকা বা নকল মানসহ) commit হবে।
-3. সব secret শুধু **Render ড্যাশবোর্ডের Environment Variables**-এ রাখুন।
-4. **Logs-এ secret প্রকাশ করবেন না।** অ্যাপ MongoDB URI বা পাসওয়ার্ড লগে লেখে না (আমি ভুল URI দিয়ে চালিয়ে যাচাই করেছি)। তবু লগ বা স্ক্রিনশট অন্যকে দেখানোর আগে Environment Variables-এর মান ঢেকে দিন।
-5. কোনো secret ভুলে GitHub-এ চলে গেলে সঙ্গে সঙ্গে সেটি **বদলে ফেলুন** (Atlas-এ পাসওয়ার্ড রিসেট, নতুন API চাবি)। commit থেকে মুছলেই যথেষ্ট নয়।
-6. Atlas-এ ইউজারকে শুধু `hybrid_question_maker` ডাটাবেসের `readWrite` অনুমতি দিন, শক্ত পাসওয়ার্ড রাখুন।
-7. API চাবি প্রত্যেক ব্যবহারকারীকে আলাদা দিন, যাতে দরকারে একটি বাতিল করা যায়।
+- কোনো secret/URI/API key GitHub-এ তুলবেন না (`.env` গিটে নেই; `.env.example` শুধু ফাঁকা নমুনা)।
+- secret সন্দেহজনক হলে Render ও PythonAnywhere-এ বদলে নতুন করে বসান।
+- ব্রাউজারে কখনো MongoDB পাসওয়ার্ড, AI key বা SSO secret যায় না। এগুলো শুধু সার্ভারে থাকে।
+- কোনো Admin/অ্যাডমিন ড্যাশবোর্ড নেই। শুধু একজন টিচার/মালিক।
 
 ---
 
-## ৮. Frontend নিয়ে তথ্য (hosting এখনো ঠিক হয়নি)
+## ১২. স্থানীয়ভাবে চালিয়ে দেখা (ঐচ্ছিক)
 
-Frontend hosting এখনো নির্ধারিত নয়, তাই এখানে কোনো নির্দিষ্ট প্ল্যাটফর্ম ধরে নেওয়া হয়নি। যেকোনো static hosting-এ চলবে। জেনে রাখুন:
+```bash
+cd hybrid-question-maker/engines/go/backend-orchestrator
+HYBRID_ENV=development HYBRID_STORE=memory HYBRID_AUTH_DISABLED=1 AI_PROVIDER=local go run ./cmd/orchestrator serve
+# অন্য টার্মিনালে:
+cd hybrid-question-maker/frontend && npm ci && VITE_API_BASE_URL=http://localhost:8080 npm run dev
+```
 
-- `frontend/` ফোল্ডারে Node.js (২০ বা তার উপরে) লাগে। বানাতে: `npm ci` তারপর `npm run build`। ফলাফল `dist/` ফোল্ডারে।
-- Backend-এর ঠিকানা জানাতে build-এর সময় `VITE_API_BASE_URL=https://আপনার-সার্ভিস.onrender.com` দিন (এটি গোপন তথ্য নয়), অথবা `frontend/public/config.json`-এ ঠিকানা বসান।
-- Frontend হোস্ট হওয়ার পর তার ঠিকানা Render-এর `HYBRID_ALLOWED_ORIGINS`-এ যোগ করুন।
-- ব্যবহারকারী পাতায় নিজের API চাবি লিখবে। চাবি শুধু ওই ট্যাবের সেশনে থাকে।
+(`HYBRID_STORE=memory` শুধু পরীক্ষার জন্য, কাজ হারিয়ে যায়।)
 
 ---
 
-### দ্রুত চেকলিস্ট
-- [ ] Atlas: Free cluster ✔ · Database User ✔ · Network Access ✔ · URI-তে আসল মান ✔
-- [ ] GitHub-এ `.env` বা URI commit হয়নি ✔
-- [ ] Render: Docker · Root Directory/Dockerfile Path ঠিক · Health Check `/api/v1/health`
-- [ ] Environment Variables: `HYBRID_MONGODB_URI`, `HYBRID_DATABASE_NAME`, `HYBRID_ENV`, `HYBRID_SECRET_KEY`, `INTERNAL_API_SECRET`, `HYBRID_API_KEYS`
-- [ ] Build লগে `verify-install: ALL CHECKS PASSED`
-- [ ] `/api/v1/health` → 200 · `/api/v1/health/ready` → 200 `ready`
-- [ ] একটি নমুনা জব `succeeded`
+## ১৩. পরীক্ষা করা হয়েছে কী (সৎ হিসাব)
+
+বিস্তারিত: `docs/PHASE3_REPORT.md`। সংক্ষেপে —
+
+- **চালিয়ে পাস করেছি:** সব ইঞ্জিন ইউনিট টেস্ট, Go টেস্ট (বাস্তব Python/C++ ইঞ্জিনসহ PDF ও ছবি থেকে প্রশ্নব্যাংক পর্যন্ত), কনফর্মেন্স, ফ্রন্টএন্ড টাইপচেক/ইউনিট/বিল্ড, Math Class-এর পুরো টেস্ট স্যুট।
+- **NOT TESTED:** বাস্তব Render ডিপ্লয়, Docker বিল্ড, বাস্তব MongoDB Atlas, বাস্তব AI প্রোভাইডার (Gemini ইত্যাদি), বাস্তব PythonAnywhere, বাস্তব ব্রাউজারে ক্লিক-পরীক্ষা, Math Class পেজের JavaScript একটি বাস্তব ব্রাউজারে।

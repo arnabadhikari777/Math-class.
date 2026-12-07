@@ -38,6 +38,7 @@ func (s *Server) buildRoutes() {
 	s.handle("GET", p+"/jobs/{id}/files/{ref}", true, s.jobFile)
 	s.handle("POST", p+"/jobs/{id}/cancel", true, s.cancelJob)
 	s.handle("POST", p+"/jobs/{id}/retry", true, s.retryJob)
+	s.buildTeacherRoutes(p)
 }
 
 // ---- health -----------------------------------------------------------------------------------------
@@ -224,7 +225,7 @@ func (s *Server) loadJob(w http.ResponseWriter, r *http.Request, id string) (job
 		return jobs.Job{}, false
 	}
 	j, err := s.store.Get(r.Context(), id)
-	if errors.Is(err, jobs.ErrNotFound) || (err == nil && !p.Admin() && j.Owner != p.Name) {
+	if errors.Is(err, jobs.ErrNotFound) || (err == nil && j.Owner != p.Name) {
 		fail(w, r, 404, "not_found", "Job not found", nil)
 		return jobs.Job{}, false
 	}
@@ -253,7 +254,7 @@ func (s *Server) listJobs(w http.ResponseWriter, r *http.Request, _ map[string]s
 		limit = n
 	}
 	p := principalOf(r)
-	list, err := s.store.List(r.Context(), p.Name, p.Admin(), limit)
+	list, err := s.store.List(r.Context(), p.Name, false, limit)
 	if err != nil {
 		fail(w, r, 503, "dependency_unavailable", "The job store is not available", nil)
 		return
@@ -389,7 +390,7 @@ func (s *Server) mayUsePath(r *http.Request, p Principal, path string) bool {
 		return false
 	}
 	j, err := s.store.Get(r.Context(), parts[1])
-	return err == nil && (p.Admin() || j.Owner == p.Name)
+	return err == nil && j.Owner == p.Name
 }
 
 func (s *Server) createAIJob(w http.ResponseWriter, r *http.Request, p Principal, b createBody) {
@@ -657,7 +658,7 @@ func (s *Server) retryJob(w http.ResponseWriter, r *http.Request, v map[string]s
 		job.Files = files
 	} else if opts.ContentJobID != "" {
 		src, err := s.store.Get(r.Context(), opts.ContentJobID)
-		if err != nil || src.ResultPath == "" || (!p.Admin() && src.Owner != p.Name) {
+		if err != nil || src.ResultPath == "" || src.Owner != p.Name {
 			fail(w, r, 410, "gone", "The source content is no longer available", nil)
 			return
 		}

@@ -6,7 +6,7 @@ import secrets
 
 from flask import flash, g, jsonify, redirect, request, session, url_for
 
-from backend.config import DEBUG_MODE, FORCE_HTTPS
+from backend.config import DEBUG_MODE, FORCE_HTTPS, HYBRID_API_URL, HYBRID_ENABLED
 from backend.core import app
 from backend.utils.helpers import safe_back
 
@@ -24,6 +24,11 @@ from backend.utils.helpers import safe_back
 EMAIL_SENDER_ORIGIN = "https://email-sender-wy5o.onrender.com"
 
 
+def _connect_src():
+    # The Hybrid Question Bank page (teacher only) calls the Hybrid API straight from the browser, so that ONE origin is allowed.
+    return "'self' %s%s" % (EMAIL_SENDER_ORIGIN, (" " + HYBRID_API_URL) if HYBRID_ENABLED else "")
+
+
 def build_csp(nonce):
     return "; ".join([
         "default-src 'self'",
@@ -32,7 +37,7 @@ def build_csp(nonce):
         "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com",
         "font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com",
         "img-src 'self' data: blob: https://res.cloudinary.com",
-        "connect-src 'self' %s" % EMAIL_SENDER_ORIGIN,
+        "connect-src " + _connect_src(),
         "manifest-src 'self'",
         "worker-src 'self'",
         "object-src 'none'",

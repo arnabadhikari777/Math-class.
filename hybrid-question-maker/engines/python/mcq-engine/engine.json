@@ -1,0 +1,12 @@
+{
+  "name": "mcq-engine",
+  "version": "0.1.0",
+  "language": "python",
+  "protocol_version": "1",
+  "operations": ["describe", "ping", "validate_mcqs"],
+  "planned_operations": [],
+  "command": ["python3", "-m", "mcq_engine"],
+  "env": {"PYTHONPATH": "src"},
+  "timeout_ms": 30000,
+  "max_concurrency": 2
+}

@@ -110,6 +110,14 @@ func (r *run) pipeline(ctx context.Context) (*contract.Error, error) {
 		abs, _ := r.s.ws.Abs(contentRel) // rewrite the file so it also carries the AI result
 		_, _ = writeJSONAtomic(abs, content)
 	}
+	if r.opts.MCQ != nil {
+		aiErr = r.mcqStage(ctx, contentRel, content)
+		if ctx.Err() != nil {
+			return nil, nil
+		}
+		abs, _ := r.s.ws.Abs(contentRel)
+		_, _ = writeJSONAtomic(abs, content)
+	}
 	r.saveResult(contentRel, content)
 	return aiErr, nil
 }
@@ -154,6 +162,9 @@ func (r *run) saveResult(contentRel string, c *StructuredContent) {
 	}
 	summary := map[string]any{"pages": c.Stats["pages"], "pdf_text_pages": c.Stats["pdf_text_pages"], "ocr_pages": c.Stats["ocr_pages"],
 		"needs_review_pages": review, "failed_pages": failed, "partial": len(failed) > 0, "result_ref": "structured-content"}
+	if r.mcqSummary != nil {
+		summary["mcq"] = r.mcqSummary
+	}
 	if c.AI != nil {
 		summary["ai"] = map[string]any{"operation": c.AI.Operation, "validated": c.AI.Validated, "failed": c.AI.Error != nil}
 	}
@@ -257,10 +268,72 @@ func (r *run) processPDF(ctx context.Context, idx int, fi jobs.FileInfo, c *Stru
 	if len(ocrSet) > 0 {
 		r.ocrPDFPages(ctx, idx, fi, ocrSet, pages)
 	}
+	// Pages that keep their own text layer have no OCR step, so their embedded pictures would go unnoticed: record
+	// them (ids and size only) so a question that depends on a diagram can be flagged "Image Required".
+	inOCR := map[int]bool{}
+	for _, n := range ocrSet {
+		inOCR[n] = true
+	}
+	var textLayer []int
+	for _, p := range pt.Pages {
+		if !inOCR[p.PageNumber] && pages[p.PageNumber].TextSource == "pdf_text" {
+			textLayer = append(textLayer, p.PageNumber)
+		}
+	}
+	r.attachPDFImages(ctx, idx+1, fi, textLayer, pages)
 	for _, p := range pt.Pages {
 		c.Pages = append(c.Pages, *pages[p.PageNumber])
 	}
 	return nil
+}
+
+// attachPDFImages lists the pictures embedded in text-layer PDF pages (pdf-extraction.extract_images). The picture files stay in
+// the work directory for the teacher; only ids and geometry are kept on the page. Failure never fails the job.
+func (r *run) attachPDFImages(ctx context.Context, fn int, fi jobs.FileInfo, set []int, pages map[int]*ContentPage) {
+	if len(set) == 0 {
+		return
+	}
+	st := r.addStep(jobs.Step{Name: fmt.Sprintf("extract_images:%s", fi.Name), Engine: engPDF, Operation: "extract_images"})
+	resp, jerr, cancelled := r.call(st, orchestrator.Spec{Engine: engPDF, Operation: "extract_images", Input: with(fileRef(fi.Path, "application/pdf"),
+		map[string]any{"pages": set, "min_size": 48, "max_images": 40, "output_dir": fmt.Sprintf("jobs/%s/f%d/images", r.job.JobID, fn)})})
+	if cancelled {
+		return
+	}
+	if jerr != nil {
+		r.warn("%s: listing embedded images failed (%s); figure detection for text pages relies on the question wording only", fi.Name, jerr.Code)
+		return
+	}
+	r.collect(fmt.Sprintf("f%d-", fn), 0, resp.OutputRefs)
+	var out struct {
+		Images []struct {
+			PageNumber int         `json:"page_number"`
+			RefID      string      `json:"ref_id"`
+			Width      int         `json:"width"`
+			Height     int         `json:"height"`
+			BBoxes     [][]float64 `json:"bboxes"`
+		} `json:"images"`
+	}
+	if decode(resp.Data, &out) != nil {
+		return
+	}
+	figs := map[int][]map[string]any{}
+	for _, im := range out.Images {
+		cp := pages[im.PageNumber]
+		if cp == nil {
+			continue
+		}
+		id := fmt.Sprintf("f%d-%s", fn, im.RefID)
+		cp.FigureCrops = append(cp.FigureCrops, id[:min(64, len(id))])
+		f := map[string]any{"source": "pdf_embedded_image", "width": im.Width, "height": im.Height}
+		if len(im.BBoxes) > 0 {
+			f["bbox"] = im.BBoxes[0]
+		}
+		figs[im.PageNumber] = append(figs[im.PageNumber], f)
+	}
+	for n, list := range figs {
+		b, _ := json.Marshal(list)
+		pages[n].Figures = b
+	}
 }
 
 func (r *run) ocrPDFPages(ctx context.Context, idx int, fi jobs.FileInfo, set []int, pages map[int]*ContentPage) {

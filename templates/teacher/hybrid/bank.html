@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Hybrid Question Bank{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/hybrid_bank.css') }}">
+<div class="page-head">
+  <div>
+    <h1>Hybrid Question Bank</h1>
+    <p>Questions made by Hybrid Question Maker from your images and PDFs. Review them, attach missing images, then add the ones you want to a test.</p>
+  </div>
+  {% if enabled %}<a class="btn btn-primary" href="{{ url_for('hybrid.launch') }}"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Open Hybrid Question Maker</a>{% endif %}
+</div>
+
+{% if not enabled %}
+<div class="card"><p class="helper-text">Hybrid Question Maker is not connected yet. Add <code>HYBRID_FRONTEND_URL</code>, <code>HYBRID_API_URL</code> and <code>HYBRID_SSO_SECRET</code> to the server settings (.env) and reload the site.</p></div>
+{% else %}
+<div id="hqb" data-api-url="{{ api_url }}" data-launch-token-url="{{ url_for('hybrid.launch_token') }}"
+     data-images-url="{{ url_for('hybrid.images') }}" data-upload-url="{{ url_for('hybrid.image_upload') }}"
+     data-import-url="{{ url_for('hybrid.import_to_test', test_id=0) }}" data-csrf="{{ csrf_token() }}"
+     data-cloudinary="{{ '1' if cloudinary_ready else '0' }}">
+
+  <div class="card">
+    <div class="hqb-filters">
+      <input id="hqb-q" type="search" maxlength="100" placeholder="Search question, option, topic" aria-label="Search">
+      <select id="hqb-set" aria-label="Question set"><option value="">All question sets</option></select>
+      <select id="hqb-status" aria-label="Status">
+        <option value="">Any status</option><option value="valid">Ready</option><option value="needs_review">Needs review</option><option value="invalid">Has errors</option>
+      </select>
+      <select id="hqb-image" aria-label="Image">
+        <option value="">Any image state</option><option value="need">Image Required (missing)</option><option value="has">Has image</option>
+      </select>
+      <button id="hqb-search" class="btn btn-primary" type="button">Search</button>
+      <button id="hqb-new" class="btn btn-outline" type="button">+ Add question</button>
+    </div>
+    <div id="hqb-setbar" class="hqb-setbar" hidden>
+      <span id="hqb-setinfo"></span>
+      <button id="hqb-history" class="btn btn-sm btn-outline" type="button">Source &amp; processing history</button>
+      <button id="hqb-rename" class="btn btn-sm btn-outline" type="button">Rename set</button>
+      <button id="hqb-delset" class="btn btn-sm btn-danger" type="button">Delete set</button>
+    </div>
+  </div>
+
+  <div class="card hqb-actions" id="hqb-actions">
+    <label class="hqb-check"><input type="checkbox" id="hqb-all"> Select all on this page</label>
+    <span id="hqb-count" class="helper-text">0 selected</span>
+    <select id="hqb-test" aria-label="Test">
+      <option value="">Choose a draft test…</option>
+      {% for t in tests %}<option value="{{ t.id }}">{{ t.title }}{% if t.class_name %} — {{ t.class_name }}{% endif %}</option>{% endfor %}
+    </select>
+    <label class="hqb-check">Marks each <input id="hqb-marks" type="number" min="1" max="100" value="1"></label>
+    <button id="hqb-add" class="btn btn-primary" type="button">Add selected to test</button>
+    <button id="hqb-bulkdel" class="btn btn-danger" type="button">Delete selected</button>
+  </div>
+
+  <div id="hqb-msg" class="hqb-msg" role="status" aria-live="polite"></div>
+  <div id="hqb-list" class="hqb-list"></div>
+  <div class="hqb-more"><button id="hqb-more" class="btn btn-outline" type="button" hidden>Load more</button></div>
+
+  <dialog id="hqb-edit" class="hqb-dialog">
+    <h2 id="hqb-edit-title">Edit question</h2>
+    <label>Question<textarea id="e-text" rows="4" maxlength="4000"></textarea></label>
+    <div class="hqb-grid">
+      <label>Option A<input id="e-a" maxlength="1000"></label><label>Option B<input id="e-b" maxlength="1000"></label>
+      <label>Option C<input id="e-c" maxlength="1000"></label><label>Option D<input id="e-d" maxlength="1000"></label>
+    </div>
+    <div class="hqb-grid">
+      <label>Correct answer<select id="e-correct"><option value="">— not chosen —</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
+      <label>Difficulty<select id="e-diff"><option value="unknown">Unknown</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>
+      <label>Subject<input id="e-subject" maxlength="80"></label><label>Topic<input id="e-topic" maxlength="120"></label>
+    </div>
+    <label>Explanation / solution<textarea id="e-expl" rows="3" maxlength="4000"></textarea></label>
+    <label class="hqb-check"><input type="checkbox" id="e-reqimg"> This question needs an image</label>
+    <div id="e-err" class="hqb-error" role="alert"></div>
+    <div class="hqb-btns">
+      <button class="btn btn-outline" id="e-cancel" type="button">Cancel</button>
+      <button class="btn btn-outline" id="e-save" type="button">Save</button>
+      <button class="btn btn-primary" id="e-approve" type="button">Save &amp; approve</button>
+    </div>
+  </dialog>
+
+  <dialog id="hqb-img" class="hqb-dialog">
+    <h2>Attach an image</h2>
+    <p class="helper-text">Choose from your Image Library, or upload a new one. The image is stored with the rest of your Math Class images.</p>
+    <div class="hqb-filters">
+      <select id="i-cat" aria-label="Category"><option value="">All categories</option>{% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select>
+    </div>
+    <div id="i-grid" class="hqb-imggrid"></div>
+    {% if cloudinary_ready %}
+    <div class="hqb-upload">
+      <input type="file" id="i-file" accept="image/png,image/jpeg,image/webp">
+      <input id="i-newcat" maxlength="60" placeholder="New category name (if none above)">
+      <button class="btn btn-sm btn-primary" id="i-upload" type="button">Upload &amp; attach</button>
+    </div>
+    {% else %}<p class="helper-text">Image uploads are not configured on this site (Cloudinary). Existing library images can still be attached.</p>{% endif %}
+    <div id="i-err" class="hqb-error" role="alert"></div>
+    <div class="hqb-btns"><button class="btn btn-outline" id="i-close" type="button">Close</button></div>
+  </dialog>
+
+  <dialog id="hqb-info" class="hqb-dialog"><h2 id="info-title"></h2><div id="info-body"></div><div class="hqb-btns"><button class="btn btn-outline" id="info-close" type="button">Close</button></div></dialog>
+</div>
+<script src="{{ url_for('static', filename='js/hybrid_bank.js') }}" defer></script>
+{% endif %}
+{% endblock %}

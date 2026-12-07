@@ -100,3 +100,24 @@ def validate_local_otp_mode(mode=None, debug=None, force_https=None, environ=Non
             ". Remove LOCAL_OTP_MODE from the environment/.env of this server.")
 
 
+
+
+# --- Hybrid Question Maker (separate service on Render) ---------------------------------------------------
+# Math Class never talks to MongoDB and never sees AI keys. It only (1) signs a short-lived, single-use launch token for
+# the logged-in teacher and (2) imports the questions the teacher selects into the normal My Questions / test tables.
+# The teacher's browser talks to the Hybrid API directly. Everything stays off until all four values are set.
+HYBRID_FRONTEND_URL = os.environ.get("HYBRID_FRONTEND_URL", "").strip().rstrip("/")   # e.g. https://hqm-frontend.onrender.com
+HYBRID_API_URL = os.environ.get("HYBRID_API_URL", "").strip().rstrip("/")             # e.g. https://hqm-backend.onrender.com
+HYBRID_SSO_SECRET = os.environ.get("HYBRID_SSO_SECRET", "").strip()                   # same value as the Hybrid backend, 32+ chars
+HYBRID_SSO_ISSUER = os.environ.get("HYBRID_SSO_ISSUER", "math-class").strip() or "math-class"
+HYBRID_SSO_AUDIENCE = os.environ.get("HYBRID_SSO_AUDIENCE", "hybrid-question-maker").strip() or "hybrid-question-maker"
+HYBRID_TEACHER_ID = os.environ.get("HYBRID_TEACHER_ID", "teacher").strip() or "teacher"
+HYBRID_TEACHER_NAME = os.environ.get("HYBRID_TEACHER_NAME", "Teacher").strip() or "Teacher"
+
+
+def _hybrid_url_ok(url):
+    return url.startswith("https://") or (DEBUG_MODE and url.startswith("http://"))
+
+
+HYBRID_ENABLED = bool(HYBRID_FRONTEND_URL and HYBRID_API_URL and len(HYBRID_SSO_SECRET) >= 32
+                      and _hybrid_url_ok(HYBRID_FRONTEND_URL) and _hybrid_url_ok(HYBRID_API_URL))

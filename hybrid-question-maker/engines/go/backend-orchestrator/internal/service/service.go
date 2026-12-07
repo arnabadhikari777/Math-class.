@@ -13,6 +13,7 @@ import (
 	"hybridquestionmaker/orchestrator/internal/contract"
 	"hybridquestionmaker/orchestrator/internal/jobs"
 	"hybridquestionmaker/orchestrator/internal/orchestrator"
+	"hybridquestionmaker/orchestrator/internal/questions"
 	"hybridquestionmaker/orchestrator/internal/workspace"
 )
 
@@ -31,6 +32,7 @@ type Config struct {
 type Service struct {
 	mgr     *orchestrator.Manager
 	store   jobs.Store
+	qs      questions.Store
 	ws      *workspace.Workspace
 	cfg     Config
 	log     *slog.Logger
@@ -199,6 +201,8 @@ type run struct {
 	outRefs  []jobs.OutRef
 	warnings []string
 	percent  int
+
+	mcqSummary map[string]any // set by the MCQ stage, copied into the job result
 }
 
 func (r *run) warn(format string, a ...any) {

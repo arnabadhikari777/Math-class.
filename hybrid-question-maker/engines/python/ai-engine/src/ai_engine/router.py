@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from . import validation
 from .config import Settings
+from .keypool import KeyPool, Slot
 from .protocol import EngineError
 from .providers import AnthropicProvider, GeminiProvider, LocalProvider, OpenAICompatProvider, Provider, ProviderError
 
@@ -14,9 +15,10 @@ _MODEL_RE = re.compile(r"^[A-Za-z0-9._:/@-]{1,100}$")
 
 
 class Router:
-    def __init__(self, settings: Settings, sleep=time.sleep):
+    def __init__(self, settings: Settings, sleep=time.sleep, pool: Optional[KeyPool] = None):
         self.s = settings
         self.sleep = sleep
+        self.pool = pool or KeyPool(settings.keypool_state, settings.key_cooldown_s, settings.key_max_cooldown_s)
         cfgs = settings.providers
         self.providers: Dict[str, Provider] = {
             "local": LocalProvider(_local_cfg()),
@@ -55,21 +57,55 @@ class Router:
         return p.cfg.default_model
 
     # ---- execution -------------------------------------------------------------------------
-    def _call_llm(self, p: Provider, system: str, user: str, model: str, temperature: float, attempts: List[dict]):
+    def _attempt_loop(self, p: Provider, system: str, user: str, model: str, temperature: float, attempts: List[dict], slot: Optional[Slot]):
+        """One key: retries only what retrying can fix (outage, timeout, garbage reply). A 429 or a rejected key returns at once -
+        waiting on the same key would only burn the quota; the caller moves to the next key."""
         last: Optional[ProviderError] = None
         for n in range(self.s.max_retries + 1):
             try:
-                done = p.complete(system, user, model, self.s.max_output_tokens, temperature, self.s.timeout_s)
-                attempts.append({"provider": p.name, "code": "ok", "retryable": False})
+                done = p.complete(system, user, model, self.s.max_output_tokens, temperature, self.s.timeout_s, api_key=slot.key if slot else None)
+                attempts.append({"provider": p.name, "key_slot": slot.index if slot else None, "code": "ok", "retryable": False})
                 return done
             except ProviderError as exc:
                 last = exc
-                attempts.append({"provider": p.name, "code": exc.code, "retryable": exc.retryable})
-                if not exc.retryable or n == self.s.max_retries:
+                attempts.append({"provider": p.name, "key_slot": slot.index if slot else None, "code": exc.code, "retryable": exc.retryable})
+                key_problem = slot is not None and exc.code in ("provider_rate_limited", "provider_auth_failed")   # a keyless endpoint has nothing to rotate to
+                if key_problem or not exc.retryable or n == self.s.max_retries:
                     break
                 self.sleep(self.s.retry_base_s * (2 ** n))
         assert last is not None
         raise last
+
+    def _call_llm(self, p: Provider, system: str, user: str, model: str, temperature: float, attempts: List[dict], used: Optional[dict] = None):
+        """Walk the provider's key slots in order. Key problems rotate to the next slot; every other error leaves the pool alone."""
+        keys = p.cfg.api_keys
+        if not keys:   # keyless endpoint (self-hosted compat): one anonymous slot
+            done = self._attempt_loop(p, system, user, model, temperature, attempts, None)
+            return done
+        slots = self.pool.available(p.name, keys)
+        if not slots:
+            wait = self.pool.next_retry_s(p.name, keys)
+            attempts.append({"provider": p.name, "key_slot": None, "code": "provider_keys_exhausted", "retryable": True})
+            raise ProviderError("provider_keys_exhausted", f"All {len(keys)} API key(s) for {p.name} are paused or rejected" + (f"; next retry in about {wait} s" if wait else ""), True)
+        last: Optional[ProviderError] = None
+        for slot in slots:
+            try:
+                done = self._attempt_loop(p, system, user, model, temperature, attempts, slot)
+                self.pool.ok(slot)
+                if used is not None:
+                    used["key_slot"] = slot.index
+                return done
+            except ProviderError as exc:
+                last = exc
+                if exc.code == "provider_rate_limited":
+                    self.pool.rate_limited(slot)
+                    continue
+                if exc.code == "provider_auth_failed":
+                    self.pool.auth_failed(slot)
+                    continue
+                raise                      # outage / timeout / bad request: the key is not at fault, and the other keys would fail the same way
+        assert last is not None
+        raise ProviderError("provider_keys_exhausted", f"All API keys for {p.name} are rate-limited or rejected", True)
 
     def run_json(self, op: str, system: str, user: str, payload: dict, schema: dict, params: dict) -> Tuple[dict, dict]:
         """Run one structured AI operation; returns (validated object, meta). Never returns unvalidated model output."""
@@ -86,6 +122,7 @@ class Router:
                 attempts.append({"provider": name, "code": "provider_not_configured", "retryable": False})
                 continue
             model = self.model_for(p, params.get("model"))
+            used: dict = {}
             t0 = time.perf_counter()
             try:
                 if p.kind == "native":
@@ -95,20 +132,20 @@ class Router:
                         raise EngineError("internal_error", "local provider produced an invalid result: " + "; ".join(problems[:3]), True)
                     usage: Dict[str, int] = {}
                 else:
-                    obj, usage = self._llm_json(p, system, user, model, temperature, schema, attempts)
+                    obj, usage = self._llm_json(p, system, user, model, temperature, schema, attempts, used)
             except ProviderError as exc:
                 continue_chain = exc.retryable or exc.code in ("provider_auth_failed", "provider_misconfigured")
                 if continue_chain and name != names[-1]:
                     continue
                 raise EngineError("ai_provider_failed", exc.message, exc.retryable, {"attempts": attempts})
-            meta = {"provider": name, "model": model, "usage": usage, "elapsed_ms": round((time.perf_counter() - t0) * 1000, 1),
+            meta = {"provider": name, "model": model, "key_slot": used.get("key_slot"), "usage": usage, "elapsed_ms": round((time.perf_counter() - t0) * 1000, 1),
                     "fallback_used": name != names[0], "attempts": attempts}
             return obj, meta
         raise EngineError("ai_provider_failed", "No configured AI provider is available for this request" if skipped else "All AI providers failed",
                           False, {"attempts": attempts, "not_configured": skipped})
 
-    def _llm_json(self, p, system, user, model, temperature, schema, attempts):
-        comp = self._call_llm(p, system, user, model, temperature, attempts)
+    def _llm_json(self, p, system, user, model, temperature, schema, attempts, used=None):
+        comp = self._call_llm(p, system, user, model, temperature, attempts, used)
         total = dict(comp.usage)
         for repair in (False, True):
             try:
@@ -122,7 +159,7 @@ class Router:
             if repair:
                 break
             fix = user + "\n\nYour previous answer was invalid: " + "; ".join(problems[:5]) + ". Reply again with ONLY the corrected JSON object."
-            comp = self._call_llm(p, system, fix, model, 0.0, attempts)
+            comp = self._call_llm(p, system, fix, model, 0.0, attempts, used)
             for k, v in comp.usage.items():
                 total[k] = total.get(k, 0) + v
         raise EngineError("invalid_ai_response", "The AI provider kept returning an answer that does not match the required structure", True, {"attempts": attempts})

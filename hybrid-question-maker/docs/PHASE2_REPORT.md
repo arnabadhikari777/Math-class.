@@ -4,7 +4,7 @@ Date of verification: 2026-12-04. Environment: Ubuntu 24.04 sandbox (Go 1.22.2, 
 Everything below was actually run unless it is listed under "Not verified". Nothing in the Math Class project (everything outside `hybrid-question-maker/`) was changed - verified by a recursive diff against the uploaded ZIP.
 
 ## 9. Exact Phase 2 completion status
-**Code-complete and locally verified; deployment NOT verified.** Every requirement in the Phase 2 brief has an implementation with tests that pass here, except that the Docker image, Render, Cloudflare Pages,
+**Code-complete and locally verified; deployment NOT verified.** Every requirement in the Phase 2 brief has an implementation with tests that pass here, except that the Docker image, Render, a static host (Render Static Site since Phase 3),
 a real MongoDB server, real LLM providers and a real browser were not available/used (details in sections 6-8). It is therefore *not* accurate to call Phase 2 "fully tested end to end in production conditions".
 
 ## 1. Implemented features
@@ -50,8 +50,8 @@ Measured weaknesses are listed in section 7 (they are real: e.g. Bengali conjunc
 - `deployment/verify-install.sh`: all checks pass on the dev machine.
 
 ## 6. Deployment readiness
-Ready to *attempt*: `Dockerfile`, `.dockerignore`, `render.yaml`, `verify-install.sh` (the Docker build fails if a binary, library, OCR language or Python dependency is missing), Cloudflare `_headers`/config, documentation.
-**Not verified:** Docker was not available - the image was never built (package names were checked with `apt-cache`; expect possible small fixes on the first build); Render runtime, Atlas connectivity, Cloudflare Pages build/CSP were never run; `go.sum` is not committed (the Dockerfile runs `go mod tidy` when it is missing; the sandbox could only resolve the MongoDB driver through GitHub mirrors, kept in `go.sandbox.mod`).
+Ready to *attempt*: `Dockerfile`, `.dockerignore`, `render.yaml`, `verify-install.sh` (the Docker build fails if a binary, library, OCR language or Python dependency is missing), static-host headers/config, documentation.
+**Not verified:** Docker was not available - the image was never built (package names were checked with `apt-cache`; expect possible small fixes on the first build); Render runtime, Atlas connectivity, a static host (Render Static Site since Phase 3) build/CSP were never run; `go.sum` is not committed (the Dockerfile runs `go mod tidy` when it is missing; the sandbox could only resolve the MongoDB driver through GitHub mirrors, kept in `go.sandbox.mod`).
 Operational facts: one instance only (see 7); free Render instances sleep and have 512 MB RAM (start with `HYBRID_MAX_JOBS=1`); the work directory is ephemeral.
 
 ## 7. Known limitations

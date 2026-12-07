@@ -11,6 +11,7 @@ class FakeProviderServer:
     def __init__(self):
         self.requests = []          # (path, headers, body)
         self.script = {}            # path suffix -> list of (status, body) consumed in order; last one repeats
+        self.by_key = {}            # bearer / x-goog-api-key / x-api-key value -> list of (status, body); wins over `script`
         outer = self
 
         class H(BaseHTTPRequestHandler):
@@ -20,7 +21,19 @@ class FakeProviderServer:
             def _serve(self):
                 n = int(self.headers.get("Content-Length") or 0)
                 body = json.loads(self.rfile.read(n) or b"null") if n else None
-                outer.requests.append((self.path, {k.lower(): v for k, v in self.headers.items()}, body))
+                hdrs = {k.lower(): v for k, v in self.headers.items()}
+                outer.requests.append((self.path, hdrs, body))
+                token = (hdrs.get("authorization") or "").replace("Bearer ", "") or hdrs.get("x-goog-api-key") or hdrs.get("x-api-key")
+                if token in outer.by_key:
+                    queue = outer.by_key[token]
+                    status, payload = queue.pop(0) if len(queue) > 1 else queue[0]
+                    raw = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+                    self.send_response(status)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(raw)))
+                    self.end_headers()
+                    self.wfile.write(raw)
+                    return
                 for suffix, queue in outer.script.items():
                     if self.path.endswith(suffix):
                         status, payload = queue.pop(0) if len(queue) > 1 else queue[0]

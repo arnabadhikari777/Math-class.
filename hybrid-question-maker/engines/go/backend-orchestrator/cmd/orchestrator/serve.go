@@ -14,9 +14,11 @@ import (
 	"time"
 
 	"hybridquestionmaker/orchestrator/internal/api"
+	"hybridquestionmaker/orchestrator/internal/auth"
 	"hybridquestionmaker/orchestrator/internal/config"
 	"hybridquestionmaker/orchestrator/internal/jobs"
 	"hybridquestionmaker/orchestrator/internal/orchestrator"
+	"hybridquestionmaker/orchestrator/internal/questions"
 	"hybridquestionmaker/orchestrator/internal/registry"
 	"hybridquestionmaker/orchestrator/internal/service"
 	"hybridquestionmaker/orchestrator/internal/workspace"
@@ -50,6 +52,8 @@ func serve(enginesFlag string, stderr io.Writer) int {
 		return 1
 	}
 	var store jobs.Store
+	var qstore questions.Store = questions.NewMemory()
+	var nonces auth.NonceStore
 	dbInit := "memory"
 	if cfg.UseMemoryStore {
 		log.Warn("using the in-memory job store: jobs are lost on restart (development only)")
@@ -76,6 +80,17 @@ func serve(enginesFlag string, stderr io.Writer) int {
 		}
 		defer m.Close(context.Background())
 		store, dbInit = m, "ok"
+		ictx, icancel := context.WithTimeout(context.Background(), cfg.MongoTimeout+10*time.Second)
+		qs, qerr := questions.NewMongo(ictx, m.Database())
+		if qerr == nil {
+			nonces, qerr = auth.NewMongoNonces(ictx, m.Database())
+		}
+		icancel()
+		if qerr != nil {
+			log.Error("question bank initialisation failed", "error", qerr.Error(), "hint", mongoHint(qerr))
+			return 1
+		}
+		qstore = qs
 	}
 	mgr := orchestrator.New(reg, store, orchestrator.RetryPolicy{MaxAttempts: cfg.EngineRetries, BaseDelay: 300 * time.Millisecond, MaxDelay: 8 * time.Second})
 	mgr.SetWorkDir(ws.Root)
@@ -100,7 +115,12 @@ func serve(enginesFlag string, stderr io.Writer) int {
 		}
 	}()
 
-	srv := &http.Server{Addr: cfg.Addr, Handler: api.New(cfg, store, svc, log, dbInit), ReadHeaderTimeout: 10 * time.Second,
+	svc.SetQuestionStore(qstore)
+	apiSrv := api.New(cfg, store, svc, log, dbInit)
+	if nonces != nil {
+		apiSrv.SetNonceStore(nonces)
+	}
+	srv := &http.Server{Addr: cfg.Addr, Handler: apiSrv, ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 15 * time.Minute, WriteTimeout: 10 * time.Minute, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 64 << 10}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()

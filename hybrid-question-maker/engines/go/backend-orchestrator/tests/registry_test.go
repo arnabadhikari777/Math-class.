@@ -15,7 +15,7 @@ func TestDiscoverRealEngines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]string{"pdf-extraction": "python", "ai-engine": "python", "ocr-engine": "cpp", "image-processing": "cpp"}
+	want := map[string]string{"pdf-extraction": "python", "ai-engine": "python", "ocr-engine": "cpp", "image-processing": "cpp", "mcq-engine": "python"}
 	got := reg.List()
 	if len(got) != len(want) {
 		t.Fatalf("expected %d engines, found %d", len(want), len(got))

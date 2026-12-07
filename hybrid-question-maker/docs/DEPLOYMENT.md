@@ -15,26 +15,27 @@ Items marked **unverified** were not tested and must be tested with a real deplo
 |---|---|---|---|---|
 | **Render** | native runtime | **not a native runtime**; use Docker | native | **Target for the backend bundle** |
 | **PythonAnywhere** | web apps must be WSGI (Python); a Go HTTP server cannot be a web app | no evidence it can be hosted; compiling/running there is **unverified** | yes | **Not a target** for the orchestrator or C++ engines |
-| **Cloudflare Pages** | - | - | - | **Candidate** for the static frontend - hosting is **not decided yet**; any static host works |
+| **Render Static Site** | - | - | - | **Frontend host (Phase 3)**, same Render Project as the backend |
 
 ### Render
 - Native runtimes: Node/Bun, Python, Ruby, Go, Rust, Elixir. Anything else (C++ included) needs a Docker image.
 - Because the bundle mixes Go, Python and C++, plan a **Docker deploy** (build Go and C++ in build stages, run with Python available). `deployment/Dockerfile` (added in Phase 2, see below) builds it.
   Whether Render's native Go runtime also offers the C++ toolchain/Tesseract at runtime is **unverified**; Docker avoids the question.
 - Free web services spin down after 15 minutes without traffic and take about a minute to start again; the local filesystem is not persistent. Work files are temporary; results must go to MongoDB.
-- `deployment/render.yaml` now describes the Go/Docker service; the Phase 1 Flask blueprint is kept as `deployment/render.flask-legacy.yaml`.
+- The Blueprint is the root `render.yaml` (Docker backend + Static Site in one Project); the Phase 1 Flask blueprint is kept as `deployment/render.flask-legacy.yaml`.
 - MongoDB Atlas must allow Render's outbound IPs.
 
 ### PythonAnywhere
 - Web apps run any **WSGI** framework; no Go server. The Flask `hqm` API could technically be a WSGI app (`deployment/pythonanywhere_wsgi.py`), but it is being superseded.
-- Free accounts reach the internet only through an allow-list proxy (sites with a public documented API); paid accounts have unrestricted access. Whether MongoDB Atlas is reachable from a free account is **unverified** (the list was not inspected); do not depend on it.
+- Free accounts reach the internet only through an allow-list proxy (sites with a public documented API); paid accounts have unrestricted access. Free accounts cannot open MongoDB (non-HTTP) connections at all (PythonAnywhere help page, checked in Phase 3), so Math Class never connects to MongoDB; the teacher's browser talks to the Hybrid API instead.
 - Always-on tasks exist only on paid plans. A 2015 PythonAnywhere post says they cannot be used to run a server; that is old and **unverified** today.
 - Conclusion: keep PythonAnywhere for Math Class. Do not plan the orchestrator or native engines there.
 
-### Cloudflare Pages (one possible frontend host - not a decision)
-- Pages builds from Git with a configurable root directory, build command and output directory; Vite projects use `npm run build` and `dist`.
-- Phase 2 frontend: Vite project. Cloudflare Pages settings: root directory `hybrid-question-maker/frontend`, build command `npm run build`, output `dist`, environment variable `NODE_VERSION=22` and `VITE_API_BASE_URL=https://<render-service>.onrender.com` (public URL, not a secret). `public/_headers` sets CSP and security headers; `public/config.json` can override the API URL at runtime without a rebuild.
-- Add the Pages origin to `HYBRID_ALLOWED_ORIGINS`.
+### Render Static Site (frontend, Phase 3)
+- Root directory `hybrid-question-maker/frontend`, build command `npm ci && npm run build`, publish directory `dist`, `NODE_VERSION=22`, `VITE_API_BASE_URL` (public backend URL) and `VITE_MATH_CLASS_URL`.
+- Security headers and the CSP are set in the root `render.yaml` (Render ignores Cloudflare-style `_headers` files). The sign-in is a same-tab redirect, so no iframe and no third-party cookies are needed.
+- Add this site's origin **and** the Math Class origin to `HYBRID_ALLOWED_ORIGINS`.
+- Full step-by-step guide (Bengali): `DEPLOYMENT_GUIDE_BN.md`.
 
 ## Phase 2 deployment
 ### Backend on Render (Docker)
@@ -59,7 +60,7 @@ Users type their access key into the page; it lives in `sessionStorage` for that
 | `deployment/verify-install.sh` | run on the development machine; passes |
 | `deployment/Dockerfile` | **not built** - Docker was not available in the sandbox (final audit: build-stage commands and runtime libraries were checked by hand, see `docs/DEPLOYMENT_AUDIT.md`). Package names were checked with `apt-cache`, the build steps mirror the commands that worked locally, but the first real `docker build` may need small fixes |
 | `render.yaml`, Render runtime, Atlas connectivity from Render | **not deployed / not tested** |
-| Cloudflare Pages build and the `_headers` CSP | **not deployed**; `npm run build` was run locally |
+| Render Static Site build and its CSP headers | **not deployed**; `npm run build` was run locally |
 | Go MongoDB driver against a real MongoDB server | tested against **FerretDB 1.24** (MongoDB wire protocol), not MongoDB itself |
 
 ## Math Class (PythonAnywhere)
@@ -68,4 +69,4 @@ Unchanged. Nothing in this project moves or modifies it; the Flask `hqm` API can
 ## Sources
 - Render: native runtimes https://render.com/docs/native-environments, language support https://render.com/docs/language-support, Docker https://render.com/docs/docker, FAQ (free-instance spin-down) https://render.com/docs/faq
 - PythonAnywhere: allow-list https://help.pythonanywhere.com/pages/RequestingAllowlistAdditions/ and https://www.pythonanywhere.com/wiki/403ForbiddenError, always-on tasks https://help.pythonanywhere.com/pages/AlwaysOnTasks and https://blog.pythonanywhere.com/172
-- Cloudflare Pages: https://developers.cloudflare.com/pages/configuration/build-configuration/
+- Render static sites: https://render.com/docs/static-sites

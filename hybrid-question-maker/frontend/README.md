@@ -12,6 +12,6 @@ npm ci
 npm run dev          # http://localhost:5173 (set VITE_API_BASE_URL=http://localhost:8080)
 npm run typecheck    # tsc --noEmit
 npm test             # unit tests; with HQM_E2E_API_URL/HQM_E2E_KEY[/HQM_E2E_OTHER_KEY] also the live end-to-end tests
-npm run build        # dist/ (about 22 kB JS) for Cloudflare Pages (build command: npm run build, output: dist)
+npm run build        # dist/ (about 22 kB JS) for a Render Static Site (build command: npm ci && npm run build, publish directory: dist)
 ```
-Add the site's origin to `HYBRID_ALLOWED_ORIGINS` on the API. `public/_headers` carries the CSP/security headers for Cloudflare Pages. Not yet tested in a real browser (see docs/PHASE2_REPORT.md).
+Add the site's origin to `HYBRID_ALLOWED_ORIGINS` on the API. The CSP/security headers are set in the root `render.yaml` (Render ignores `_headers`). Not yet tested in a real browser (see docs/PHASE2_REPORT.md).

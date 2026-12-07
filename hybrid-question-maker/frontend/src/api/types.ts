@@ -155,4 +155,81 @@ export interface JobOptions {
   ai?: { operation: string; params?: Record<string, unknown> };
   text?: string;
   content_job_id?: string;
+  /** Automatic workflow: extract -> AI -> MCQ validation -> question bank. Every field is optional. */
+  mcq?: { instructions?: string; subject?: string; set_name?: string };
+}
+
+/** ---- question bank (Phase 3) ---- */
+export type ValidationStatus = "valid" | "needs_review" | "invalid";
+export type OptionKey = "A" | "B" | "C" | "D";
+export interface ValidationIssue {
+  severity: "error" | "warning" | "info";
+  code: string;
+  message: string;
+}
+export interface TeacherImage {
+  id: number;
+  url: string;
+  name?: string;
+  attached_at: string;
+}
+export interface Question {
+  id: string;
+  set_id: string;
+  job_id: string;
+  question_text: string;
+  options: Record<OptionKey, string>;
+  extra_options?: string[];
+  correct_option: OptionKey | null;
+  explanation: string;
+  subject: string | null;
+  topic: string | null;
+  difficulty: string;
+  language: string;
+  requires_image: boolean;
+  image_requirement_note: string | null;
+  teacher_image: TeacherImage | null;
+  source_figure_refs: { ref_id: string; file_name?: string; page_number?: number }[];
+  source: { file_name: string | null; page_number: number | null };
+  confidence: number | null;
+  flags: string[];
+  answer_verified: boolean;
+  validation_status: ValidationStatus;
+  validation_issues: ValidationIssue[];
+  origin: "generated" | "manual";
+  teacher_reviewed: boolean;
+  saved: boolean;
+  teacher_edited: boolean;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+export interface QuestionSet {
+  id: string;
+  job_id: string;
+  name: string;
+  source_files: string[];
+  counts: { total: number; valid: number; needs_review: number; invalid: number; requires_image: number; duplicates_skipped: number };
+  status: "complete" | "partial";
+  history: { at: string; type: string; message: string }[];
+  created_at: string;
+  updated_at: string;
+}
+export interface SessionInfo {
+  session_token: string;
+  expires_at: string;
+  teacher: { id: string; name: string };
+}
+export interface QuestionPatch {
+  question_text?: string;
+  options?: Record<OptionKey, string>;
+  correct_option?: OptionKey | "";
+  explanation?: string;
+  subject?: string;
+  topic?: string;
+  difficulty?: string;
+  requires_image?: boolean;
+  saved?: boolean;
+  teacher_reviewed?: boolean;
+  version?: number;
 }

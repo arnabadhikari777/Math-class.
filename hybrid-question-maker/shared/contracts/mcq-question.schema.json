@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hybrid-question-maker.local/schemas/mcq-question.schema.json",
+  "title": "Standardised MCQ (output of mcq-engine.validate_mcqs)",
+  "type": "object",
+  "required": [
+    "question_text",
+    "options",
+    "correct_option",
+    "explanation",
+    "difficulty",
+    "language",
+    "requires_image",
+    "image_requirement_note",
+    "source",
+    "flags",
+    "answer_verified",
+    "validation_status",
+    "validation_issues",
+    "content_key"
+  ],
+  "properties": {
+    "index": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "question_text": {
+      "type": "string",
+      "maxLength": 4000
+    },
+    "options": {
+      "type": "object",
+      "required": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "A": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "B": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "C": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "D": {
+          "type": "string",
+          "maxLength": 1000
+        }
+      }
+    },
+    "extra_options": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "correct_option": {
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D",
+        null
+      ]
+    },
+    "explanation": {
+      "type": "string"
+    },
+    "subject": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "topic": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "difficulty": {
+      "enum": [
+        "easy",
+        "medium",
+        "hard",
+        "unknown"
+      ]
+    },
+    "language": {
+      "enum": [
+        "bn",
+        "en",
+        "mixed",
+        "unknown"
+      ]
+    },
+    "requires_image": {
+      "type": "boolean"
+    },
+    "image_requirement_note": {
+      "enum": [
+        "Image Required",
+        null
+      ]
+    },
+    "teacher_image": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "source_figure_refs": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "file_name",
+        "page_number",
+        "region"
+      ],
+      "properties": {
+        "file_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "page_number": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "region": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      }
+    },
+    "confidence": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "flags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "answer_verified": {
+      "type": "boolean"
+    },
+    "teacher_reviewed": {
+      "type": "boolean"
+    },
+    "normalizations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "validation_status": {
+      "enum": [
+        "valid",
+        "needs_review",
+        "invalid"
+      ]
+    },
+    "validation_issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "severity",
+          "code",
+          "message"
+        ],
+        "properties": {
+          "severity": {
+            "enum": [
+              "error",
+              "warning",
+              "info"
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "content_key": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "duplicate_of_index": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

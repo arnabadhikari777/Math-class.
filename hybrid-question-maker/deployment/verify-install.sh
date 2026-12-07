@@ -11,7 +11,7 @@ bad() { printf 'FAIL  %s\n' "$1"; fail=1; }
 
 command -v python3 >/dev/null 2>&1 && ok "python3 $(python3 --version 2>&1)" || bad "python3 missing"
 python3 - <<'PY' && ok "python deps import (pymupdf, pypdf, sympy)" || bad "python dependencies missing (pip install -r engines/python/*/requirements.txt)"
-import pymupdf, pypdf, sympy  # noqa: F401
+import pymupdf, pypdf, sympy  # noqa: F401 (the mcq-engine needs only the standard library)
 PY
 if command -v tesseract >/dev/null 2>&1; then
   langs="$(tesseract --list-langs 2>/dev/null)"

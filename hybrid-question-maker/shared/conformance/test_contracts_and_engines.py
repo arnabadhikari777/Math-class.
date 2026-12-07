@@ -38,7 +38,7 @@ def manifests():
 
 
 def test_all_schemas_are_valid_schemas():
-    assert len(SCHEMAS) == 6
+    assert len(SCHEMAS) == 7
     for name, schema in SCHEMAS.items():
         jsonschema.Draft202012Validator.check_schema(schema)
 
@@ -82,14 +82,14 @@ def test_manifest_schema_rejects_bad_manifest():
         assert not v.is_valid(bad)
 
 
-def test_every_manifest_is_valid_and_engines_are_the_approved_four():
+def test_every_manifest_is_valid_and_engines_are_the_approved_five():
     v = validator("engine-manifest.schema.json")
     found = {}
     for path in manifests():
         m = load(path)
         v.validate(m)
         found[m["name"]] = m["language"]
-    assert found == {"pdf-extraction": "python", "ai-engine": "python", "ocr-engine": "cpp", "image-processing": "cpp"}
+    assert found == {"pdf-extraction": "python", "ai-engine": "python", "ocr-engine": "cpp", "image-processing": "cpp", "mcq-engine": "python"}
 
 
 def run_engine(manifest_path, lines):
@@ -149,3 +149,28 @@ def test_go_orchestrator_cli_if_built():
     resp = json.loads(proc.stdout)
     validator("engine-response.schema.json").validate(resp)
     assert resp["data"] == {"pong": True}
+
+
+def test_mcq_engine_output_matches_the_mcq_schema():
+    """Every standardised MCQ the mcq-engine produces - valid, doubtful or broken - must satisfy contracts/mcq-question.schema.json."""
+    v = validator("mcq-question.schema.json")
+    example = load(CONTRACTS / "examples/mcq-question.valid.json")
+    v.validate(example)
+    path = ENGINES / "python/mcq-engine/engine.json"
+    questions = [
+        {"question_text": "2 + 2 = ?", "options": ["3", "4", "5", "6"], "correct_option": "B", "source_page": 1},
+        {"question_text": "Find the angle in the figure", "options": ["1", "2", "3"], "requires_image": True},
+        {"question_text": "", "options": None, "correct_option": "Z"},
+        "not an object",
+        {"question_text": "2 + 2 = ?", "options": ["3", "4", "5", "6"], "correct_option": "B"},
+    ]
+    req = json.dumps({**IDS, "operation": "validate_mcqs", "input": {"params": {"questions": questions}}})
+    _m, (resp,) = run_engine(path, [req])
+    assert resp["ok"], resp
+    out = resp["data"]["questions"]
+    assert len(out) == len(questions) and resp["data"]["summary"]["total"] == 5
+    for q in out:
+        if "content_key" in q:
+            v.validate(q)
+    assert out[1]["image_requirement_note"] == "Image Required" and out[1]["validation_status"] == "invalid"
+    assert out[4]["validation_status"] == "needs_review" and out[4]["duplicate_of_index"] == 0

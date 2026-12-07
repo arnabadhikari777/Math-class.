@@ -64,3 +64,22 @@ Structured content: `shared/contracts/structured-content.schema.json`. OCR text 
 `unsupported_media_type` 415 | `unsupported_file_type` 415 | `too_many_requests` 429 | `invalid_options` / `invalid_request` / `no_files` / `empty_file` / `too_many_files` / `unknown_engine` /
 `unsupported_operation` 400 | `dependency_unavailable` 503. Job `error.code` values come from the failing engine (`invalid_pdf`, `pdf_encrypted`, `language_data_missing`,
 `ai_provider_failed`, `invalid_ai_result`, `engine_timeout`, `job_timeout`, `interrupted` ...).
+
+
+## Phase 3: sign-in and question bank (all under `/api/v1`, JSON envelope `{ok,data}` / `{ok:false,error}`)
+Credentials: a **session token** from Math Class single sign-on (`Authorization: Bearer <session>`) or an optional machine API key. There are no roles: every caller sees only its own data.
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/auth/sso/exchange` `{token}` | trade the 60-second single-use launch token for a session (401 `invalid_token` for expired/replayed/forged) |
+| POST | `/auth/session/refresh` | new session token (limited by `HYBRID_SESSION_MAX_HOURS`) |
+| GET | `/auth/me` | who is signed in |
+| POST | `/jobs` (multipart) with `options.mcq = {instructions?, subject?, set_name?}` | the automatic workflow: extract -> AI -> `mcq-engine` -> save; result in `job.result.mcq` (`set_id`, `counts`) |
+| GET | `/question-sets`, `/question-sets/{id}` | sets with counts and processing history |
+| PATCH / DELETE | `/question-sets/{id}` | rename / delete a set and its questions |
+| GET | `/questions?set_id&status&requires_image&has_image&saved&q&subject&topic&difficulty&language&limit&skip` | browse and search |
+| POST | `/questions` | add a question by hand (validated by `mcq-engine`) |
+| GET / PATCH / DELETE | `/questions/{id}` | PATCH = teacher edit (re-validated; `version` gives optimistic locking; `teacher_reviewed:true` approves) |
+| POST | `/questions/bulk-delete` `{ids}` | delete up to 200 |
+| PUT / DELETE | `/questions/{id}/image` | attach / detach an image chosen from the Math Class Image Library (`image_id`, https `url`) |
+| POST | `/questions/export` `{ids}` | the questions Math Class may import; the others come back under `blocked` with the reason |

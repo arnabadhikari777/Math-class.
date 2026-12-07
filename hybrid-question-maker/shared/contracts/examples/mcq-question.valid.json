@@ -1,0 +1,40 @@
+{
+  "index": 0,
+  "question_text": "x + 3 = 7 হলে x এর মান কত?",
+  "options": {
+    "A": "2",
+    "B": "3",
+    "C": "4",
+    "D": "5"
+  },
+  "extra_options": [],
+  "correct_option": "C",
+  "explanation": "x = 4",
+  "subject": "Math",
+  "topic": "Algebra",
+  "difficulty": "easy",
+  "language": "bn",
+  "requires_image": false,
+  "image_requirement_note": null,
+  "teacher_image": null,
+  "source_figure_refs": [],
+  "source": {
+    "file_name": "p.pdf",
+    "page_number": 2,
+    "region": null
+  },
+  "confidence": 0.9,
+  "flags": [],
+  "answer_verified": false,
+  "teacher_reviewed": false,
+  "normalizations": [],
+  "validation_status": "valid",
+  "validation_issues": [
+    {
+      "severity": "info",
+      "code": "answer_not_verified",
+      "message": "The correct answer has not been independently verified"
+    }
+  ],
+  "content_key": "8594a44d129935f8dc55e7255e60d2001f4a61c8352bcbd4df657779cf2069e0"
+}

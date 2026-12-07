@@ -1,57 +1,78 @@
 import { ApiClient, ApiError } from "./api/client";
-import type { EngineInfo, Job, JobOptions, PipelineName } from "./api/types";
+import type { EngineInfo, Job, JobOptions, QuestionSet } from "./api/types";
+import { loadSession, saveSession, signIn, type Session } from "./auth";
 import { badge, clear, h, progressBar } from "./ui/dom";
 import { Preview } from "./ui/preview";
-import { ACTIVE, formatBytes, formatDuration, parsePageSpec, validateFiles, type Kind } from "./validation";
+import { Review } from "./ui/review";
+import { ACTIVE, formatBytes, formatDuration, validateFiles, type Kind } from "./validation";
 
 export interface AppConfig {
   apiBaseUrl: string;
+  /** Address of the Math Class site (public). Optional: the "back" link of the sign-in is used when this is empty. */
+  mathClassUrl?: string;
 }
 
-const KEY_STORAGE = "hqm.accessKey"; // sessionStorage: cleared when the tab closes; never sent anywhere but the API
-
 const STATUS_KIND: Record<string, string> = { queued: "muted", running: "info", retrying: "warn", succeeded: "ok", failed: "bad", cancelled: "muted" };
+const STAGE_TEXT: Record<string, string> = { queued: "Waiting to start", running: "Working", succeeded: "Finished", failed: "Stopped", cancelled: "Cancelled" };
+const REFRESH_BEFORE_MS = 10 * 60 * 1000;
 
-export function mount(root: HTMLElement, config: AppConfig): { client: ApiClient; destroy: () => void } {
-  let accessKey = "";
-  try {
-    accessKey = sessionStorage.getItem(KEY_STORAGE) ?? "";
-  } catch {
-    /* storage unavailable: keep in memory only */
-  }
-  const client = new ApiClient({ apiBaseUrl: config.apiBaseUrl, getKey: () => accessKey });
+/** Plain-language text for what the teacher sees; the raw engine/error code stays in a small grey line. */
+export function friendlyError(e: unknown): string {
+  if (!(e instanceof ApiError)) return "Something went wrong.";
+  if (e.code === "unauthorized" || e.code === "invalid_token" || e.code === "session_expired") return "Your session ended. Open Hybrid Question Maker again from Math Class.";
+  if (e.code === "network_error") return "Could not reach the server. It may be waking up (free hosting can take about a minute). Please try again.";
+  return e.message;
+}
+
+export function mathClassBase(config: AppConfig, session: Session | null): string | null {
+  const pick = config.mathClassUrl || session?.backUrl || "";
+  try { return new URL(pick).origin; } catch { return null; }
+}
+
+export function mount(root: HTMLElement, config: AppConfig): { client: ApiClient; destroy: () => void; ready: Promise<void> } {
+  let session: Session | null = loadSession();
+  const client = new ApiClient({ apiBaseUrl: config.apiBaseUrl, getKey: () => session?.token ?? "" });
   const files: { file: File; kind: Kind }[] = [];
   let jobs: Job[] = [];
+  let sets: QuestionSet[] = [];
   let selected: Job | null = null;
   const timers: number[] = [];
   let busy = false;
+  const opened = new Set<string>(); // jobs whose question set was already opened for review
 
   // ---------- layout ----------
   const toast = h("div", { class: "toast", role: "status", "aria-live": "polite" });
-  const apiChip = h("span", { class: "badge badge-muted" }, "API: checking…");
-  const keyInput = h("input", { type: "password", id: "key", autocomplete: "off", placeholder: "Access key", "aria-label": "Access key" });
-  keyInput.value = accessKey;
+  const who = h("span", { class: "muted" });
+  const backLink = h("a", { class: "backlink", href: "#", hidden: true }, "← Back to Math Class");
+  const gate = h("section", { class: "card", hidden: true, "aria-live": "polite" });
   const uploadBox = h("section", { class: "card", "aria-labelledby": "t-upload" });
   const jobsBox = h("section", { class: "card", "aria-labelledby": "t-jobs" });
   const detailBox = h("section", { class: "card", "aria-labelledby": "t-detail" });
+  const setsBox = h("section", { class: "card", "aria-labelledby": "t-sets" });
+  const reviewBox = h("section", { class: "card", "aria-labelledby": "t-review" });
   const previewBox = h("div", {});
-  const enginesBox = h("section", { class: "card", "aria-labelledby": "t-engines" });
+  const enginesBox = h("div", {});
+  const advanced = h("details", { class: "card" }, h("summary", {}, "Details for advanced users"),
+    h("h3", {}, "Extracted content"), previewBox, h("h3", {}, "Engines"), enginesBox);
+  const app = h("div", { class: "app" }, uploadBox, jobsBox, detailBox, setsBox, reviewBox, advanced);
 
-  root.append(
-    h("header", {}, h("h1", {}, "Hybrid Question Maker"), apiChip,
-      h("label", { class: "key" }, "Access key ", keyInput,
-        h("button", { type: "button", onClick: () => { accessKey = keyInput.value.trim(); try { sessionStorage.setItem(KEY_STORAGE, accessKey); } catch { /* ignore */ } void refreshAll(); notify("Access key saved for this tab", "info"); } }, "Use"))),
-    toast,
-    h("main", {}, h("div", { class: "col" }, uploadBox, enginesBox), h("div", { class: "col" }, jobsBox, detailBox, h("section", { class: "card", "aria-labelledby": "t-preview" }, h("h2", { id: "t-preview" }, "Extracted content"), previewBox))),
-  );
+  root.append(h("header", {}, h("h1", {}, "Hybrid Question Maker"), who, backLink), toast, gate, app);
 
   function notify(message: string, kind: "info" | "error"): void {
     toast.textContent = message;
     toast.className = `toast toast-${kind} show`;
-    window.setTimeout(() => toast.classList.remove("show"), 5000);
+    window.setTimeout(() => toast.classList.remove("show"), 6000);
   }
-  const errText = (e: unknown): string => (e instanceof ApiError ? (e.code === "unauthorized" ? "Access key missing or wrong — enter it above." : e.message) : "Something went wrong.");
+  const bankUrl = (setId: string, select?: string[] | "all"): string | null => {
+    const base = mathClassBase(config, session);
+    if (!base) return null;
+    const q = new URLSearchParams({ set: setId });
+    if (select === "all") q.set("select", "all");
+    else if (select?.length) q.set("select", select.slice(0, 200).join(","));
+    return `${base}/teacher/hybrid/bank?${q.toString()}`;
+  };
 
+  const review = new Review(reviewBox, client, { notify, bankUrl, onChange: () => void refreshSets() });
   const preview = new Preview(previewBox, client, {
     notify,
     runAi: async (jobId, pages, operation, params) => {
@@ -60,34 +81,22 @@ export function mount(root: HTMLElement, config: AppConfig): { client: ApiClient
         notify(`AI job started for page(s) ${pages.join(", ")}`, "info");
         await refreshJobs();
         select(job);
-      } catch (e) { notify(errText(e), "error"); }
+      } catch (e) { notify(friendlyError(e), "error"); }
     },
   });
 
-  // ---------- upload ----------
-  const dropzone = h("div", { class: "dropzone", tabindex: 0, role: "button", "aria-label": "Choose or drop PDF and image files" }, "Drop PDFs or images here, or click to choose");
-  const picker = h("input", { type: "file", multiple: true, accept: ".pdf,.png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp,application/pdf,image/*", hidden: true, "aria-hidden": "true" });
+  // ---------- upload (everything automatic; the instruction box is optional) ----------
+  const dropzone = h("div", { class: "dropzone", tabindex: 0, role: "button", "aria-label": "Choose or drop PDF and image files" }, "Drop PDFs or images here, or tap to choose");
+  const picker = h("input", { type: "file", multiple: true, accept: ".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp", hidden: true, "aria-hidden": "true" });
   const fileList = h("ul", { class: "files" });
   const rejectedBox = h("div", { class: "error-text", role: "alert" });
-  const pipeline = h("select", { id: "pipeline" },
-    ...([["auto", "Automatic (recommended)"], ["normal_pdf", "A · Normal PDF, no OCR"], ["scanned_pdf", "B · Scanned PDF, OCR every page"], ["image", "C · Image(s)"]] as [string, string][]).map(([v, t]) => h("option", { value: v }, t)));
-  const languages = h("select", { id: "languages" }, h("option", { value: "ben+eng" }, "Bengali + English"), h("option", { value: "ben" }, "Bengali"), h("option", { value: "eng" }, "English"));
-  const pagesInput = h("input", { id: "pages", type: "text", placeholder: "all pages, or e.g. 1,3-5", inputmode: "numeric" });
-  const mathBox = h("input", { id: "math", type: "checkbox" });
-  const aiBox = h("input", { id: "ai", type: "checkbox" });
-  const aiOp = h("select", { id: "aiop", disabled: true }, ...["understand_question", "reason_math", "generate_questions", "verify_answer"].map((o) => h("option", { value: o }, o.replace("_", " "))));
-  const aiAnswer = h("input", { id: "aianswer", type: "text", placeholder: "Proposed answer (for verify)", hidden: true });
+  const instructions = h("textarea", { id: "instructions", rows: 3, maxlength: 1500, placeholder: "Optional — e.g. “Class 10, make the questions easier”. Leave empty and everything runs automatically.", "aria-label": "Additional instructions (optional)" });
   const submit = h("button", { type: "button", id: "submit", class: "primary", disabled: true }, "Start processing");
   const upBar = h("div", { class: "upload-progress", hidden: true });
-  aiBox.addEventListener("change", () => { aiOp.disabled = !aiBox.checked; });
-  aiOp.addEventListener("change", () => { aiAnswer.hidden = aiOp.value !== "verify_answer"; });
-
-  uploadBox.append(h("h2", { id: "t-upload" }, "Upload"), dropzone, picker, rejectedBox, fileList,
-    h("div", { class: "form" },
-      h("label", {}, "Pipeline", pipeline), h("label", {}, "Language", languages), h("label", {}, "Pages", pagesInput),
-      h("label", { class: "inline" }, mathBox, "Recognise maths (approximate)"),
-      h("label", { class: "inline" }, aiBox, "Then run AI", aiOp), aiAnswer),
-    submit, upBar);
+  uploadBox.append(h("h2", { id: "t-upload" }, "1. Upload"),
+    h("p", { class: "muted" }, "Upload photos or PDFs of questions (JPG, PNG, WEBP or PDF). The system reads them, makes multiple-choice questions and checks them for you."),
+    dropzone, picker, rejectedBox, fileList,
+    h("label", {}, "Additional instructions (optional)", instructions), submit, upBar);
 
   async function addFiles(list: File[]): Promise<void> {
     const res = await validateFiles(files, list);
@@ -98,7 +107,7 @@ export function mount(root: HTMLElement, config: AppConfig): { client: ApiClient
   function renderFiles(): void {
     clear(fileList);
     files.forEach((f, i) => fileList.append(h("li", {}, `${f.file.name} `, badge(f.kind, "info"), ` ${formatBytes(f.file.size)} `, h("button", { type: "button", "aria-label": `Remove ${f.file.name}`, onClick: () => { files.splice(i, 1); renderFiles(); } }, "✕"))));
-    submit.disabled = files.length === 0 || busy;
+    submit.disabled = files.length === 0 || busy || !session;
   }
   dropzone.addEventListener("click", () => picker.click());
   dropzone.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Enter" || (e as KeyboardEvent).key === " ") { e.preventDefault(); picker.click(); } });
@@ -108,40 +117,27 @@ export function mount(root: HTMLElement, config: AppConfig): { client: ApiClient
   dropzone.addEventListener("drop", (e) => { void addFiles([...((e as DragEvent).dataTransfer?.files ?? [])]); });
 
   submit.addEventListener("click", async () => {
-    const spec = parsePageSpec(pagesInput.value);
-    if ("error" in spec) { notify(spec.error, "error"); return; }
     const kinds = new Set(files.map((f) => f.kind));
-    let p = pipeline.value as PipelineName;
-    if (p === "normal_pdf" || p === "scanned_pdf") if (kinds.has("image")) { notify("This pipeline accepts PDF files only.", "error"); return; }
-    if (p === "image" && kinds.has("pdf")) { notify("The image pipeline accepts images only.", "error"); return; }
-    if (p === "auto" && kinds.size === 1 && kinds.has("image")) p = "image";
-    const options: JobOptions = { pipeline: p, languages: languages.value, math: mathBox.checked };
-    if (spec.pages.length) options.pages = spec.pages;
-    if (aiBox.checked) {
-      const params: Record<string, unknown> = {};
-      if (aiOp.value === "verify_answer") {
-        if (!aiAnswer.value.trim()) { notify("Enter the proposed answer to verify.", "error"); return; }
-        params.answer = aiAnswer.value.trim();
-      }
-      options.ai = { operation: aiOp.value, params };
-    }
+    const options: JobOptions = { pipeline: kinds.size === 1 && kinds.has("image") ? "image" : "auto", languages: "ben+eng", math: true, mcq: {} };
+    const extra = instructions.value.trim();
+    if (extra) options.mcq = { instructions: extra };
     busy = true; submit.disabled = true; upBar.hidden = false; clear(upBar); upBar.append(progressBar(0, "upload"));
     try {
       const job = await client.createJob(files.map((f) => f.file), options, (loaded, total) => { clear(upBar); upBar.append(progressBar((loaded / total) * 100, "upload")); });
       files.length = 0; renderFiles();
-      notify("Uploaded. Processing started.", "info");
+      notify("Uploaded. Processing started — you can leave this page open.", "info");
       await refreshJobs(); select(job);
-    } catch (e) { notify(errText(e), "error"); }
+    } catch (e) { notify(friendlyError(e), "error"); }
     finally { busy = false; upBar.hidden = true; renderFiles(); }
   });
 
   // ---------- jobs ----------
-  function select(job: Job): void { selected = job; renderJobs(); renderDetail(); void preview.show(job); }
+  function select(job: Job): void { selected = job; renderJobs(); renderDetail(); void preview.show(job); void maybeOpenReview(job); }
 
   function renderJobs(): void {
     clear(jobsBox);
-    jobsBox.append(h("h2", { id: "t-jobs" }, "Jobs"), h("button", { type: "button", onClick: () => void refreshJobs() }, "Refresh"));
-    if (jobs.length === 0) { jobsBox.append(h("p", { class: "muted" }, "No jobs yet.")); return; }
+    jobsBox.append(h("h2", { id: "t-jobs" }, "2. Progress"), h("button", { type: "button", onClick: () => void refreshJobs() }, "Refresh"));
+    if (jobs.length === 0) { jobsBox.append(h("p", { class: "muted" }, "Nothing has been uploaded yet.")); return; }
     const ul = h("ul", { class: "jobs" });
     for (const j of jobs) {
       const label = j.files?.map((f) => f.name).join(", ") || `${j.engine}.${j.operation}`;
@@ -151,76 +147,132 @@ export function mount(root: HTMLElement, config: AppConfig): { client: ApiClient
     jobsBox.append(ul);
   }
 
+  const mcqOf = (j: Job): { set_id?: string; counts?: Record<string, number> } | undefined => (j.result as { mcq?: { set_id?: string; counts?: Record<string, number> } } | undefined)?.mcq;
+
+  async function maybeOpenReview(j: Job): Promise<void> {
+    const m = mcqOf(j);
+    if (j.status === "succeeded" && m?.set_id && !opened.has(j.job_id)) { opened.add(j.job_id); await review.show(m.set_id); await refreshSets(); }
+  }
+
   function renderDetail(): void {
     clear(detailBox);
-    detailBox.append(h("h2", { id: "t-detail" }, "Job status"));
+    detailBox.append(h("h2", { id: "t-detail" }, "Status"));
     const j = selected;
-    if (!j) { detailBox.append(h("p", { class: "muted" }, "Select a job to see its progress.")); return; }
-    detailBox.append(h("div", { class: "job-head" }, h("code", {}, j.job_id), badge(j.status, STATUS_KIND[j.status] ?? "muted"), badge(j.pipeline ?? `${j.engine}.${j.operation}`, "info")),
+    if (!j) { detailBox.append(h("p", { class: "muted" }, "Select an upload to see what is happening.")); return; }
+    detailBox.append(h("div", { class: "job-head" }, badge(STAGE_TEXT[j.status] ?? j.status, STATUS_KIND[j.status] ?? "muted"), h("span", { class: "muted small" }, j.job_id)),
       progressBar(j.status === "succeeded" ? 100 : j.progress?.percent ?? 0, "job progress"), h("p", { class: "muted" }, `Stage: ${j.progress?.stage ?? "–"}`));
-    if (ACTIVE.has(j.status)) detailBox.append(h("button", { type: "button", id: "cancel", onClick: async () => { try { await client.cancel(j.job_id); notify("Cancelling…", "info"); void refreshJobs(); } catch (e) { notify(errText(e), "error"); } } }, "Cancel"));
+    if (ACTIVE.has(j.status)) detailBox.append(h("button", { type: "button", id: "cancel", onClick: async () => { try { await client.cancel(j.job_id); notify("Cancelling…", "info"); void refreshJobs(); } catch (e) { notify(friendlyError(e), "error"); } } }, "Cancel"));
+    const m = mcqOf(j);
+    if (j.status === "succeeded" && m?.counts) {
+      const c = m.counts;
+      detailBox.append(h("p", {}, `${c.total ?? 0} question(s) saved: ${c.valid ?? 0} ready, ${c.needs_review ?? 0} to review, ${c.invalid ?? 0} with errors, ${c.requires_image ?? 0} need an image.` + ((c.duplicates_skipped ?? 0) ? ` ${c.duplicates_skipped} duplicate(s) were skipped.` : "")));
+      if (m.set_id) detailBox.append(h("button", { type: "button", class: "primary", onClick: () => { opened.add(j.job_id); void review.show(m.set_id as string); reviewBox.scrollIntoView?.({ behavior: "smooth" }); } }, "Review these questions"));
+    }
     if (j.error) {
-      const box = h("div", { class: "error-box", role: "alert" }, h("strong", {}, "Processing error: "), `${j.error.message} `, h("code", {}, j.error.code));
+      const box = h("div", { class: "error-box", role: "alert" }, h("strong", {}, "This upload could not be processed. "), `${j.error.message} `, h("span", { class: "muted small" }, j.error.code));
       const step = j.error.details?.["step"];
-      if (typeof step === "string") box.append(h("div", { class: "muted" }, `Failed at: ${step}`));
+      if (typeof step === "string") box.append(h("div", { class: "muted small" }, `Stopped at: ${step}`));
       if (j.status === "failed" || j.status === "cancelled") box.append(h("div", {}, h("button", { type: "button", id: "retry", class: "primary", onClick: async () => {
-        try { const n = await client.retry(j.job_id); notify("Retry started as a new job.", "info"); await refreshJobs(); select(n); } catch (e) { notify(errText(e), "error"); }
-      } }, "Retry")));
+        try { const n = await client.retry(j.job_id); notify("Trying again as a new upload.", "info"); await refreshJobs(); select(n); } catch (e) { notify(friendlyError(e), "error"); }
+      } }, "Try again")));
       detailBox.append(box);
-    } else if (j.status === "cancelled") {
-      detailBox.append(h("div", { class: "error-box" }, "The job was cancelled.", h("div", {}, h("button", { type: "button", id: "retry", onClick: async () => { try { const n = await client.retry(j.job_id); await refreshJobs(); select(n); } catch (e) { notify(errText(e), "error"); } } }, "Retry"))));
     }
     for (const w of (j.warnings ?? []).slice(0, 8)) detailBox.append(h("p", { class: "warning-text" }, w));
     const steps = j.progress?.steps ?? [];
     if (steps.length) {
-      const table = h("table", { class: "steps" }, h("thead", {}, h("tr", {}, ...["Step", "Engine", "Status", "Tries", "Time"].map((t) => h("th", {}, t)))));
+      const table = h("table", { class: "steps" }, h("thead", {}, h("tr", {}, ...["Step", "Status", "Time"].map((t) => h("th", {}, t)))));
       const body = h("tbody", {});
-      for (const s of steps.slice(-60)) {
+      for (const s of steps.slice(-40)) {
         const prog = s.total ? ` ${s.done ?? 0}/${s.total}` : "";
-        body.append(h("tr", {}, h("td", {}, s.name + prog), h("td", {}, s.engine ?? ""), h("td", {}, badge(s.status, s.status === "succeeded" ? "ok" : s.status === "failed" ? "bad" : s.status === "running" ? "info" : "muted")), h("td", {}, String(s.attempts ?? "")), h("td", {}, formatDuration(s.duration_ms))));
-        if (s.error) body.append(h("tr", {}, h("td", { colspan: 5, class: "error-text" }, `${s.error.code}: ${s.error.message}`)));
+        body.append(h("tr", {}, h("td", {}, s.name + prog), h("td", {}, badge(s.status, s.status === "succeeded" ? "ok" : s.status === "failed" ? "bad" : s.status === "running" ? "info" : "muted")), h("td", {}, formatDuration(s.duration_ms))));
+        if (s.error) body.append(h("tr", {}, h("td", { colspan: 3, class: "error-text" }, `${s.error.code}: ${s.error.message}`)));
       }
       table.append(body);
       detailBox.append(table);
     }
-    if (j.status === "succeeded" && j.result && !j.pipeline) detailBox.append(h("pre", { class: "json" }, JSON.stringify(j.result, null, 2).slice(0, 4000)));
   }
 
   async function refreshJobs(): Promise<void> {
+    if (!session) return;
     try {
       jobs = (await client.listJobs()).jobs;
       if (selected) {
         const fresh = await client.getJob(selected.job_id).catch(() => null);
-        if (fresh) { selected = fresh; renderDetail(); void preview.show(fresh); }
+        if (fresh) { selected = fresh; renderDetail(); void preview.show(fresh); void maybeOpenReview(fresh); }
       }
       renderJobs();
-    } catch (e) { if (!(e instanceof ApiError && e.code === "unauthorized")) notify(errText(e), "error"); else { jobs = []; renderJobs(); } }
+    } catch (e) { if (e instanceof ApiError && e.status === 401) endSession(); else notify(friendlyError(e), "error"); }
   }
 
-  // ---------- engines ----------
+  // ---------- question sets ----------
+  async function refreshSets(): Promise<void> {
+    if (!session) return;
+    try { sets = (await client.listSets()).sets; renderSets(); } catch (e) { if (e instanceof ApiError && e.status === 401) endSession(); }
+  }
+  function renderSets(): void {
+    clear(setsBox);
+    setsBox.append(h("h2", { id: "t-sets" }, "Saved question sets"));
+    if (!sets.length) { setsBox.append(h("p", { class: "muted" }, "Questions you make will be kept here.")); return; }
+    const ul = h("ul", { class: "jobs" });
+    for (const s of sets) {
+      ul.append(h("li", {}, h("button", { type: "button", class: "job-btn", onClick: () => void review.show(s.id) },
+        h("span", { class: "job-name" }, s.name), badge(`${s.counts.total} questions`, "info"), s.counts.needs_review ? badge(`${s.counts.needs_review} to review`, "warn") : null,
+        s.counts.requires_image ? h("span", { class: "badge badge-image" }, `${s.counts.requires_image} · Image Required`) : null)));
+    }
+    setsBox.append(ul);
+  }
+
+  // ---------- engines (advanced) ----------
   async function refreshEngines(): Promise<void> {
     clear(enginesBox);
-    enginesBox.append(h("h2", { id: "t-engines" }, "Engines"), h("button", { type: "button", onClick: () => void refreshEngines() }, "Check now"));
+    enginesBox.append(h("button", { type: "button", onClick: () => void refreshEngines() }, "Check now"));
     try {
       const data = await client.engines(true);
       const ul = h("ul", { class: "engines" });
-      for (const e of data.engines as EngineInfo[]) {
-        ul.append(h("li", {}, h("span", { class: `dot dot-${e.status}`, "aria-label": e.status }), h("strong", {}, ` ${e.name} `), h("span", { class: "muted" }, `v${e.version} · ${e.language} · ${e.status}${e.latency_ms ? ` · ${e.latency_ms.toFixed(0)} ms` : ""}${e.error_code ? ` · ${e.error_code}` : ""}`),
-          h("div", { class: "muted small" }, e.operations.filter((o) => o !== "ping" && o !== "describe").join(", "))));
-      }
+      for (const e of data.engines as EngineInfo[]) ul.append(h("li", {}, h("span", { class: `dot dot-${e.status}`, "aria-label": e.status }), h("strong", {}, ` ${e.name} `), h("span", { class: "muted" }, `v${e.version} · ${e.language} · ${e.status}`)));
       enginesBox.append(ul);
-    } catch (e) { enginesBox.append(h("p", { class: "muted" }, errText(e))); }
+    } catch (e) { enginesBox.append(h("p", { class: "muted" }, friendlyError(e))); }
   }
 
-  async function refreshHealth(): Promise<void> {
-    try { const d = await client.health(); apiChip.textContent = `API: ${d.status} (v${d.version})`; apiChip.className = "badge badge-ok"; }
-    catch { apiChip.textContent = "API: unreachable"; apiChip.className = "badge badge-bad"; }
+  // ---------- session ----------
+  function showGate(message: string): void {
+    clear(gate);
+    gate.hidden = false; app.hidden = true;
+    const base = mathClassBase(config, session);
+    gate.append(h("h2", {}, "Sign in through Math Class"), h("p", {}, message),
+      base ? h("a", { class: "button primary", href: `${base}/teacher/hybrid/launch` }, "Open from Math Class") : h("p", { class: "muted" }, "Open Math Class, then choose “Hybrid Question Maker” on the Teacher Dashboard."));
   }
-  async function refreshAll(): Promise<void> { await Promise.all([refreshHealth(), refreshJobs(), refreshEngines()]); }
+  function endSession(): void {
+    session = null; saveSession(null);
+    showGate("Your session ended. Open Hybrid Question Maker again from Math Class.");
+  }
+  function applySession(s: Session): void {
+    session = s; gate.hidden = true; app.hidden = false;
+    who.textContent = s.teacherName ? `Signed in as ${s.teacherName}` : "";
+    const base = mathClassBase(config, s);
+    const back = s.backUrl ?? (base ? `${base}/teacher/dashboard` : null);
+    backLink.hidden = !back;
+    if (back) backLink.setAttribute("href", back);
+    renderFiles();
+  }
+  async function keepAlive(): Promise<void> {
+    if (!session || session.expiresAt - Date.now() > REFRESH_BEFORE_MS) return;
+    try {
+      const r = await client.refreshSession();
+      session = { ...session, token: r.session_token, expiresAt: Date.parse(r.expires_at) };
+      saveSession(session);
+    } catch (e) { if (e instanceof ApiError && (e.status === 401 || e.code === "not_a_session")) endSession(); }
+  }
 
-  renderFiles(); renderJobs(); renderDetail();
-  void refreshAll();
+  renderFiles(); renderJobs(); renderDetail(); renderSets();
+  app.hidden = true;
+  const ready = (async () => {
+    const result = await signIn(client, window.location, window.history);
+    if (!result.ok) { showGate(result.message); return; }
+    applySession(result.session);
+    await Promise.all([refreshJobs(), refreshSets(), refreshEngines()]);
+  })();
   timers.push(window.setInterval(() => { if (jobs.some((j) => ACTIVE.has(j.status)) || (selected && ACTIVE.has(selected.status))) void refreshJobs(); }, 1500));
-  timers.push(window.setInterval(() => void refreshHealth(), 30000));
-  return { client, destroy: () => timers.forEach((t) => window.clearInterval(t)) };
+  timers.push(window.setInterval(() => void keepAlive(), 60000));
+  return { client, destroy: () => timers.forEach((t) => window.clearInterval(t)), ready };
 }
