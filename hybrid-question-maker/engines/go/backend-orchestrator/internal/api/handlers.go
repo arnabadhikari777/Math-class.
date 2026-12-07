@@ -122,6 +122,7 @@ func (h *engineHealth) check(ctx context.Context, force bool) []engineStatus {
 	var wg sync.WaitGroup
 	for i, e := range engines {
 		wg.Add(1)
+		i, e := i, e // explicit capture (safe across Go versions)
 		go func() {
 			defer wg.Done()
 			t0 := time.Now()
@@ -140,8 +141,18 @@ func (h *engineHealth) check(ctx context.Context, force bool) []engineStatus {
 		}()
 	}
 	wg.Wait()
-	h.last, h.at = out, time.Now()
-	return append([]engineStatus(nil), out...)
+	// Dedupe by name (should never happen; Registry forbids duplicates) so the UI never shows the list twice.
+	seen := map[string]bool{}
+	deduped := make([]engineStatus, 0, len(out))
+	for _, st := range out {
+		if st.Name == "" || seen[st.Name] {
+			continue
+		}
+		seen[st.Name] = true
+		deduped = append(deduped, st)
+	}
+	h.last, h.at = deduped, time.Now()
+	return append([]engineStatus(nil), deduped...)
 }
 
 func (s *Server) engines(w http.ResponseWriter, r *http.Request, _ map[string]string) {
@@ -173,7 +184,12 @@ func (s *Server) engines(w http.ResponseWriter, r *http.Request, _ map[string]st
 		CheckedAt         string   `json:"checked_at,omitempty"`
 	}
 	var list []engineView
+	seenEng := map[string]bool{}
 	for _, e := range s.svc.Manager().Registry().List() { // command, env and paths are never exposed
+		if e.Name == "" || seenEng[e.Name] {
+			continue
+		}
+		seenEng[e.Name] = true
 		v := engineView{e.Name, e.Version, e.Language, e.ProtocolVersion, e.Operations, e.PlannedOperations, e.MaxConcurrency, e.TimeoutMS, "unknown", 0, "", ""}
 		if v.PlannedOperations == nil {
 			v.PlannedOperations = []string{}
@@ -640,7 +656,10 @@ func (s *Server) retryJob(w http.ResponseWriter, r *http.Request, v map[string]s
 		fail(w, r, 409, "not_retryable", "This kind of job cannot be retried; submit it again", nil)
 		return
 	}
-	opts, err := service.ParseOptions(old.Options, len(old.Files) > 0)
+	// Rebuild a clean options map from the stored job so re-parse does not fail on BSON type
+	// drift (int vs float) or extra keys that Map() may have written in earlier versions.
+	cleanOpts := service.NormalizeStoredOptions(old.Options)
+	opts, err := service.ParseOptions(cleanOpts, len(old.Files) > 0)
 	if err != nil {
 		fail(w, r, 409, "not_retryable", "The original options cannot be replayed; submit the job again", nil)
 		return

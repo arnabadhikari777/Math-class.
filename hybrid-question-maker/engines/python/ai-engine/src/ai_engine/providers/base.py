@@ -95,6 +95,11 @@ class Provider:
             return ProviderError("provider_rate_limited", f"{self.name} rate limit reached", True)
         if status in (404, 410):   # unknown or retired model / wrong base URL: a setting problem, not the teacher's input
             return ProviderError("provider_misconfigured", f"{self.name} does not know this model or address (HTTP {status}); check AI_{self.name.upper()}_DEFAULT_MODEL and the base URL", False)
+        # Gemini often returns HTTP 400 for unknown/retired model names or unsupported generationConfig fields.
+        # Treat model/config problems as misconfigured so the router can fall through to the next provider.
+        _MODEL_WORDS = ("model", "not found", "not supported", "unsupported", "invalid argument", "is not available", "does not exist", "unknown model")
+        if status == 400 and any(w in body for w in _MODEL_WORDS):
+            return ProviderError("provider_misconfigured", f"{self.name} rejected the model or request shape (HTTP {status}); check AI_{self.name.upper()}_DEFAULT_MODEL", False)
         if status in (408, 409, 425) or status >= 500:
             return ProviderError("provider_unavailable", f"{self.name} is temporarily unavailable (HTTP {status})", True)
         return ProviderError("provider_bad_request", f"{self.name} rejected the request (HTTP {status})", False)

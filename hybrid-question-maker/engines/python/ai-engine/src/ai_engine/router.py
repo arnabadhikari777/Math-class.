@@ -134,7 +134,13 @@ class Router:
                 else:
                     obj, usage = self._llm_json(p, system, user, model, temperature, schema, attempts, used)
             except ProviderError as exc:
-                continue_chain = exc.retryable or exc.code in ("provider_auth_failed", "provider_misconfigured")
+                # Fall through to the next configured provider for outages, auth/key problems, misconfigured
+                # models, and provider-side request rejections (e.g. Gemini HTTP 400 for an unknown model).
+                # Permanent content errors are still terminal when no provider remains.
+                continue_chain = (
+                    exc.retryable
+                    or exc.code in ("provider_auth_failed", "provider_misconfigured", "provider_bad_request", "provider_keys_exhausted")
+                )
                 if continue_chain and name != names[-1]:
                     continue
                 raise EngineError("ai_provider_failed", exc.message, exc.retryable, {"attempts": attempts})

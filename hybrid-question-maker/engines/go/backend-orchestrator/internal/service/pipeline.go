@@ -178,12 +178,28 @@ func (r *run) saveResult(contentRel string, c *StructuredContent) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10_000_000_000)
 	defer cancel()
 	_ = r.s.store.Update(ctx, r.job.JobID, jobs.Update{OutputRefs: &refs, Result: summary, ResultPath: &contentRel, Warnings: &warns})
+	// Do not paint a failed job as Stage "done" / 100%. Keep the last recorded stage so the UI
+	// shows where processing stopped; the status transition to Failed is done by the caller.
 	r.mu.Lock()
-	r.persistLocked("done")
-	r.percent = 100
-	prog := jobs.Progress{Percent: 100, Stage: "done", Steps: append([]jobs.Step(nil), r.steps...)}
-	r.mu.Unlock()
-	_ = r.s.store.Update(ctx, r.job.JobID, jobs.Update{Progress: &prog})
+	failedStep := false
+	lastStage := "done"
+	for _, st := range r.steps {
+		if st.Status == "failed" {
+			failedStep = true
+			lastStage = st.Name
+		}
+	}
+	if !failedStep {
+		r.persistLocked("done")
+		r.percent = 100
+		prog := jobs.Progress{Percent: 100, Stage: "done", Steps: append([]jobs.Step(nil), r.steps...)}
+		r.mu.Unlock()
+		_ = r.s.store.Update(ctx, r.job.JobID, jobs.Update{Progress: &prog})
+	} else {
+		prog := jobs.Progress{Percent: r.percent, Stage: lastStage, Steps: append([]jobs.Step(nil), r.steps...)}
+		r.mu.Unlock()
+		_ = r.s.store.Update(ctx, r.job.JobID, jobs.Update{Progress: &prog})
+	}
 }
 
 // ---- Pipelines A/B: PDF -------------------------------------------------------------------------

@@ -13,7 +13,7 @@ export interface AppConfig {
 }
 
 const STATUS_KIND: Record<string, string> = { queued: "muted", running: "info", retrying: "warn", succeeded: "ok", failed: "bad", cancelled: "muted" };
-const STAGE_TEXT: Record<string, string> = { queued: "Waiting to start", running: "Working", succeeded: "Finished", failed: "Stopped", cancelled: "Cancelled" };
+const STAGE_TEXT: Record<string, string> = { queued: "Waiting to start", running: "Working", succeeded: "Succeeded", failed: "Failed", cancelled: "Cancelled" };
 const REFRESH_BEFORE_MS = 10 * 60 * 1000;
 
 /** Plain-language text for what the teacher sees; the raw engine/error code stays in a small grey line. */
@@ -160,7 +160,8 @@ export function mount(root: HTMLElement, config: AppConfig): { client: ApiClient
     const j = selected;
     if (!j) { detailBox.append(h("p", { class: "muted" }, "Select an upload to see what is happening.")); return; }
     detailBox.append(h("div", { class: "job-head" }, badge(STAGE_TEXT[j.status] ?? j.status, STATUS_KIND[j.status] ?? "muted"), h("span", { class: "muted small" }, j.job_id)),
-      progressBar(j.status === "succeeded" ? 100 : j.progress?.percent ?? 0, "job progress"), h("p", { class: "muted" }, `Stage: ${j.progress?.stage ?? "–"}`));
+      progressBar(j.status === "succeeded" ? 100 : (j.status === "failed" || j.status === "cancelled" ? Math.min(j.progress?.percent ?? 0, 99) : j.progress?.percent ?? 0), "job progress"),
+      h("p", { class: "muted" }, `Stage: ${j.progress?.stage ?? "–"}`));
     if (ACTIVE.has(j.status)) detailBox.append(h("button", { type: "button", id: "cancel", onClick: async () => { try { await client.cancel(j.job_id); notify("Cancelling…", "info"); void refreshJobs(); } catch (e) { notify(friendlyError(e), "error"); } } }, "Cancel"));
     const m = mcqOf(j);
     if (j.status === "succeeded" && m?.counts) {
@@ -229,7 +230,12 @@ export function mount(root: HTMLElement, config: AppConfig): { client: ApiClient
     try {
       const data = await client.engines(true);
       const ul = h("ul", { class: "engines" });
-      for (const e of data.engines as EngineInfo[]) ul.append(h("li", {}, h("span", { class: `dot dot-${e.status}`, "aria-label": e.status }), h("strong", {}, ` ${e.name} `), h("span", { class: "muted" }, `v${e.version} · ${e.language} · ${e.status}`)));
+      const seen = new Set<string>();
+      for (const e of data.engines as EngineInfo[]) {
+        if (!e?.name || seen.has(e.name)) continue;
+        seen.add(e.name);
+        ul.append(h("li", {}, h("span", { class: `dot dot-${e.status}`, "aria-label": e.status }), h("strong", {}, ` ${e.name} `), h("span", { class: "muted" }, `v${e.version} · ${e.language} · ${e.status}`)));
+      }
       enginesBox.append(ul);
     } catch (e) { enginesBox.append(h("p", { class: "muted" }, friendlyError(e))); }
   }

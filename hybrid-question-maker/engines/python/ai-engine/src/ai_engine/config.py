@@ -17,9 +17,10 @@ from typing import Dict, List, Mapping, Optional, Tuple
 DEFAULT_MODELS = {
     "openai": ["gpt-4o-mini"],
     "anthropic": ["claude-sonnet-4-5"],
-    # "-latest" aliases follow the current Flash-Lite / Flash models (gemini-2.0-flash was retired on 2026-06-01). Verify against the provider's
-    # current free models and override with AI_GEMINI_MODELS / AI_GEMINI_DEFAULT_MODEL when needed.
-    "gemini": ["gemini-flash-lite-latest", "gemini-flash-latest"],
+    # Stable model IDs verified against https://ai.google.dev/gemini-api/docs/models (Dec 2026).
+    # Prefer the low-cost Flash-Lite for MCQ extraction; override with AI_GEMINI_MODELS / AI_GEMINI_DEFAULT_MODEL when needed.
+    # Do NOT use unverified "-latest" aliases — they return HTTP 400 from the live API.
+    "gemini": ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"],
     "compat": [],
     "local": ["local-sympy-v1"],
 }

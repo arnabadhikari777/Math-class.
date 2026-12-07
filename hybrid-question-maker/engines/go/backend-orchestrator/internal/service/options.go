@@ -189,3 +189,66 @@ func (o Options) Map() map[string]any {
 	_ = json.Unmarshal(b, &m)
 	return m
 }
+
+// NormalizeStoredOptions rebuilds a clean options map from a job record so ParseOptions can
+// re-accept it after MongoDB round-trips (int/float drift) and after older versions stored
+// extra zero-value keys. Only known keys are kept; numbers are normalized to float64.
+func NormalizeStoredOptions(raw map[string]any) map[string]any {
+	if raw == nil {
+		return map[string]any{}
+	}
+	allowed := map[string]bool{"pipeline": true, "pages": true, "languages": true, "dpi": true, "math": true, "auto_orient": true, "min_confidence": true, "ocr": true, "ai": true, "mcq": true, "content_job_id": true}
+	out := map[string]any{}
+	for k, v := range raw {
+		if !allowed[k] {
+			continue
+		}
+		switch k {
+		case "pages":
+			if arr, ok := v.([]any); ok {
+				pages := make([]any, 0, len(arr))
+				for _, p := range arr {
+					switch n := p.(type) {
+					case float64:
+						pages = append(pages, n)
+					case int:
+						pages = append(pages, float64(n))
+					case int32:
+						pages = append(pages, float64(n))
+					case int64:
+						pages = append(pages, float64(n))
+					}
+				}
+				if len(pages) > 0 {
+					out[k] = pages
+				}
+			}
+		case "dpi", "min_confidence":
+			switch n := v.(type) {
+			case float64:
+				out[k] = n
+			case int:
+				out[k] = float64(n)
+			case int32:
+				out[k] = float64(n)
+			case int64:
+				out[k] = float64(n)
+			}
+		case "math", "auto_orient", "ocr":
+			if b, ok := v.(bool); ok {
+				out[k] = b
+			}
+		case "pipeline", "languages", "content_job_id":
+			if s, ok := v.(string); ok && s != "" {
+				out[k] = s
+			}
+		case "ai", "mcq":
+			if m, ok := v.(map[string]any); ok && len(m) > 0 {
+				out[k] = m
+			}
+		default:
+			out[k] = v
+		}
+	}
+	return out
+}

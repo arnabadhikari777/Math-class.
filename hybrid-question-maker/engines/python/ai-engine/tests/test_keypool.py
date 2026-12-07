@@ -170,3 +170,34 @@ def test_retired_or_unknown_model_moves_on_without_pausing_keys(server, tmp_path
     out = t.understand_question(req(text="Solve 2x+3=11")).data["ai"]
     assert used_keys(server) == ["k1"] and out["provider"] == "local"       # a model problem hits every key alike: no rotation, next provider
     assert all(r["state"] == "ready" for r in pool.status("compat", [(1, "k1"), (2, "k2")]))
+
+
+def test_gemini_invalid_model_400_falls_back_to_next_provider(server, tmp_path):
+    """HTTP 400 with a model-related body must be treated as misconfigured and fall through."""
+    body = json.dumps({"error": {"code": 400, "message": "models/gemini-flash-lite-latest is not found for API version v1beta", "status": "INVALID_ARGUMENT"}}).encode()
+    server.by_key = {"gk": [(400, body)], "ck": [OK]}
+    env = {
+        "AI_PROVIDER": "gemini",
+        "AI_GEMINI_BASE_URL": server.url,
+        "AI_GEMINI_MODELS": "gemini-flash-lite-latest",
+        "AI_GEMINI_DEFAULT_MODEL": "gemini-flash-lite-latest",
+        "GEMINI_API_KEY_1": "gk",
+        "AI_FALLBACK_PROVIDERS": "compat,local",
+        "AI_COMPAT_BASE_URL": server.url,
+        "AI_COMPAT_MODELS": "m",
+        "COMPAT_API_KEY_1": "ck",
+        "AI_RETRY_BASE_S": "0",
+    }
+    t, _ = make(env, tmp_path)
+    out = t.understand_question(req(text="Solve 2x+3=11")).data["ai"]
+    assert out["provider"] == "compat" and out["fallback_used"] is True
+    # Gemini key is in x-goog-api-key; compat uses Authorization. Expect one Gemini attempt then compat.
+    assert len(server.requests) >= 2
+    assert any((h.get("x-goog-api-key") or "") == "gk" for _p, h, _b in server.requests)
+    assert "ck" in used_keys(server)
+
+
+def test_default_gemini_model_is_stable_id():
+    s = load_settings({})
+    assert s.providers["gemini"].default_model == "gemini-3.5-flash-lite"
+    assert "gemini-flash-lite-latest" not in s.providers["gemini"].models
