@@ -21,7 +21,10 @@ from backend.utils.helpers import safe_back
 # * Everything else is locked down: no plugins, no foreign <base>/forms/framing, only the hosts the
 #   site really uses (Cloudinary images, cdnjs Font Awesome, Google Fonts, and the Email Sender API
 #   that powers the public Contact form).
+from backend.services.email_sender_otp import get_otp_origin
+
 EMAIL_SENDER_ORIGIN = "https://email-sender-wy5o.onrender.com"
+EMAIL_SENDER_OTP_ORIGIN = get_otp_origin()
 
 
 def _connect_src():
@@ -37,12 +40,16 @@ def build_csp(nonce):
         "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com",
         "font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com",
         "img-src 'self' data: blob: https://res.cloudinary.com",
+<<<<<<< HEAD
         "connect-src " + _connect_src(),
+=======
+        "connect-src 'self' %s %s" % (EMAIL_SENDER_ORIGIN, EMAIL_SENDER_OTP_ORIGIN),
+>>>>>>> 028e13935a755cf5861ad6cdb8ff75969a03b575
         "manifest-src 'self'",
         "worker-src 'self'",
         "object-src 'none'",
         "base-uri 'self'",
-        "form-action 'self' %s" % EMAIL_SENDER_ORIGIN,
+        "form-action 'self' %s %s" % (EMAIL_SENDER_ORIGIN, EMAIL_SENDER_OTP_ORIGIN),
         "frame-ancestors 'self'",
     ])
 
