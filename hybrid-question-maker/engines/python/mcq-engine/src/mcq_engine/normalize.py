@@ -65,3 +65,14 @@ def fold(text: str) -> str:
 def content_key(question: str, options: list) -> str:
     parts = [fold(question)] + [fold(o) for o in options]
     return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
+
+
+def text_key(question: str) -> str:
+    """Hash of the question wording alone (options ignored): finds "same question, different options" across jobs and PDFs."""
+    return hashlib.sha256(fold(question).encode("utf-8")).hexdigest()
+
+
+def option_set_key(question: str, options: list) -> str:
+    """Like content_key but independent of the ORDER of the options: the same question with shuffled options has the same key."""
+    parts = [fold(question)] + sorted(fold(o) for o in options)
+    return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()

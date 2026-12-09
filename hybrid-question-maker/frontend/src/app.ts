@@ -4,6 +4,7 @@ import { loadSession, saveSession, signIn, type Session } from "./auth";
 import { badge, clear, h, progressBar } from "./ui/dom";
 import { Preview } from "./ui/preview";
 import { Review } from "./ui/review";
+import { mcqOf, summarizeJob, technicalDetails } from "./ui/processing";
 import { ACTIVE, formatBytes, formatDuration, validateFiles, type Kind } from "./validation";
 
 export interface AppConfig {
@@ -13,7 +14,7 @@ export interface AppConfig {
 }
 
 const STATUS_KIND: Record<string, string> = { queued: "muted", running: "info", retrying: "warn", succeeded: "ok", failed: "bad", cancelled: "muted" };
-const STAGE_TEXT: Record<string, string> = { queued: "Waiting to start", running: "Working", succeeded: "Succeeded", failed: "Failed", cancelled: "Cancelled" };
+const STAGE_TEXT: Record<string, string> = { queued: "Waiting to start", running: "Working", succeeded: "Done", failed: "Failed", cancelled: "Cancelled" };
 const REFRESH_BEFORE_MS = 10 * 60 * 1000;
 
 /** Plain-language text for what the teacher sees; the raw engine/error code stays in a small grey line. */
@@ -147,38 +148,45 @@ export function mount(root: HTMLElement, config: AppConfig): { client: ApiClient
     jobsBox.append(ul);
   }
 
-  const mcqOf = (j: Job): { set_id?: string; counts?: Record<string, number> } | undefined => (j.result as { mcq?: { set_id?: string; counts?: Record<string, number> } } | undefined)?.mcq;
-
   async function maybeOpenReview(j: Job): Promise<void> {
     const m = mcqOf(j);
-    if (j.status === "succeeded" && m?.set_id && !opened.has(j.job_id)) { opened.add(j.job_id); await review.show(m.set_id); await refreshSets(); }
+    const usable = j.status === "succeeded" || j.error?.code === "partial_processing"; // a partly processed job still has saved questions to review
+    if (usable && m?.set_id && !opened.has(j.job_id)) { opened.add(j.job_id); await review.show(m.set_id); await refreshSets(); }
   }
 
+  /** The teacher-facing status: progress, what was found, ONE next step. Everything technical lives in the "Technical details" box. */
   function renderDetail(): void {
     clear(detailBox);
     detailBox.append(h("h2", { id: "t-detail" }, "Status"));
     const j = selected;
     if (!j) { detailBox.append(h("p", { class: "muted" }, "Select an upload to see what is happening.")); return; }
-    detailBox.append(h("div", { class: "job-head" }, badge(STAGE_TEXT[j.status] ?? j.status, STATUS_KIND[j.status] ?? "muted"), h("span", { class: "muted small" }, j.job_id)),
-      progressBar(j.status === "succeeded" ? 100 : (j.status === "failed" || j.status === "cancelled" ? Math.min(j.progress?.percent ?? 0, 99) : j.progress?.percent ?? 0), "job progress"),
-      h("p", { class: "muted" }, `Stage: ${j.progress?.stage ?? "–"}`));
-    if (ACTIVE.has(j.status)) detailBox.append(h("button", { type: "button", id: "cancel", onClick: async () => { try { await client.cancel(j.job_id); notify("Cancelling…", "info"); void refreshJobs(); } catch (e) { notify(friendlyError(e), "error"); } } }, "Cancel"));
+    const sum = summarizeJob(j);
+    const kindOf = { working: "info", done: "ok", partial: "warn", failed: "bad", cancelled: "muted" } as const;
+    const label = sum.state === "partial" ? "Partly done" : sum.state === "working" ? (STAGE_TEXT[j.status] ?? j.status) : sum.state === "done" ? "Done" : sum.state === "cancelled" ? "Cancelled" : "Needs attention";
+    detailBox.append(h("div", { class: "job-head" }, badge(label, kindOf[sum.state]), h("strong", {}, ` ${sum.headline}`)));
+    if (sum.state === "working") {
+      detailBox.append(progressBar(j.progress?.percent ?? 0, "job progress"), h("p", { class: "muted" }, sum.next.label));
+      detailBox.append(h("button", { type: "button", id: "cancel", onClick: async () => { try { await client.cancel(j.job_id); notify("Cancelling…", "info"); void refreshJobs(); } catch (e) { notify(friendlyError(e), "error"); } } }, "Cancel"));
+    }
+    if (sum.counts && sum.state !== "working") {
+      const c = sum.counts;
+      const chip = (n: number, text: string, kind: string): HTMLElement | null => (n > 0 ? badge(`${n} ${text}`, kind) : null);
+      detailBox.append(h("div", { class: "stats", "data-testid": "job-counts" }, badge(`${c.found} found`, "info"), chip(c.ready, "ready", "ok"), chip(c.review, "need review", "warn"), chip(c.image, "need an image", "warn"), chip(c.failed, "failed", "bad")));
+    }
+    for (const msg of sum.messages) detailBox.append(h("p", { class: msg.kind === "bad" ? "error-text" : "warning-text" }, msg.text));
     const m = mcqOf(j);
-    if (j.status === "succeeded" && m?.counts) {
-      const c = m.counts;
-      detailBox.append(h("p", {}, `${c.total ?? 0} question(s) saved: ${c.valid ?? 0} ready, ${c.needs_review ?? 0} to review, ${c.invalid ?? 0} with errors, ${c.requires_image ?? 0} need an image.` + ((c.duplicates_skipped ?? 0) ? ` ${c.duplicates_skipped} duplicate(s) were skipped.` : "")));
-      if (m.set_id) detailBox.append(h("button", { type: "button", class: "primary", onClick: () => { opened.add(j.job_id); void review.show(m.set_id as string); reviewBox.scrollIntoView?.({ behavior: "smooth" }); } }, "Review these questions"));
+    if (sum.next.id === "review" && m?.set_id) detailBox.append(h("button", { type: "button", class: "primary", onClick: () => { opened.add(j.job_id); void review.show(m.set_id as string); reviewBox.scrollIntoView?.({ behavior: "smooth" }); } }, sum.next.label));
+    if (sum.next.id === "continue" || sum.next.id === "retry") {
+      detailBox.append(h("button", { type: "button", id: "retry", class: "primary", onClick: async () => {
+        try { const n = await client.retry(j.job_id); notify(sum.next.id === "continue" ? "Continuing with the remaining parts." : "Trying again as a new upload.", "info"); await refreshJobs(); select(n); } catch (e) { notify(friendlyError(e), "error"); }
+      } }, sum.next.label));
     }
-    if (j.error) {
-      const box = h("div", { class: "error-box", role: "alert" }, h("strong", {}, "This upload could not be processed. "), `${j.error.message} `, h("span", { class: "muted small" }, j.error.code));
-      const step = j.error.details?.["step"];
-      if (typeof step === "string") box.append(h("div", { class: "muted small" }, `Stopped at: ${step}`));
-      if (j.status === "failed" || j.status === "cancelled") box.append(h("div", {}, h("button", { type: "button", id: "retry", class: "primary", onClick: async () => {
-        try { const n = await client.retry(j.job_id); notify("Trying again as a new upload.", "info"); await refreshJobs(); select(n); } catch (e) { notify(friendlyError(e), "error"); }
-      } }, "Try again")));
-      detailBox.append(box);
-    }
-    for (const w of (j.warnings ?? []).slice(0, 8)) detailBox.append(h("p", { class: "warning-text" }, w));
+    if (sum.state === "partial" && m?.set_id) detailBox.append(h("button", { type: "button", onClick: () => { opened.add(j.job_id); void review.show(m.set_id as string); } }, "Review what was found"));
+
+    const tech = h("details", { class: "tech" }, h("summary", {}, "Technical details"));
+    const dl = h("dl", { class: "tech-list" });
+    for (const [k, v] of technicalDetails(j)) dl.append(h("dt", {}, k), h("dd", {}, v));
+    tech.append(dl);
     const steps = j.progress?.steps ?? [];
     if (steps.length) {
       const table = h("table", { class: "steps" }, h("thead", {}, h("tr", {}, ...["Step", "Status", "Time"].map((t) => h("th", {}, t)))));
@@ -189,8 +197,9 @@ export function mount(root: HTMLElement, config: AppConfig): { client: ApiClient
         if (s.error) body.append(h("tr", {}, h("td", { colspan: 3, class: "error-text" }, `${s.error.code}: ${s.error.message}`)));
       }
       table.append(body);
-      detailBox.append(table);
+      tech.append(h("div", { class: "scroll-x" }, table));
     }
+    detailBox.append(tech);
   }
 
   async function refreshJobs(): Promise<void> {

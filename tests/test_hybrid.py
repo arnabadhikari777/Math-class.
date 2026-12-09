@@ -153,6 +153,40 @@ class HybridTests(unittest.TestCase):
         self.assertIn("/teacher/hybrid/launch", dash)
         self.assertIn("Hybrid Question Maker", dash)
 
+    def test_06b_bank_page_is_simplified_but_keeps_every_function(self):
+        """Phase 4: fewer visible buttons, bulk actions only after a selection, automatic metadata, no blanket 'Answer not verified'."""
+        html = self.teacher().get("/teacher/hybrid/bank").get_data(as_text=True)
+        js = open("static/js/hybrid_bank.js", encoding="utf-8").read()
+        css = open("static/css/hybrid_bank.css", encoding="utf-8").read()
+        # the bulk-action bar starts hidden and is only shown by the script once something is selected
+        self.assertRegex(html, r'id="hqb-actions"[^>]*\bhidden\b')
+        self.assertIn('$("hqb-actions").hidden = n === 0', js)
+        # one primary action in the edit form; approval is a checkbox, not a competing "Save & approve" button
+        self.assertNotIn("Save &amp; approve", html)
+        self.assertEqual(html.count('id="e-save"'), 1)
+        edit = html[html.index('id="hqb-edit"'):html.index('id="hqb-img"')]
+        self.assertEqual(edit.count("btn-primary"), 1)
+        # subject / topic / difficulty are detected automatically: shown as one compact line inside a collapsed block, still editable, never removed
+        self.assertIn('id="e-detected"', html)
+        for field in ("e-subject", "e-topic", "e-diff"):
+            self.assertIn(f'id="{field}"', html)
+        self.assertIn("if (!q || $(\"e-subject\").value !== (q.subject || \"\")) body.subject", js)     # untouched = not sent = no accidental manual override
+        # the secondary actions share one menu; Edit stays visible
+        self.assertIn('class: "hqb-menu"', js)
+        self.assertIn('"Edit"', js)
+        self.assertIn(".hqb-menu-list", css)
+        # the blanket badge is gone; the answer badges say where the answer came from
+        self.assertNotIn("Answer not verified", js)
+        for text in ("Answer from source", "Answer checked", "Answer differs from check", "Check the answer"):
+            self.assertIn(text, js)
+        # filters: search + set + ONE status filter (the separate image filter is merged into it)
+        self.assertNotIn('id="hqb-image"', html)
+        self.assertIn('value="image"', html)
+        # nothing that existed was removed
+        for keep in ("hqb-add", "hqb-bulkdel", "hqb-history", "hqb-rename", "hqb-delset", "hqb-new", "hqb-test", "hqb-marks", "hqb-more"):
+            self.assertIn(f'id="{keep}"', html)
+        self.assertNotIn("onclick=", html)
+
     # --------------------------------------------------------------- image library (existing system)
     def test_07_images_list_and_upload_use_the_existing_image_service(self):
         t = self.teacher()

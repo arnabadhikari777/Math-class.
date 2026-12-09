@@ -76,6 +76,19 @@ func (m *Memory) UpdateSet(_ context.Context, owner, id string, name *string, co
 	return nil
 }
 
+func (m *Memory) SetChunks(_ context.Context, owner, id string, chunks []ChunkRecord) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, ok := m.sets[id]
+	if !ok || s.Owner != owner {
+		return ErrNotFound
+	}
+	s.Chunks = append([]ChunkRecord(nil), chunks...)
+	s.UpdatedAt = time.Now().UTC()
+	m.sets[id] = s
+	return nil
+}
+
 func (m *Memory) DeleteSet(_ context.Context, owner, id string) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -120,6 +133,28 @@ func (m *Memory) InsertQuestions(_ context.Context, qs []Question) (int, []strin
 	}
 	return n, dups, nil
 }
+
+func (m *Memory) AddSeen(_ context.Context, owner, contentKey string, sn Seen) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for id, q := range m.qs {
+		if q.Owner != owner || q.ContentKey != contentKey {
+			continue
+		}
+		for _, e := range q.AlsoFoundIn {
+			if e.JobID == sn.JobID && samePtrS(e.FileName, sn.FileName) && samePtrI(e.PageNumber, sn.PageNumber) {
+				return nil
+			}
+		}
+		q.AlsoFoundIn = append(q.AlsoFoundIn, sn)
+		m.qs[id] = q
+		return nil
+	}
+	return nil
+}
+
+func samePtrS(a, b *string) bool { return (a == nil && b == nil) || (a != nil && b != nil && *a == *b) }
+func samePtrI(a, b *int) bool    { return (a == nil && b == nil) || (a != nil && b != nil && *a == *b) }
 
 func (m *Memory) GetQuestion(_ context.Context, owner, id string) (Question, error) {
 	m.mu.Lock()

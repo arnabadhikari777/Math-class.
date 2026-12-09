@@ -2,6 +2,10 @@
 
 It is deliberately limited and says so in every result (`capability: limited`). It handles simple linear/polynomial
 equations and arithmetic with sympy and uses heuristics for question understanding. Real LLM providers handle the rest.
+
+What it CAN do: read questions that already have labelled options, solve simple equations / arithmetic exactly, detect the
+script (Bengali / English), spot figure words. What it CANNOT do (and says so with a capability limit instead of guessing):
+turn a question without options into an MCQ, write distractors, understand word problems, verify answers it cannot solve.
 """
 from __future__ import annotations
 
@@ -10,12 +14,11 @@ import re
 from typing import Any, Dict
 
 from .. import mathcheck
-from ..mcqparse import parse_mcqs
+from ..mcqparse import parse_mcqs_ex, _OPT_LINE as _OPT_LINE_RULE, _split_inline, _KEY, _Q_START
 from .base import Provider
 
 _BN_RANGE = re.compile(r"[\u0980-\u09FF]")
 _LATIN = re.compile(r"[A-Za-z]")
-_OPT = re.compile(r"(?:^|\n)\s*\(?([A-Da-d]|[১-৪]|[কখগঘ])[\).]\s*(.+)")
 TOPICS = [("geometry", r"triangle|circle|angle|area|perimeter|radius|ত্রিভুজ|বৃত্ত|কোণ|ক্ষেত্রফল|পরিসীমা|ব্যাসার্ধ"),
           ("algebra", r"equation|solve|polynomial|factor|সমীকরণ|সমাধান|উৎপাদক|বীজগণিত"),
           ("arithmetic", r"\bsum\b|\badd\b|\bproduct\b|যোগ|বিয়োগ|গুণ|ভাগ|যোগফল"),
@@ -31,6 +34,10 @@ def detect_language(text: str) -> str:
     return "bn" if share > 0.85 else ("en" if share < 0.15 else "mixed")
 
 
+class CapabilityLimited(Exception):
+    """Raised when the rule-based provider cannot do what was asked (reported as `provider_capability_limited`, never faked)."""
+
+
 class LocalProvider(Provider):
     name = "local"
     kind = "native"
@@ -40,20 +47,30 @@ class LocalProvider(Provider):
 
     # -------- tasks (same JSON shapes as the LLM tasks, validated by the same schemas) --------
     def run(self, op: str, payload: Dict[str, Any]) -> Dict[str, Any]:
-        return getattr(self, "_" + op)(payload)
+        fn = getattr(self, "_" + op, None)
+        if fn is None:
+            raise CapabilityLimited(f"The basic text reader cannot perform '{op}'")
+        return fn(payload)
 
     def _understand(self, p):
         text = p.get("text", "")
-        opts = [m.group(2).strip() for m in _OPT.finditer(text)]
+        # Options of the FIRST question only. The old code collected every option-looking line of the whole text, so a chunk with
+        # several questions produced dozens of "options" and failed validation ("$.options: too many items").
+        opts, extra = _first_question_options(text)
         topic = next((name for name, rx in TOPICS if re.search(rx, text, re.I)), "unknown")
         has_math = bool(re.search(r"\d", mathcheck.normalise(text))) and bool(re.search(r"[+\-*/=^]", mathcheck.normalise(text)))
-        qtype = "mcq" if len(opts) >= 2 else ("true_false" if re.search(r"true or false|সত্য.*মিথ্যা", text, re.I) else ("numerical" if has_math else "short_answer"))
+        qtype = "mcq" if len([o for o in opts if o]) >= 2 else ("true_false" if re.search(r"true or false|সত্য.*মিথ্যা", text, re.I) else ("numerical" if has_math else "short_answer"))
         flags = ["local_heuristics_only"]
+        if extra:
+            flags.append("more_than_four_options")
         if re.search(r"figure|diagram|চিত্র|ছবি", text, re.I):
             flags.append("mentions_figure")
-        return {"question_type": qtype, "language": detect_language(text), "topic": topic, "subtopic": None, "difficulty": "unknown",
-                "has_math": has_math, "has_diagram": "mentions_figure" in flags, "options": opts, "given": [], "asked": None,
-                "normalized_text": " ".join(text.split()), "confidence": 0.4, "flags": flags}
+        out = {"question_type": qtype, "language": detect_language(text), "topic": topic, "subtopic": None, "difficulty": "unknown",
+               "has_math": has_math, "has_diagram": "mentions_figure" in flags, "options": opts, "given": [], "asked": None,
+               "normalized_text": " ".join(text.split()), "confidence": 0.4, "flags": flags}
+        if extra:
+            out["extra_options"] = extra
+        return out
 
     def _solve(self, text: str):
         for eq in mathcheck.find_equations(text):
@@ -89,8 +106,16 @@ class LocalProvider(Provider):
                 "explanation": f"Symbolic solution: {r['final_answer']}; proposed answer: {proposed}."}
 
     def _extract_mcqs(self, p):
-        """Verbatim extraction of questions that already have labelled options. Invents nothing: no answers, no options."""
-        return {"questions": parse_mcqs(p.get("text", "")), "notes": ["rule-based extraction: only questions that already have labelled options are found"]}
+        """Verbatim extraction of questions that already have labelled options. Invents nothing: no answers, no options.
+        Questions WITHOUT options are counted and reported, never turned into MCQs (that needs a real AI provider)."""
+        res = parse_mcqs_ex(p.get("text", ""))
+        notes = ["Basic text reading: only questions that already have labelled options were found; answers were not worked out"]
+        out = {"questions": res.questions, "notes": notes}
+        if res.optionless:
+            notes.append(f"{len(res.optionless)} question(s) without answer options were not converted: this needs an AI provider")
+            out["capability_limits"] = [{"code": "needs_ai_for_option_generation", "count": len(res.optionless),
+                                         "numbers": [o["source_number"] for o in res.optionless if o["source_number"] is not None][:50]}]
+        return out
 
     def _generate(self, p):
         rng = random.Random(p.get("seed", 0))
@@ -112,3 +137,25 @@ class LocalProvider(Provider):
                 text = f"Find the area of a rectangle with length {w} cm and width {h} cm." if lang == "en" else f"দৈর্ঘ্য {w} সেমি এবং প্রস্থ {h} সেমি হলে আয়তক্ষেত্রের ক্ষেত্রফল কত?"
                 out.append({"text": text, "type": "numerical", "answer": str(w * h), "solution_steps": [f"{w} x {h} = {w * h}"], "difficulty": "easy", "topic": "geometry", "language": lang})
         return {"questions": out}
+
+
+def _first_question_options(text: str):
+    """(options[:4], extra[]) of the first numbered question in `text`; text without any numbering counts as one question."""
+    opts: Dict[str, str] = {}
+    seen_question = False
+    for raw in (text or "").splitlines():
+        if _Q_START.match(raw) and not _OPT_LINE_RULE.match(raw):
+            if seen_question and opts:
+                break              # the next question starts: its options are not ours
+            seen_question = True
+            continue
+        inline = _split_inline(raw)
+        if inline:
+            for k, t in inline:
+                opts[k] = t
+            continue
+        om = _OPT_LINE_RULE.match(raw)
+        if om:
+            opts[_KEY[om.group(1).lower()]] = om.group(2).strip()
+    ordered = [opts.get(k, "") for k in "ABCDEF"[: (max("ABCDEF".index(k) for k in opts) + 1) if opts else 0]]
+    return ordered[:4], [o for o in ordered[4:] if o]

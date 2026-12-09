@@ -22,25 +22,25 @@
     <div class="hqb-filters">
       <input id="hqb-q" type="search" maxlength="100" placeholder="Search question, option, topic" aria-label="Search">
       <select id="hqb-set" aria-label="Question set"><option value="">All question sets</option></select>
-      <select id="hqb-status" aria-label="Status">
-        <option value="">Any status</option><option value="valid">Ready</option><option value="needs_review">Needs review</option><option value="invalid">Has errors</option>
+      <select id="hqb-status" aria-label="Show">
+        <option value="">All questions</option><option value="needs_review">Needs review</option><option value="image">Waiting for image</option><option value="valid">Ready</option><option value="invalid">Has errors</option>
       </select>
-      <select id="hqb-image" aria-label="Image">
-        <option value="">Any image state</option><option value="need">Image Required (missing)</option><option value="has">Has image</option>
-      </select>
-      <button id="hqb-search" class="btn btn-primary" type="button">Search</button>
       <button id="hqb-new" class="btn btn-outline" type="button">+ Add question</button>
     </div>
     <div id="hqb-setbar" class="hqb-setbar" hidden>
       <span id="hqb-setinfo"></span>
-      <button id="hqb-history" class="btn btn-sm btn-outline" type="button">Source &amp; processing history</button>
-      <button id="hqb-rename" class="btn btn-sm btn-outline" type="button">Rename set</button>
-      <button id="hqb-delset" class="btn btn-sm btn-danger" type="button">Delete set</button>
+      <details class="hqb-menu">
+        <summary class="btn btn-sm btn-outline" aria-label="Set options">Set options</summary>
+        <div class="hqb-menu-list" role="menu">
+          <button id="hqb-history" class="hqb-menu-item" role="menuitem" type="button">Source &amp; processing history</button>
+          <button id="hqb-rename" class="hqb-menu-item" role="menuitem" type="button">Rename set</button>
+          <button id="hqb-delset" class="hqb-menu-item danger" role="menuitem" type="button">Delete set</button>
+        </div>
+      </details>
     </div>
   </div>
 
-  <div class="card hqb-actions" id="hqb-actions">
-    <label class="hqb-check"><input type="checkbox" id="hqb-all"> Select all on this page</label>
+  <div class="card hqb-actions" id="hqb-actions" hidden>
     <span id="hqb-count" class="helper-text">0 selected</span>
     <select id="hqb-test" aria-label="Test">
       <option value="">Choose a draft test…</option>
@@ -48,8 +48,10 @@
     </select>
     <label class="hqb-check">Marks each <input id="hqb-marks" type="number" min="1" max="100" value="1"></label>
     <button id="hqb-add" class="btn btn-primary" type="button">Add selected to test</button>
-    <button id="hqb-bulkdel" class="btn btn-danger" type="button">Delete selected</button>
+    <button id="hqb-bulkdel" class="btn btn-sm btn-danger" type="button">Delete selected</button>
+    <button id="hqb-clear" class="btn btn-sm btn-outline" type="button">Clear selection</button>
   </div>
+  <label class="hqb-check hqb-selectall"><input type="checkbox" id="hqb-all"> Select all on this page</label>
 
   <div id="hqb-msg" class="hqb-msg" role="status" aria-live="polite"></div>
   <div id="hqb-list" class="hqb-list"></div>
@@ -64,16 +66,22 @@
     </div>
     <div class="hqb-grid">
       <label>Correct answer<select id="e-correct"><option value="">— not chosen —</option><option>A</option><option>B</option><option>C</option><option>D</option></select></label>
-      <label>Difficulty<select id="e-diff"><option value="unknown">Unknown</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>
-      <label>Subject<input id="e-subject" maxlength="80"></label><label>Topic<input id="e-topic" maxlength="120"></label>
     </div>
     <label>Explanation / solution<textarea id="e-expl" rows="3" maxlength="4000"></textarea></label>
     <label class="hqb-check"><input type="checkbox" id="e-reqimg"> This question needs an image</label>
+    <details class="hqb-meta">
+      <summary id="e-detected">Detected: Unknown · Unknown · Unknown</summary>
+      <div class="hqb-grid">
+        <label>Subject<input id="e-subject" maxlength="80"></label><label>Topic<input id="e-topic" maxlength="120"></label>
+        <label>Difficulty<select id="e-diff"><option value="unknown">Unknown</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label>
+      </div>
+      <p class="helper-text">These were worked out automatically. Change them only if they are wrong.</p>
+    </details>
+    <label class="hqb-check" id="e-approve-wrap"><input type="checkbox" id="e-approve"> Also mark as checked</label>
     <div id="e-err" class="hqb-error" role="alert"></div>
     <div class="hqb-btns">
       <button class="btn btn-outline" id="e-cancel" type="button">Cancel</button>
-      <button class="btn btn-outline" id="e-save" type="button">Save</button>
-      <button class="btn btn-primary" id="e-approve" type="button">Save &amp; approve</button>
+      <button class="btn btn-primary" id="e-save" type="button">Save</button>
     </div>
   </dialog>
 

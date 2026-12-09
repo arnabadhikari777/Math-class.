@@ -57,9 +57,8 @@
     var v = function (id) { return $(id).value.trim(); };
     if (v("hqb-q")) q.set("q", v("hqb-q"));
     if (v("hqb-set")) q.set("set_id", v("hqb-set"));
-    if (v("hqb-status")) q.set("status", v("hqb-status"));
-    var im = v("hqb-image");
-    if (im === "need") { q.set("requires_image", "true"); q.set("has_image", "false"); } else if (im === "has") q.set("has_image", "true");
+    var st = v("hqb-status");
+    if (st === "image") { q.set("requires_image", "true"); q.set("has_image", "false"); } else if (st) q.set("status", st);
     q.set("limit", PAGE);
     return q;
   }
@@ -95,6 +94,15 @@
 
   /* ---------- cards ---------- */
   function badge(text, cls) { return el("span", { class: "hqb-badge " + cls, text: text }); }
+  // One status per question (derived by the server: a missing image or answer is never "Ready"); older servers fall back to validation_status.
+  var PROC = { ready: ["Ready", "ok"], needs_review: ["Needs review", "warn"], invalid: ["Has errors", "bad"], waiting_for_image: ["Waiting for image", "img"] };
+  var VALID = { valid: ["Ready", "ok"], needs_review: ["Needs review", "warn"], invalid: ["Has errors", "bad"] };
+  // Where the answer comes from and whether anything independent agrees. There is no blanket unverified badge.
+  var ANSWER = { independently_verified: ["Answer checked", "ok"], source_matched: ["Answer from source", "info"], answer_mismatch: ["Answer differs from check", "bad"],
+    verification_uncertain: ["Check the answer", "warn"], source_not_matched: ["Answer not matched", "warn"], teacher_confirmed: ["Answer confirmed by you", "ok"] };
+  var ORIGIN = { extracted: "Taken from the document", converted: "Converted to multiple choice by AI", generated: "Written by AI", manual: "Added by you" };
+  function unknownIfEmpty(v) { v = (v || "").trim(); return v && v.toLowerCase() !== "unknown" ? v : "Unknown"; }
+  function menuItem(text, cls, fn) { var x = el("button", { class: "hqb-menu-item " + (cls || ""), type: "button", role: "menuitem", text: text }); x.addEventListener("click", function () { var d = x.closest("details"); if (d) d.open = false; fn(); }); return x; }
   function card(q) {
     var sel = !!state.selected[q.id];
     var head = el("div", { class: "hqb-head" }, [
@@ -104,26 +112,31 @@
       return el("div", { class: "hqb-opt" + (q.correct_option === k ? " correct" : ""), text: k + ") " + (q.options[k] || "—") + (q.correct_option === k ? "  ✓" : "") });
     }));
     var badges = el("div", { class: "hqb-badges" });
-    var st = q.validation_status;
-    badges.appendChild(badge(st === "valid" ? "Ready" : st === "needs_review" ? "Needs review" : "Has errors", st === "valid" ? "ok" : st === "needs_review" ? "warn" : "bad"));
-    if (q.requires_image && !q.teacher_image) badges.appendChild(badge("Image Required", "img"));
+    var st = PROC[q.processing_status] || VALID[q.validation_status] || ["?", "warn"];
+    badges.appendChild(badge(st[0], st[1]));
+    if (q.requires_image && !q.teacher_image && q.processing_status !== "waiting_for_image") badges.appendChild(badge("Image Required", "img"));
     if (q.teacher_image) badges.appendChild(badge("Image attached", "ok"));
+    var ans = ANSWER[q.answer_status];
     if (!q.correct_option) badges.appendChild(badge("No answer chosen", "warn"));
-    if (!q.answer_verified && q.origin === "generated") badges.appendChild(badge("Answer not verified", "warn"));
-    if (q.teacher_edited) badges.appendChild(badge("Edited", "ok"));
+    else if (ans) badges.appendChild(badge(ans[0], ans[1]));
+    if (q.ai_level === "basic") badges.appendChild(badge("Basic reading", "muted"));
     var issues = (q.validation_issues || []).filter(function (i) { return i.severity !== "info"; });
     var ul = issues.length ? el("ul", { class: "hqb-issues" }, issues.map(function (i) { return el("li", { text: i.message }); })) : null;
-    var src = q.source && (q.source.file_name || q.source.page_number) ? el("div", { class: "hqb-src", text: "Source: " + (q.source.file_name || "file") + (q.source.page_number ? ", page " + q.source.page_number : "") }) : null;
+    var where = q.source && (q.source.file_name || q.source.page_number) ? "Source: " + (q.source.file_name || "file") + (q.source.page_number ? ", page " + q.source.page_number : "") : "";
+    var also = (q.also_found_in || []).length ? " · also found in " + q.also_found_in.map(function (s) { return (s.file_name || "file") + (s.page_number ? " p." + s.page_number : ""); }).join(", ") : "";
+    var orig = ORIGIN[q.origin] ? (where ? " · " : "") + ORIGIN[q.origin] : "";
+    var src = where || orig || also ? el("div", { class: "hqb-src", text: where + orig + also }) : null;
     var thumb = q.teacher_image ? (function () { var i = el("img", { class: "hqb-thumb", alt: "Attached image", loading: "lazy" }); i.src = q.teacher_image.url; return i; })() : null;
+    // Edit stays visible (most used); every other action lives in ONE menu
     var btns = el("div", { class: "hqb-btns" });
-    var b = function (t, cls, fn) { var x = el("button", { class: "btn btn-sm " + cls, type: "button", text: t }); x.addEventListener("click", fn); btns.appendChild(x); };
-    b("Edit", "btn-outline", function () { openEdit(q); });
-    if (st === "needs_review") b("Approve", "btn-outline", function () { patch(q, { teacher_reviewed: true }); });
-    if (q.requires_image || q.teacher_image) b(q.teacher_image ? "Change image" : "Attach image", "btn-outline", function () { openImages(q); });
-    if (q.teacher_image) b("Remove image", "btn-outline", function () { api("DELETE", "/questions/" + q.id + "/image").then(function (n) { replace(n); }).catch(fail); });
-    b("Delete", "btn-danger", function () { if (window.confirm("Delete this question from the Hybrid Question Bank?")) api("DELETE", "/questions/" + q.id).then(function () { delete state.selected[q.id]; load(false); loadSets().then(setBar); }).catch(fail); });
-    var c = el("div", { class: "hqb-card" + (sel ? " sel" : ""), "data-id": q.id }, [head, opts, badges, ul, src, thumb, btns]);
-    return c;
+    var edit = el("button", { class: "btn btn-sm btn-outline", type: "button", text: "Edit" }); edit.addEventListener("click", function () { openEdit(q); }); btns.appendChild(edit);
+    var items = [];
+    if (q.validation_status === "needs_review") items.push(menuItem("Approve", "", function () { patch(q, { teacher_reviewed: true }); }));
+    items.push(menuItem(q.teacher_image ? "Change image" : "Attach image", "", function () { openImages(q); }));
+    if (q.teacher_image) items.push(menuItem("Remove image", "", function () { api("DELETE", "/questions/" + q.id + "/image").then(function (n) { replace(n); }).catch(fail); }));
+    items.push(menuItem("Delete", "danger", function () { if (window.confirm("Delete this question from the Hybrid Question Bank?")) api("DELETE", "/questions/" + q.id).then(function () { delete state.selected[q.id]; load(false); loadSets().then(setBar); }).catch(fail); }));
+    btns.appendChild(el("details", { class: "hqb-menu" }, [el("summary", { class: "btn btn-sm btn-outline", "aria-label": "More actions", text: "More" }), el("div", { class: "hqb-menu-list", role: "menu" }, items)]));
+    return el("div", { class: "hqb-card" + (sel ? " sel" : ""), "data-id": q.id }, [head, opts, badges, ul, src, thumb, btns]);
   }
   function render() {
     var list = $("hqb-list"); while (list.firstChild) list.removeChild(list.firstChild);
@@ -131,7 +144,13 @@
     $("hqb-more").hidden = state.items.length >= state.total;
     count();
   }
-  function count() { $("hqb-count").textContent = Object.keys(state.selected).length + " selected"; }
+  // bulk actions exist only while something is selected
+  function count() {
+    var n = Object.keys(state.selected).length;
+    $("hqb-count").textContent = n + " selected";
+    $("hqb-actions").hidden = n === 0;
+    $("hqb-all").checked = state.items.length > 0 && state.items.every(function (q) { return state.selected[q.id]; });
+  }
   function replace(n) { state.items = state.items.map(function (x) { return x.id === n.id ? n : x; }); render(); loadSets().then(setBar); }
   function patch(q, body) { body.version = q.version; return api("PATCH", "/questions/" + q.id, body).then(function (n) { replace(n); say("Saved.", "ok"); return n; }); }
 
@@ -143,14 +162,21 @@
     $("e-text").value = v.question_text; $("e-a").value = v.options.A; $("e-b").value = v.options.B; $("e-c").value = v.options.C; $("e-d").value = v.options.D;
     $("e-correct").value = v.correct_option || ""; $("e-diff").value = v.difficulty || "unknown"; $("e-subject").value = v.subject || ""; $("e-topic").value = v.topic || "";
     $("e-expl").value = v.explanation || ""; $("e-reqimg").checked = !!v.requires_image; $("e-err").textContent = "";
-    $("e-approve").hidden = !q; $("hqb-edit").showModal();
+    // subject / topic / difficulty were detected by the AI: show them compactly (the form is already filled in), editable on request
+    $("e-detected").textContent = q ? "Detected: " + unknownIfEmpty(v.subject) + " · " + unknownIfEmpty(v.topic) + " · " + unknownIfEmpty(v.difficulty) : "Subject, topic, difficulty (optional)";
+    $("hqb-edit").querySelector(".hqb-meta").open = false;
+    $("e-approve").checked = false; $("e-approve-wrap").hidden = !(q && q.validation_status === "needs_review");
+    $("hqb-edit").showModal();
   }
-  function saveEdit(approve) {
+  function saveEdit() {
     var body = { question_text: $("e-text").value, options: { A: $("e-a").value, B: $("e-b").value, C: $("e-c").value, D: $("e-d").value },
-      correct_option: $("e-correct").value, explanation: $("e-expl").value, subject: $("e-subject").value, topic: $("e-topic").value,
-      difficulty: $("e-diff").value, requires_image: $("e-reqimg").checked };
+      correct_option: $("e-correct").value, explanation: $("e-expl").value, requires_image: $("e-reqimg").checked };
     var q = state.editing, p;
-    if (q) { if (approve) body.teacher_reviewed = true; p = patch(q, body); }
+    // An untouched metadata field is NOT sent: a value the AI detected is never turned into a manual override just by saving.
+    if (!q || $("e-subject").value !== (q.subject || "")) body.subject = $("e-subject").value;
+    if (!q || $("e-topic").value !== (q.topic || "")) body.topic = $("e-topic").value;
+    if (!q || $("e-diff").value !== (q.difficulty || "unknown")) body.difficulty = $("e-diff").value;
+    if (q) { if ($("e-approve").checked && q.validation_status === "needs_review") body.teacher_reviewed = true; p = patch(q, body); }
     else { if (state.setId) body.set_id = state.setId; p = api("POST", "/questions", body).then(function () { load(false); loadSets().then(setBar); }); }
     p.then(function () { $("hqb-edit").close(); }).catch(function (e) { $("e-err").textContent = e.message; });
   }
@@ -211,15 +237,17 @@
   }
 
   /* ---------- wiring ---------- */
-  $("hqb-search").addEventListener("click", function () { state.setId = $("hqb-set").value; load(false).then(setBar); });
-  $("hqb-q").addEventListener("keydown", function (e) { if (e.key === "Enter") $("hqb-search").click(); });
-  ["hqb-set", "hqb-status", "hqb-image"].forEach(function (id) { $(id).addEventListener("change", function () { $("hqb-search").click(); }); });
+  function runSearch() { state.setId = $("hqb-set").value; load(false).then(setBar); }
+  var typing = null;
+  $("hqb-q").addEventListener("input", function () { clearTimeout(typing); typing = setTimeout(runSearch, 350); });
+  $("hqb-q").addEventListener("keydown", function (e) { if (e.key === "Enter") { clearTimeout(typing); runSearch(); } });
+  ["hqb-set", "hqb-status"].forEach(function (id) { $(id).addEventListener("change", runSearch); });
+  $("hqb-clear").addEventListener("click", function () { state.selected = {}; render(); });
   $("hqb-more").addEventListener("click", function () { load(true); });
   $("hqb-all").addEventListener("change", function (e) { state.items.forEach(function (q) { if (e.target.checked) state.selected[q.id] = true; else delete state.selected[q.id]; }); render(); });
   $("hqb-new").addEventListener("click", function () { openEdit(null); });
   $("e-cancel").addEventListener("click", function () { $("hqb-edit").close(); });
-  $("e-save").addEventListener("click", function () { saveEdit(false); });
-  $("e-approve").addEventListener("click", function () { saveEdit(true); });
+  $("e-save").addEventListener("click", saveEdit);
   $("i-close").addEventListener("click", function () { $("hqb-img").close(); });
   $("i-cat").addEventListener("change", loadImages);
   var up = $("i-upload"); if (up) up.addEventListener("click", upload);

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -80,6 +81,17 @@ func strPtr(v any) *string {
 	return nil
 }
 
+func boolOf(v any) bool { b, _ := v.(bool); return b }
+
+// intPtr0 is intPtr that also accepts 0 (chunk indexes start at 0).
+func intPtr0(v any) *int {
+	if f, ok := v.(float64); ok && f >= 0 && f == float64(int(f)) {
+		n := int(f)
+		return &n
+	}
+	return nil
+}
+
 func intPtr(v any) *int {
 	if f, ok := v.(float64); ok && f >= 1 && f == float64(int(f)) {
 		n := int(f)
@@ -108,7 +120,16 @@ func (s *Service) ValidateQuestions(ctx context.Context, raw []map[string]any) (
 }
 
 // FromValidated converts one validated record of the MCQ engine into a stored question.
+//
+// origin: pass one of the four known origins to force it (manual entries, edits that keep the stored one); pass "" to take the origin the
+// MCQ engine recorded (extracted | converted | generated). A generic value never overwrites the real one.
 func FromValidated(v map[string]any, owner, jobID, setID, origin string, now time.Time) questions.Question {
+	if !questions.ValidOrigin(origin) {
+		origin = str(v["origin"])
+		if !questions.ValidOrigin(origin) {
+			origin = questions.OriginExtracted
+		}
+	}
 	q := questions.Question{
 		ID: contract.NewID("q-"), SetID: setID, JobID: jobID, Owner: owner, Origin: origin, Version: 1, CreatedAt: now, UpdatedAt: now,
 		QuestionText: str(v["question_text"]), Explanation: str(v["explanation"]), Subject: strPtr(v["subject"]), Topic: strPtr(v["topic"]),
@@ -126,6 +147,23 @@ func FromValidated(v map[string]any, owner, jobID, setID, origin string, now tim
 		}
 	}
 	q.CorrectOption = strPtr(v["correct_option"])
+	q.SourceAnswer, q.SourceAnswerFound = strPtr(v["source_answer"]), boolOf(v["source_answer_found"])
+	q.AnswerSource, q.AnswerMatchStatus, q.AnswerStatus, q.VerificationMethod = str(v["answer_source"]), str(v["answer_match_status"]), str(v["answer_status"]), str(v["verification_method"])
+	if f, ok := v["verification_confidence"].(float64); ok {
+		q.VerificationConfidence = &f
+	}
+	if vi, ok := v["verification_issues"].([]any); ok {
+		for _, i := range vi {
+			q.VerificationIssues = append(q.VerificationIssues, str(i))
+		}
+	}
+	q.AIProvider, q.AIModel, q.AILevel = strPtr(v["ai_provider"]), strPtr(v["ai_model"]), strPtr(v["ai_level"])
+	q.OriginalText, q.SourceSolution, q.ExtractionMethod = strPtr(v["original_text"]), strPtr(v["source_solution"]), strPtr(v["extraction_method"])
+	q.MetadataSource, q.TextKey, q.OptionSetKey = str(v["metadata_source"]), str(v["text_key"]), str(v["option_set_key"])
+	if f, ok := v["ocr_confidence"].(float64); ok {
+		q.OCRConfidence = &f
+	}
+	q.SourceNumber, q.ChunkIndex = intPtr(v["source_number"]), intPtr0(v["chunk_index"])
 	q.RequiresImage, _ = v["requires_image"].(bool)
 	q.AnswerVerified, _ = v["answer_verified"].(bool)
 	q.Reviewed, _ = v["teacher_reviewed"].(bool)
@@ -164,7 +202,8 @@ func FromValidated(v map[string]any, owner, jobID, setID, origin string, now tim
 }
 
 // mcqStage: AI extracts MCQ candidates from the structured TEXT (never the images), the MCQ engine validates them,
-// the orchestrator saves them. Returns an error only when nothing usable came out of a failed step.
+// the orchestrator saves them. Returns an error only when nothing usable came out of a failed step, or when the document was
+// processed only in part (code partial_processing: the questions that were found ARE saved; Retry continues with the rest).
 func (r *run) mcqStage(ctx context.Context, contentRel string, c *StructuredContent) *contract.Error {
 	if r.s.qs == nil {
 		return &contract.Error{Code: "question_store_unavailable", Message: "The question bank is not configured on this server"}
@@ -180,6 +219,33 @@ func (r *run) mcqStage(ctx context.Context, contentRel string, c *StructuredCont
 	if len(r.opts.Pages) > 0 {
 		params["page_numbers"] = r.opts.Pages
 	}
+	// Resume: a retry of a job that stopped part-way continues in the SAME set and sends only the parts that are not done yet.
+	var resume *questions.Set
+	if r.job.RetryOf != "" {
+		rctx, rcancel := context.WithTimeout(context.Background(), 15*time.Second)
+		if sets, err := r.s.qs.ListSets(rctx, r.job.Owner, 200); err == nil {
+			for i := range sets {
+				if sets[i].JobID == r.job.RetryOf && len(sets[i].Chunks) > 0 {
+					resume = &sets[i]
+					break
+				}
+			}
+		}
+		rcancel()
+	}
+	if resume != nil {
+		var todo []int
+		for _, ch := range resume.Chunks {
+			if ch.Status != "done" && ch.Status != "done_basic" {
+				todo = append(todo, ch.Index)
+			}
+		}
+		if len(todo) > 0 {
+			params["chunk_indices"] = todo
+		} else {
+			resume = nil
+		}
+	}
 	ref := contract.Ref{ID: "content", Kind: "file", Path: contentRel, MediaType: "application/json"}
 	st := r.addStep(jobs.Step{Name: "ai:extract_mcqs", Engine: engAI, Operation: "extract_mcqs"})
 	resp, jerr, cancelled := r.call(st, orchestrator.Spec{Engine: engAI, Operation: "extract_mcqs", Input: &contract.Input{Refs: []contract.Ref{ref}, Params: params}})
@@ -188,16 +254,26 @@ func (r *run) mcqStage(ctx context.Context, contentRel string, c *StructuredCont
 	}
 	if jerr != nil {
 		c.AI = &AIResult{Operation: "extract_mcqs", Error: &PageError{Step: "extract_mcqs", Code: jerr.Code, Message: jerr.Message}}
+		r.mcqSummary = map[string]any{"status": "failed", "error": map[string]any{"code": jerr.Code, "message": jerr.Message, "details": safeDetails(jerr.Details)}}
 		return jerrWithStep(jerr, "ai:extract_mcqs")
 	}
 	var ex struct {
-		Questions    []map[string]any `json:"questions"`
-		Notes        []string         `json:"notes"`
-		ChunksTotal  int              `json:"chunks_total"`
-		ChunksDone   int              `json:"chunks_done"`
-		FailedChunks []map[string]any `json:"failed_chunks"`
-		Providers    []string         `json:"providers_used"`
-		KeySlots     []string         `json:"key_slots_used"`
+		Questions       []map[string]any `json:"questions"`
+		Notes           []string         `json:"notes"`
+		ChunksTotal     int              `json:"chunks_total"`
+		ChunksDone      int              `json:"chunks_done"`
+		Chunks          []map[string]any `json:"chunks"`
+		PendingChunks   []int            `json:"pending_chunks"`
+		Status          string           `json:"status"`
+		Providers       []string         `json:"providers_used"`
+		KeySlots        []string         `json:"key_slots_used"`
+		Notices         []map[string]any `json:"notices"`
+		CapabilityLimit []map[string]any `json:"capability_limits"`
+		AnswerKey       map[string]any   `json:"answer_key"`
+		APICalls        int              `json:"api_calls"`
+		Usage           map[string]any   `json:"usage"`
+		EstimatedInput  int              `json:"estimated_input_tokens"`
+		AI              map[string]any   `json:"ai"`
 	}
 	if err := decode(resp.Data, &ex); err != nil {
 		return &contract.Error{Code: "invalid_ai_result", Message: "AI engine returned unreadable data", Details: map[string]any{"step": "ai:extract_mcqs"}}
@@ -229,11 +305,11 @@ func (r *run) mcqStage(ctx context.Context, contentRel string, c *StructuredCont
 	}
 
 	now := time.Now().UTC()
-	setID := contract.NewID("set-")
 	var files []string
 	for _, f := range c.Files {
 		files = append(files, f.Name)
 	}
+	setID := contract.NewID("set-")
 	name := o.SetName
 	if name == "" {
 		name = "Questions " + now.Format("2006-01-02 15:04")
@@ -241,28 +317,38 @@ func (r *run) mcqStage(ctx context.Context, contentRel string, c *StructuredCont
 			name = files[0]
 		}
 	}
+	var prevCounts questions.Counts
+	if resume != nil {
+		setID, name, prevCounts = resume.ID, resume.Name, resume.Counts
+	}
+	records := chunkRecords(ex.Chunks, resume, r)
 	status := "complete"
-	if len(ex.FailedChunks) > 0 || ex.ChunksDone < ex.ChunksTotal {
-		status = "partial"
+	for _, rec := range records {
+		if rec.Status != "done" && rec.Status != "done_basic" {
+			status = "partial"
+		}
+	}
+	if status == "partial" && len(validated) == 0 && resume == nil && ex.ChunksDone == 0 {
+		status = "failed"
 	}
 	ss := r.addStep(jobs.Step{Name: "save_questions", Operation: "save_questions"})
 	r.updateStep(ss, func(s *jobs.Step) { s.Status, s.StartedAt = "running", jobs.Now() })
-	cnt := questions.Counts{}
 	var qs []questions.Question
 	for _, v := range validated {
-		q := FromValidated(v, r.job.Owner, r.job.JobID, setID, "generated", now)
-		qs = append(qs, q)
+		qs = append(qs, FromValidated(v, r.job.Owner, r.job.JobID, setID, "", now)) // origin: whatever the engine recorded - never a generic value
 	}
-	set := questions.Set{ID: setID, Owner: r.job.Owner, JobID: r.job.JobID, Name: name, SourceFiles: files, Status: status, CreatedAt: now, UpdatedAt: now,
-		History: []questions.Event{{At: jobs.Now(), Type: "job_started", Message: fmt.Sprintf("Processing job %s created from %d file(s)", r.job.JobID, len(files))}}}
 	sctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	if err := r.s.qs.CreateSet(sctx, set); err != nil {
-		r.updateStep(ss, func(s *jobs.Step) {
-			s.Status, s.FinishedAt, s.Error = "failed", jobs.Now(), &contract.Error{Code: "question_store_failed", Message: "The questions could not be saved"}
-		})
-		r.log.Error("create question set failed", "error", err.Error())
-		return &contract.Error{Code: "question_store_failed", Message: "The questions could not be saved", Retryable: true, Details: map[string]any{"step": "save_questions"}}
+	if resume == nil {
+		set := questions.Set{ID: setID, Owner: r.job.Owner, JobID: r.job.JobID, Name: name, SourceFiles: files, Status: status, Chunks: records, CreatedAt: now, UpdatedAt: now,
+			History: []questions.Event{{At: jobs.Now(), Type: "job_started", Message: fmt.Sprintf("Processing job %s created from %d file(s)", r.job.JobID, len(files))}}}
+		if err := r.s.qs.CreateSet(sctx, set); err != nil {
+			r.updateStep(ss, func(s *jobs.Step) {
+				s.Status, s.FinishedAt, s.Error = "failed", jobs.Now(), &contract.Error{Code: "question_store_failed", Message: "The questions could not be saved"}
+			})
+			r.log.Error("create question set failed", "error", err.Error())
+			return &contract.Error{Code: "question_store_failed", Message: "The questions could not be saved", Retryable: true, Details: map[string]any{"step": "save_questions"}}
+		}
 	}
 	inserted, dups, err := r.s.qs.InsertQuestions(sctx, qs)
 	if err != nil {
@@ -278,40 +364,151 @@ func (r *run) mcqStage(ctx context.Context, contentRel string, c *StructuredCont
 		skip[d] = true
 	}
 	for _, q := range qs {
-		if skip[q.ID] {
-			continue
-		}
-		cnt.Total++
-		switch q.ValidationStatus {
-		case questions.StatusValid:
-			cnt.Valid++
-		case questions.StatusNeedsReview:
-			cnt.NeedsReview++
-		default:
-			cnt.Invalid++
-		}
-		if q.RequiresImage {
-			cnt.RequiresImage++
+		if skip[q.ID] && q.ContentKey != "" { // the same question exists already: keep THIS source reference on it instead of losing it
+			_ = r.s.qs.AddSeen(sctx, r.job.Owner, q.ContentKey, questions.Seen{FileName: q.Source.FileName, PageNumber: q.Source.PageNumber, JobID: r.job.JobID})
 		}
 	}
-	cnt.Duplicates = len(dups)
-	msg := fmt.Sprintf("%d question(s) saved (%d valid, %d need review, %d invalid, %d need an image)", cnt.Total, cnt.Valid, cnt.NeedsReview, cnt.Invalid, cnt.RequiresImage)
-	if cnt.Duplicates > 0 {
-		msg += fmt.Sprintf("; %d duplicate(s) already in the bank were skipped", cnt.Duplicates)
-		r.warn("%d question(s) were already in the bank and were not added again", cnt.Duplicates)
+	cnt, _ := questions.Recount(sctx, r.s.qs, r.job.Owner, setID, prevCounts)
+	cnt.Duplicates = prevCounts.Duplicates + len(dups)
+	cnt.Failed = 0 // describes the CURRENT chunk records (a resumed run that finished everything has none)
+	for _, rec := range records {
+		if rec.Status == "failed" {
+			cnt.Failed++
+		}
 	}
-	evs := &questions.Event{At: jobs.Now(), Type: "questions_saved", Message: msg}
-	_ = r.s.qs.UpdateSet(sctx, r.job.Owner, setID, nil, &cnt, &status, evs)
+	_ = r.s.qs.SetChunks(sctx, r.job.Owner, setID, records)
+	msg := fmt.Sprintf("%d question(s) saved in this run (%d valid, %d need review, %d invalid, %d need an image)", inserted, cnt.Valid, cnt.NeedsReview, cnt.Invalid, cnt.RequiresImage)
+	if len(dups) > 0 {
+		msg += fmt.Sprintf("; %d duplicate(s) already in the bank were skipped (their source was recorded on the existing question)", len(dups))
+		r.warn("%d question(s) were already in the bank and were not added again", len(dups))
+	}
+	_ = r.s.qs.UpdateSet(sctx, r.job.Owner, setID, nil, &cnt, &status, &questions.Event{At: jobs.Now(), Type: "questions_saved", Message: msg})
 	r.updateStep(ss, func(s *jobs.Step) { s.Status, s.FinishedAt, s.Done = "succeeded", jobs.Now(), 1 })
-	if len(ex.Questions) == 0 {
+	if len(ex.Questions) == 0 && status == "complete" {
 		r.warn("No questions were found in the uploaded content")
 	}
-	if status == "partial" {
-		r.warn("Only part of the content could be processed by AI; upload again or retry to process the rest")
+	pendingPages := pagesOfPending(records)
+	if status != "complete" {
+		r.warn("Only part of the content has been processed (pages still open: %s); use Retry to continue with the rest", pendingPages)
+	}
+	origins := map[string]int{}
+	for _, q := range qs {
+		if !skip[q.ID] {
+			origins[q.Origin]++
+		}
+	}
+	done := 0
+	for _, rec := range records {
+		if rec.Status == "done" || rec.Status == "done_basic" {
+			done++
+		}
 	}
 	r.mcqSummary = map[string]any{"set_id": setID, "set_name": name, "counts": cnt, "status": status, "providers_used": ex.Providers, "key_slots_used": ex.KeySlots,
-		"chunks_total": ex.ChunksTotal, "chunks_done": ex.ChunksDone}
+		"chunks_total": len(records), "chunks_done": done, "pending_pages": pendingPages, "notices": ex.Notices, "capability_limits": ex.CapabilityLimit, "answer_key": ex.AnswerKey,
+		"api_calls": ex.APICalls, "usage": ex.Usage, "estimated_input_tokens": ex.EstimatedInput, "ai": safeAI(ex.AI), "origins": origins, "resumed": resume != nil,
+		"saved_this_run": inserted, "failed_chunks": failedChunks(ex.Chunks)}
+	if status != "complete" {
+		return &contract.Error{Code: "partial_processing", Message: fmt.Sprintf("Only part of the document was processed (%d of %d parts); the questions found so far are saved", done, len(records)),
+			Retryable: true, Details: map[string]any{"step": "ai:extract_mcqs", "set_id": setID, "done": done, "total": len(records), "pending_pages": pendingPages}}
+	}
 	return nil
+}
+
+// chunkRecords merges this run's chunk report with the earlier run's: parts this run did not touch keep their old (done) status. If a part
+// that was done before now has different text (the upload changed), the teacher is warned instead of trusting the old result silently.
+func chunkRecords(report []map[string]any, resume *questions.Set, r *run) []questions.ChunkRecord {
+	old := map[int]questions.ChunkRecord{}
+	if resume != nil {
+		for _, c := range resume.Chunks {
+			old[c.Index] = c
+		}
+	}
+	var out []questions.ChunkRecord
+	for _, m := range report {
+		idx, _ := m["index"].(float64)
+		rec := questions.ChunkRecord{Index: int(idx), Status: str(m["status"]), Signature: str(m["signature"]), Reason: str(m["reason"])}
+		if pn, ok := m["page_numbers"].([]any); ok {
+			for _, p := range pn {
+				if f, ok := p.(float64); ok {
+					rec.PageNumbers = append(rec.PageNumbers, int(f))
+				}
+			}
+		}
+		if fl, ok := m["files"].([]any); ok {
+			for _, f := range fl {
+				rec.Files = append(rec.Files, str(f))
+			}
+		}
+		if prev, ok := old[rec.Index]; ok && (prev.Status == "done" || prev.Status == "done_basic") {
+			if rec.Status == "skipped" {
+				rec = prev
+			} else if prev.Signature != "" && rec.Signature != "" && prev.Signature != rec.Signature {
+				r.warn("The text of part %d changed since it was processed; check its questions", rec.Index+1)
+			}
+		}
+		if rec.Status == "skipped" { // not requested and nothing earlier: treat as still open
+			rec.Status = "pending"
+		}
+		out = append(out, rec)
+	}
+	return out
+}
+
+func pagesOfPending(recs []questions.ChunkRecord) string {
+	seen := map[int]bool{}
+	var pages []int
+	for _, rec := range recs {
+		if rec.Status == "done" || rec.Status == "done_basic" {
+			continue
+		}
+		for _, p := range rec.PageNumbers {
+			if !seen[p] {
+				seen[p] = true
+				pages = append(pages, p)
+			}
+		}
+	}
+	sort.Ints(pages)
+	parts := make([]string, len(pages))
+	for i, p := range pages {
+		parts[i] = fmt.Sprint(p)
+	}
+	return strings.Join(parts, ", ")
+}
+
+// failedChunks keeps only the non-secret facts about parts that failed (code, message, provider diagnostics) for "Technical details".
+func failedChunks(report []map[string]any) []map[string]any {
+	var out []map[string]any
+	for _, m := range report {
+		if str(m["status"]) == "failed" {
+			out = append(out, map[string]any{"index": m["index"], "page_numbers": m["page_numbers"], "error": m["error"], "diagnostics": m["diagnostics"]})
+		}
+	}
+	return out
+}
+
+// safeAI passes on provider facts that are safe to show: names, status, tokens, finish reason, timing. Nothing else.
+func safeAI(ai map[string]any) map[string]any {
+	if ai == nil {
+		return nil
+	}
+	out := map[string]any{}
+	for _, k := range []string{"provider", "model", "kind", "usage", "elapsed_ms", "fallback_used", "original_provider", "fallback_reason", "attempts", "api_calls", "diagnostics"} {
+		if v, ok := ai[k]; ok {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+func safeDetails(d map[string]any) map[string]any {
+	out := map[string]any{}
+	for _, k := range []string{"provider_code", "diagnostics", "failures", "api_calls", "failed_chunks", "chunks"} {
+		if v, ok := d[k]; ok {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 func strPtrLit(s string) *string { return &s }

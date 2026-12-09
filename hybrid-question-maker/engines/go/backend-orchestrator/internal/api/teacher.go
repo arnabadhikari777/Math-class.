@@ -240,28 +240,13 @@ func (s *Server) deleteSet(w http.ResponseWriter, r *http.Request, v map[string]
 
 // recount refreshes a set's summary after questions were added, edited or removed.
 func (s *Server) recount(ctx context.Context, st questions.Store, owner, setID string) {
-	qs, _, err := st.ListQuestions(ctx, owner, questions.Filter{SetID: setID, Limit: 500})
-	if err != nil {
-		return
-	}
 	prev, err := st.GetSet(ctx, owner, setID)
 	if err != nil {
 		return
 	}
-	c := questions.Counts{Duplicates: prev.Counts.Duplicates}
-	for _, q := range qs {
-		c.Total++
-		switch q.ValidationStatus {
-		case questions.StatusValid:
-			c.Valid++
-		case questions.StatusNeedsReview:
-			c.NeedsReview++
-		default:
-			c.Invalid++
-		}
-		if q.RequiresImage && q.TeacherImage == nil {
-			c.RequiresImage++
-		}
+	c, err := questions.Recount(ctx, st, owner, setID, prev.Counts)
+	if err != nil {
+		return
 	}
 	_ = st.UpdateSet(ctx, owner, setID, nil, &c, nil, nil)
 }
@@ -328,7 +313,12 @@ func (s *Server) getQuestion(w http.ResponseWriter, r *http.Request, v map[strin
 func rawOf(q questions.Question) map[string]any {
 	m := map[string]any{"question_text": q.QuestionText, "options": q.Options, "correct_option": nilIfEmpty(q.CorrectOption), "explanation": q.Explanation,
 		"subject": nilIfEmpty(q.Subject), "topic": nilIfEmpty(q.Topic), "difficulty": q.Difficulty, "language": q.Language, "requires_image": q.RequiresImage,
-		"flags": q.Flags, "answer_verified": q.AnswerVerified, "teacher_reviewed": q.Reviewed, "confidence": q.Confidence}
+		"flags": q.Flags, "answer_verified": q.AnswerVerified, "teacher_reviewed": q.Reviewed, "confidence": q.Confidence,
+		"source_answer": nilIfEmpty(q.SourceAnswer), "source_answer_found": q.SourceAnswerFound, "answer_source": q.AnswerSource, "answer_match_status": q.AnswerMatchStatus,
+		"verification_method": q.VerificationMethod, "verification_confidence": q.VerificationConfidence, "verification_issues": q.VerificationIssues,
+		"origin": q.Origin, "ai_provider": nilIfEmpty(q.AIProvider), "ai_model": nilIfEmpty(q.AIModel), "ai_level": nilIfEmpty(q.AILevel), "original_text": nilIfEmpty(q.OriginalText),
+		"source_solution": nilIfEmpty(q.SourceSolution), "extraction_method": nilIfEmpty(q.ExtractionMethod), "metadata_source": q.MetadataSource,
+		"ocr_confidence": q.OCRConfidence, "source_number": q.SourceNumber, "chunk_index": q.ChunkIndex}
 	if q.Source.FileName != nil || q.Source.PageNumber != nil {
 		m["source"] = map[string]any{"file_name": q.Source.FileName, "page_number": q.Source.PageNumber}
 	}
@@ -374,23 +364,25 @@ func (s *Server) patchQuestion(w http.ResponseWriter, r *http.Request, v map[str
 	}
 	if b.CorrectOption != nil {
 		if *b.CorrectOption == "" {
-			raw["correct_option"] = nil
+			raw["correct_option"], raw["answer_source"] = nil, "none"
 		} else {
-			raw["correct_option"] = *b.CorrectOption
+			// the teacher decided: the answer is theirs now (and any earlier AI/SymPy "verified" mark described a different answer)
+			raw["correct_option"], raw["answer_source"] = *b.CorrectOption, "teacher"
 		}
+		raw["verification_method"], raw["verification_confidence"], raw["verification_issues"] = "none", nil, []string{}
 		content = true
 	}
 	if b.Explanation != nil {
 		raw["explanation"], content = *b.Explanation, true
 	}
 	if b.Subject != nil {
-		raw["subject"] = *b.Subject
+		raw["subject"], raw["metadata_source"] = *b.Subject, "teacher"
 	}
 	if b.Topic != nil {
-		raw["topic"] = *b.Topic
+		raw["topic"], raw["metadata_source"] = *b.Topic, "teacher"
 	}
 	if b.Difficulty != nil {
-		raw["difficulty"] = *b.Difficulty
+		raw["difficulty"], raw["metadata_source"] = *b.Difficulty, "teacher"
 	}
 	if b.RequiresImage != nil {
 		raw["requires_image"] = *b.RequiresImage
@@ -399,6 +391,9 @@ func (s *Server) patchQuestion(w http.ResponseWriter, r *http.Request, v map[str
 	reviewed := cur.Reviewed
 	if content {
 		reviewed, raw["answer_verified"] = false, false
+		if b.CorrectOption == nil {   // wording/options changed but the answer was not re-chosen: nothing independent has checked this version
+			raw["verification_method"], raw["verification_confidence"] = "none", nil
+		}
 	}
 	if b.Reviewed != nil {
 		reviewed = *b.Reviewed
@@ -415,6 +410,7 @@ func (s *Server) patchQuestion(w http.ResponseWriter, r *http.Request, v map[str
 	nq := service.FromValidated(val[0], cur.Owner, cur.JobID, cur.SetID, cur.Origin, cur.CreatedAt)
 	nq.ID, nq.TeacherImage, nq.SourceFigureRefs = cur.ID, cur.TeacherImage, cur.SourceFigureRefs
 	nq.Saved, nq.Version = cur.Saved, cur.Version+1
+	nq.AlsoFoundIn = cur.AlsoFoundIn
 	if b.Saved != nil {
 		nq.Saved = *b.Saved
 	}
@@ -454,8 +450,12 @@ func (s *Server) createQuestion(w http.ResponseWriter, r *http.Request, _ map[st
 	}
 	raw := map[string]any{"question_text": b.QuestionText, "options": b.Options, "explanation": b.Explanation, "subject": b.Subject, "topic": b.Topic,
 		"difficulty": b.Difficulty, "requires_image": b.RequiresImage, "teacher_reviewed": true}
+	raw["answer_source"], raw["origin"] = "none", questions.OriginManual
 	if b.CorrectOption != "" {
-		raw["correct_option"] = b.CorrectOption
+		raw["correct_option"], raw["answer_source"] = b.CorrectOption, "teacher"
+	}
+	if strings.TrimSpace(b.Subject) != "" || strings.TrimSpace(b.Topic) != "" {
+		raw["metadata_source"] = "teacher"
 	}
 	val, jerr := s.svc.ValidateQuestions(r.Context(), []map[string]any{raw})
 	if jerr != nil {
@@ -486,7 +486,7 @@ func (s *Server) createQuestion(w http.ResponseWriter, r *http.Request, _ map[st
 			setID = set.ID
 		}
 	}
-	nq := service.FromValidated(val[0], p.Name, "", setID, "manual", time.Now().UTC())
+	nq := service.FromValidated(val[0], p.Name, "", setID, questions.OriginManual, time.Now().UTC())
 	nq.TeacherEdited = true
 	n, dups, err := st.InsertQuestions(ctx, []questions.Question{nq})
 	if err != nil {

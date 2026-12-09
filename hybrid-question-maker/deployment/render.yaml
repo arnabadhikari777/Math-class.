@@ -25,9 +25,18 @@ services:
       - {key: HYBRID_WORK_DIR, value: /data/work}     # temporary files; cleaned automatically after HYBRID_WORK_TTL_HOURS
       - {key: HYBRID_MAX_JOBS, value: "1"}            # increase with RAM; each OCR job uses ~300-600 MB
       - {key: HYBRID_PAGE_WORKERS, value: "1"}
-      # AI providers (optional; without them the offline "local" provider is used). Paste keys in the dashboard only.
-      - {key: AI_PROVIDER, value: local}
-      - {key: AI_FALLBACK_PROVIDERS, sync: false}
-      - {key: OPENAI_API_KEY, sync: false}
+      # AI providers. Gemini is selected EXPLICITLY (this file used to say AI_PROVIDER=local, which silently ran the offline rule-based reader
+      # even when a Gemini key was present). Paste keys in the dashboard only; slots 1..3 are used in order when a key's quota is used up.
+      - {key: AI_PROVIDER, value: gemini}
+      - {key: AI_FALLBACK_PROVIDERS, value: "compat,local"}      # local = offline basic reading, always free; results are labelled "Basic reading"
+      - {key: GEMINI_API_KEY_1, sync: false}
+      - {key: GEMINI_API_KEY_2, sync: false}
+      - {key: GEMINI_API_KEY_3, sync: false}
+      - {key: AI_GEMINI_DEFAULT_MODEL, value: gemini-3.5-flash-lite}
+      - {key: AI_GEMINI_THINKING_LEVEL, value: minimal}
+      - {key: AI_GEMINI_STRUCTURED, value: "1"}
+      - {key: AI_MAX_OUTPUT_TOKENS, value: "8192"}
+      - {key: AI_CHUNK_CHARS, value: "6000"}
+      - {key: AI_MAX_MCQ_CHUNKS, value: "12"}
+      - {key: OPENAI_API_KEY, sync: false}                       # OpenAI / Anthropic have NO free tier: leave empty unless you accept charges
       - {key: ANTHROPIC_API_KEY, sync: false}
-      - {key: GEMINI_API_KEY, sync: false}

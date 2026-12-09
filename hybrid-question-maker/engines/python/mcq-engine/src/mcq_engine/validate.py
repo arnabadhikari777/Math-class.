@@ -8,9 +8,10 @@ Rules of the house:
 from __future__ import annotations
 
 import re
+from difflib import SequenceMatcher
 from typing import Any, Dict, List, Optional
 
-from .normalize import KEYS, answer_key, clean, content_key, fold, strip_option_label
+from .normalize import KEYS, answer_key, clean, content_key, fold, option_set_key, strip_option_label, text_key
 
 MAX_QUESTION = 4000
 MAX_OPTION = 1000
@@ -19,7 +20,12 @@ IMAGE_NOTE = "Image Required"
 DIFFICULTIES = ("easy", "medium", "hard", "unknown")
 LANGUAGES = ("bn", "en", "mixed", "unknown")
 LOW_CONFIDENCE = 0.6
-_NEVER_WAIVED = {"missing_answer", "ambiguous_answer_reference", "answer_points_to_empty_option"}
+_NEVER_WAIVED = {"missing_answer", "ambiguous_answer_reference", "answer_points_to_empty_option", "answer_mismatch", "source_answer_not_matched"}
+ORIGINS = ("extracted", "converted", "generated", "manual")
+ANSWER_SOURCES = ("source_inline", "source_key", "ai", "teacher", "none")
+MATCH_STATUSES = ("matched", "not_matched", "mismatch", "none")
+VERIFICATION_METHODS = ("sympy_equation", "sympy_arithmetic", "llm_independent_solve", "none")
+MCQ_OPTION_COUNT = len(KEYS)   # the one MCQ contract: four options A-D (checked against ai-engine/Go/frontend by shared/conformance/test_mcq_contract.py)
 
 # wording that normally means "look at the picture"; only ever used to RAISE a warning, never to set the flag
 _IMAGE_HINT = re.compile(
@@ -161,9 +167,51 @@ def validate_one(raw: Any, index: int = 0) -> Dict[str, Any]:
         issues.append(Issue("warning", "ocr_source", "The text was read from an image by OCR: check numbers, symbols (degree, root, fractions) and Bengali letters"))
     if raw.get("needs_review") is True and "ocr_source" not in flags:
         issues.append(Issue("warning", "marked_uncertain", "An earlier stage marked this question for review"))
-    verified = raw.get("answer_verified") is True
-    if not verified:
-        issues.append(Issue("info", "answer_not_verified", "The correct answer has not been independently verified"))
+    # ---- the answer record: WHERE the answer came from, whether it matched an option, whether anything INDEPENDENT agrees ----------
+    a_src = str(raw.get("answer_source") or "").strip().lower()
+    legacy = a_src not in ANSWER_SOURCES            # stored before the answer model existed: nothing is claimed about its origin
+    if legacy:
+        a_src = "none" if correct is None else "unknown"
+    src_found = raw.get("source_answer_found") is True or a_src in ("source_inline", "source_key")
+    src_answer = clean(raw.get("source_answer")) or None if src_found else None
+    match = str(raw.get("answer_match_status") or "").strip().lower()
+    if match not in MATCH_STATUSES:
+        match = "none" if not src_found else ("matched" if correct is not None else "not_matched")
+    method = str(raw.get("verification_method") or "none").strip().lower()
+    method = method if method in VERIFICATION_METHODS else "none"
+    verified = raw.get("answer_verified") is True and method != "none" and a_src != "teacher"
+    vconf = raw.get("verification_confidence")
+    vconf = float(vconf) if isinstance(vconf, (int, float)) and not isinstance(vconf, bool) and 0 <= vconf <= 1 else None
+    vissues = [clean(i) for i in (raw.get("verification_issues") or []) if isinstance(i, str) and clean(i)][:20]
+    if a_src == "teacher":
+        match, status_key = ("none" if not src_found else match), "teacher_confirmed"
+    elif correct is None:
+        status_key = "source_not_matched" if src_found else "no_source_answer"
+        if src_found:
+            issues.append(Issue("warning", "source_answer_not_matched", "The answer printed in the source could not be matched to one of the options; please choose the correct option"))
+    elif match == "mismatch":
+        status_key = "answer_mismatch"
+        issues.append(Issue("warning", "answer_mismatch", "An independent check gives a different answer than the one in use; please check which is right"))
+    elif verified:
+        status_key = "independently_verified"
+    elif src_found and match == "matched":
+        status_key = "source_matched"
+        issues.append(Issue("info", "answer_from_source", "The answer comes from the source document and matches an option"))
+    elif a_src == "ai":
+        status_key = "verification_uncertain"
+        issues.append(Issue("warning", "verification_uncertain", "The answer was worked out by the AI and could not be independently verified; please check it"))
+    else:
+        status_key = "answer_set"      # legacy record or a manual answer: not claimed to be verified, not blamed either
+    if "basic_reading" in [f for f in (raw.get("flags") or []) if isinstance(f, str)]:
+        issues.append(Issue("warning", "basic_reading", "Basic text reading was used (advanced AI was unavailable): the answer, topic and difficulty were not worked out"))
+    for f in (raw.get("flags") or []):
+        if isinstance(f, str) and f.startswith("suspicious_ocr:"):
+            issues.append(Issue("warning", "suspicious_ocr", f"OCR may have misread a symbol ({f.split(':', 1)[1].replace('_', ' ')}); compare with the original page"))
+            break
+    if "needs_image_review" in [f for f in (raw.get("flags") or []) if isinstance(f, str)]:
+        issues.append(Issue("info", "needs_image_review", "The figure was not seen by the AI: attach the image and check the question against it"))
+    origin = str(raw.get("origin") or raw.get("source_kind") or "").strip().lower()
+    origin = origin if origin in ORIGINS else None
 
     # ---- source reference ----------------------------------------------------------------------
     src_in = raw.get("source") if isinstance(raw.get("source"), dict) else {}
@@ -202,18 +250,47 @@ def validate_one(raw: Any, index: int = 0) -> Dict[str, Any]:
         "confidence": conf,
         "flags": flags,
         "answer_verified": verified,
+        "source_answer": src_answer, "source_answer_found": bool(src_found), "answer_source": a_src, "answer_match_status": match,
+        "verification_method": method, "verification_confidence": vconf, "verification_issues": vissues, "answer_status": status_key,
+        "origin": origin, "ai_provider": clean(raw.get("ai_provider")) or None, "ai_model": clean(raw.get("ai_model")) or None,
+        "ai_level": clean(raw.get("ai_level")) or None, "original_text": clean(raw.get("original_text")) or None, "source_solution": clean(raw.get("source_solution")) or None,
+        "extraction_method": clean(raw.get("extraction_method")) or None, "metadata_source": clean(raw.get("metadata_source")) or None,
+        "ocr_confidence": raw.get("ocr_confidence") if isinstance(raw.get("ocr_confidence"), (int, float)) and not isinstance(raw.get("ocr_confidence"), bool) else None,
+        "source_number": raw.get("source_number") if isinstance(raw.get("source_number"), int) and not isinstance(raw.get("source_number"), bool) else None,
+        "chunk_index": raw.get("chunk_index") if isinstance(raw.get("chunk_index"), int) and not isinstance(raw.get("chunk_index"), bool) else None,
         "teacher_reviewed": reviewed,
         "normalizations": norm,
         "validation_status": status,
         "validation_issues": [dict(i) for i in issues],
         "content_key": content_key(qtext, opts_list),
+        "text_key": text_key(qtext),
+        "option_set_key": option_set_key(qtext, opts_list),
     }
 
 
+SIMILAR_RATIO = 0.92
+
+
+def _similar(a: str, b: str) -> bool:
+    if not a or not b or abs(len(a) - len(b)) > 0.2 * max(len(a), len(b)):
+        return False
+    return SequenceMatcher(None, a, b).ratio() >= SIMILAR_RATIO
+
+
 def validate_batch(items: List[Any]) -> Dict[str, Any]:
+    """Validate every question and mark duplicates for REVIEW. Nothing is deleted: a similar question keeps its own source reference."""
     out = [validate_one(q, i) for i, q in enumerate(items)]
     first: Dict[str, int] = {}
+    first_set: Dict[str, int] = {}
+    seen_text: List[tuple] = []
     dups = 0
+    possible = 0
+
+    def note(q, severity, code, msg):
+        q["validation_issues"].append(dict(Issue(severity, code, msg)))
+        if severity == "warning" and q["validation_status"] == "valid":
+            q["validation_status"] = "needs_review"
+
     for q in out:
         if q.get("content_key") is None or not q.get("question_text"):
             continue
@@ -221,12 +298,26 @@ def validate_batch(items: List[Any]) -> Dict[str, Any]:
         if k in first:
             dups += 1
             q["duplicate_of_index"] = first[k]
-            q["validation_issues"].append(dict(Issue("warning", "duplicate_in_batch", f"Same question and options as question #{first[k] + 1} in this job")))
-            if q["validation_status"] == "valid":
-                q["validation_status"] = "needs_review"
-        else:
-            first[k] = q["index"]
-    summary = {"total": len(out), "valid": 0, "needs_review": 0, "invalid": 0, "duplicates": dups, "requires_image": sum(1 for q in out if q.get("requires_image"))}
+            note(q, "warning", "duplicate_in_batch", f"Same question and options as question #{first[k] + 1} in this job")
+            continue
+        first[k] = q["index"]
+        ok_ = q.get("option_set_key")
+        if ok_ in first_set:
+            possible += 1
+            q["possible_duplicate_of_index"] = first_set[ok_]
+            note(q, "warning", "possible_duplicate_reordered", f"Same question and answers as question #{first_set[ok_] + 1} but in a different option order")
+            continue
+        first_set[ok_] = q["index"]
+        f = fold(q["question_text"])
+        for idx, other in seen_text:
+            if _similar(f, other):
+                possible += 1
+                q["possible_duplicate_of_index"] = idx
+                note(q, "warning", "possible_duplicate", f"Very similar wording to question #{idx + 1} in this job; check whether it is a repeat")
+                break
+        seen_text.append((q["index"], f))
+    summary = {"total": len(out), "valid": 0, "needs_review": 0, "invalid": 0, "duplicates": dups, "possible_duplicates": possible,
+               "requires_image": sum(1 for q in out if q.get("requires_image"))}
     for q in out:
         summary[q["validation_status"]] += 1
     return {"questions": out, "summary": summary}

@@ -218,6 +218,147 @@
     "duplicate_of_index": {
       "type": "integer",
       "minimum": 0
+    },
+    "origin": {
+      "enum": [
+        "extracted",
+        "converted",
+        "generated",
+        "manual",
+        null
+      ]
+    },
+    "source_answer": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source_answer_found": {
+      "type": "boolean"
+    },
+    "answer_source": {
+      "enum": [
+        "source_inline",
+        "source_key",
+        "ai",
+        "teacher",
+        "none",
+        "unknown"
+      ]
+    },
+    "answer_match_status": {
+      "enum": [
+        "matched",
+        "not_matched",
+        "mismatch",
+        "none"
+      ]
+    },
+    "answer_status": {
+      "enum": [
+        "independently_verified",
+        "source_matched",
+        "source_not_matched",
+        "answer_mismatch",
+        "verification_uncertain",
+        "no_source_answer",
+        "teacher_confirmed",
+        "answer_set"
+      ]
+    },
+    "verification_method": {
+      "enum": [
+        "sympy_equation",
+        "sympy_arithmetic",
+        "llm_independent_solve",
+        "none"
+      ]
+    },
+    "verification_confidence": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "verification_issues": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ai_provider": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ai_model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ai_level": {
+      "enum": [
+        "llm",
+        "basic",
+        null
+      ]
+    },
+    "original_text": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source_solution": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "extraction_method": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "metadata_source": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ocr_confidence": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "source_number": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "chunk_index": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "text_key": {
+      "type": "string"
+    },
+    "option_set_key": {
+      "type": "string"
+    },
+    "possible_duplicate_of_index": {
+      "type": "integer",
+      "minimum": 0
     }
   }
 }

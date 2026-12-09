@@ -4,6 +4,9 @@ AI_PROVIDER              default provider name (default: local)
 AI_FALLBACK_PROVIDERS    comma list tried in order when the default fails with a retryable error
 AI_TIMEOUT_S             per HTTP call timeout (default 45)      AI_MAX_RETRIES   retries per provider (default 1)
 AI_RETRY_BASE_S          backoff base seconds (default 0.5)      AI_MAX_OUTPUT_TOKENS (default 4096)
+AI_GEMINI_THINKING_LEVEL minimal|low|medium|high|off (default minimal; Gemini 3.x models only - thinking shares the output budget)
+AI_GEMINI_STRUCTURED     1|0 send responseMimeType + responseJsonSchema (default 1)
+AI_VERIFY_LLM            1 = independent model solve for answers SymPy cannot check (default 0: free quota); AI_VERIFY_MAX_CALLS cap (20)
 Per provider (NAME = OPENAI | ANTHROPIC | GEMINI | COMPAT):
   <NAME>_API_KEY   secret          AI_<NAME>_BASE_URL  override endpoint     AI_<NAME>_MODELS  comma list of allowed models
   AI_<NAME>_DEFAULT_MODEL          default model for that provider
@@ -11,7 +14,7 @@ Per provider (NAME = OPENAI | ANTHROPIC | GEMINI | COMPAT):
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Dict, List, Mapping, Optional, Tuple
 
 DEFAULT_MODELS = {
@@ -34,6 +37,7 @@ KEY_ENV = {"openai": "OPENAI_API_KEY", "anthropic": "ANTHROPIC_API_KEY", "gemini
 MAX_KEY_SLOTS = 10
 # names the orchestrator may forward to this engine (manifest env_passthrough); never logged, never returned
 PASSTHROUGH_ENV = ["AI_PROVIDER", "AI_FALLBACK_PROVIDERS", "AI_TIMEOUT_S", "AI_MAX_RETRIES", "AI_RETRY_BASE_S", "AI_MAX_OUTPUT_TOKENS",
+                   "AI_GEMINI_THINKING_LEVEL", "AI_GEMINI_STRUCTURED", "AI_CHUNK_MIN_CHARS", "AI_VERIFY_LLM", "AI_VERIFY_MAX_CALLS",
                    "AI_KEY_COOLDOWN_S", "AI_KEY_MAX_COOLDOWN_S", "AI_KEYPOOL_STATE", "AI_CHUNK_CHARS", "AI_MAX_MCQ_CHUNKS",
                    *KEY_ENV.values(), *[f"{v}_{i}" for v in KEY_ENV.values() for i in range(1, MAX_KEY_SLOTS + 1)],
                    *[f"AI_{n.upper()}_{s}" for n in ("openai", "anthropic", "gemini", "compat") for s in ("BASE_URL", "MODELS", "DEFAULT_MODEL")]]
@@ -47,6 +51,7 @@ class ProviderConfig:
     models: List[str]
     default_model: str
     api_keys: Tuple[Tuple[int, str], ...] = ()   # ((slot number, secret), ...) in use order; the secret never leaves this process
+    extra: Dict[str, str] = field(default_factory=dict)   # non-secret provider switches (e.g. gemini thinking_level)
 
 
 @dataclass(frozen=True)
@@ -63,6 +68,9 @@ class Settings:
     keypool_state: str = ""
     chunk_chars: int = 6000
     max_mcq_chunks: int = 12
+    chunk_min_chars: int = 600
+    verify_llm: bool = False
+    verify_max_calls: int = 20
 
 
 def _float(env: Mapping[str, str], name: str, default: float, lo: float, hi: float) -> float:
@@ -103,7 +111,9 @@ def load_settings(env: Optional[Mapping[str, str]] = None) -> Settings:
         default_model = (env.get(f"AI_{up}_DEFAULT_MODEL") or (models[0] if models else "")).strip()
         if default_model and default_model not in models:
             models.insert(0, default_model)
-        providers[name] = ProviderConfig(name, key, base, models, default_model, keys)
+        extra = {"thinking_level": (env.get("AI_GEMINI_THINKING_LEVEL") or "minimal").strip().lower(),
+                 "structured": (env.get("AI_GEMINI_STRUCTURED") or "1").strip()} if name == "gemini" else {}
+        providers[name] = ProviderConfig(name, key, base, models, default_model, keys, extra)
     fallbacks = [p.strip().lower() for p in (env.get("AI_FALLBACK_PROVIDERS") or "").split(",") if p.strip()]
     return Settings(
         default_provider=(env.get("AI_PROVIDER") or "local").strip().lower(),
@@ -118,4 +128,7 @@ def load_settings(env: Optional[Mapping[str, str]] = None) -> Settings:
         keypool_state=(env.get("AI_KEYPOOL_STATE") or (os.path.join(env["HYBRID_WORK_DIR"], ".ai_keypool.json") if env.get("HYBRID_WORK_DIR") else "")).strip(),
         chunk_chars=int(_float(env, "AI_CHUNK_CHARS", 6000, 1000, 15000)),
         max_mcq_chunks=int(_float(env, "AI_MAX_MCQ_CHUNKS", 12, 1, 40)),
+        chunk_min_chars=int(_float(env, "AI_CHUNK_MIN_CHARS", 600, 200, 5000)),
+        verify_llm=(env.get("AI_VERIFY_LLM") or "0").strip().lower() in ("1", "true", "yes", "on"),
+        verify_max_calls=int(_float(env, "AI_VERIFY_MAX_CALLS", 20, 0, 200)),
     )

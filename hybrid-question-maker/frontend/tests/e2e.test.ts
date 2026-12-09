@@ -29,7 +29,7 @@ describe.skipIf(!URL_)("frontend client against the live Go API", () => {
   it("health and engine status", async () => {
     expect((await api.health()).status).toBe("ok");
     const e = await api.engines(true);
-    expect(e.engines.map((x) => x.name).sort()).toEqual(["ai-engine", "image-processing", "ocr-engine", "pdf-extraction"]);
+    expect(e.engines.map((x) => x.name).sort()).toEqual(["ai-engine", "image-processing", "mcq-engine", "ocr-engine", "pdf-extraction"]);
     expect(e.engines.every((x) => x.status === "ok")).toBe(true);
   });
 

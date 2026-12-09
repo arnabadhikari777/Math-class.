@@ -54,9 +54,11 @@ def test_extract_maps_pages_figures_and_flags(server, tmp_path):
     assert qs[1]["source_figure_refs"] == [{"ref_id": "f0-p0002-fig-001", "file_name": "paper.pdf", "page_number": 2}]   # the invented id is dropped
     assert "source_page_needs_review" in qs[1]["flags"] and "ocr_source" in qs[1]["flags"] and qs[1]["needs_review"] is True
     assert "needs_review" not in qs[0] and "ocr_source" not in qs[0]          # text taken from a PDF text layer is not doubted by default
-    assert all(x["answer_verified"] is False for x in qs)
+    assert qs[0]["answer_verified"] is True and qs[0]["verification_method"] == "sympy_equation"   # x + 3 = 7 -> 4 is checked independently by SymPy
+    assert qs[1]["answer_verified"] is False                                                        # the figure question cannot be checked
     assert res.data["chunks_total"] == 1 and res.data["chunks_done"] == 1 and res.data["key_slots_used"] == ["compat#1"]
-    assert any("not independently verified" in w for w in res.warnings)
+    # the blanket "answers are not independently verified" warning is gone: each question carries its own answer facts instead
+    assert all(x["answer_source"] in ("ai", "source_inline", "none") and "answer_match_status" in x and "verification_method" in x for x in qs)
 
 
 def test_provider_receives_text_and_metadata_only_never_images_or_paths(server, tmp_path):
@@ -101,10 +103,11 @@ def test_chunking_keeps_pages_whole_and_splits_long_ones():
     pages = _content_pages(extract_req())
     assert len(_chunk_pages(pages, 6000)) == 1
     small = _chunk_pages(pages, 150)
-    assert len(small) == 2 and small[0].startswith("[[PAGE id=1") and small[1].startswith("[[PAGE id=2")
+    assert len(small) == 2 and small[0]["text"].startswith("[[PAGE id=1") and small[1]["text"].startswith("[[PAGE id=2")
+    assert small[0]["page_ids"] == [1] and small[1]["page_ids"] == [2] and small[0]["page_numbers"] == [1]   # every chunk is traceable to its pages
     long = [{**pages[0], "text": "\n".join(f"line {i} " + "x" * 40 for i in range(100))}]
     parts = _chunk_pages(long, 1000)
-    assert len(parts) > 3 and all("part=" in c.splitlines()[0] for c in parts) and all(len(c) < 1400 for c in parts)
+    assert len(parts) > 3 and all("part=" in c["text"].splitlines()[0] for c in parts) and all(len(c["text"]) < 1400 for c in parts)
 
 
 def test_partial_failure_keeps_finished_chunks_and_stops_burning_quota(server, tmp_path):
@@ -114,7 +117,8 @@ def test_partial_failure_keeps_finished_chunks_and_stops_burning_quota(server, t
     d = res.data
     assert d["chunks_done"] == 1 and d["failed_chunks"] and d["failed_chunks"][0]["chunk"] == 1 and len(d["questions"]) == 1
     assert len(server.requests) == 2                                   # chunk 3 was never attempted
-    assert any("stopped at section 2" in w for w in res.warnings)
+    assert any("failed for section 2" in w for w in res.warnings)
+    assert d["status"] == "partial" and [c["status"] for c in d["chunks"]] == ["done", "failed"] and d["chunks"][1]["page_numbers"] == [3]   # failed pages are named, never lost
 
 
 def test_total_failure_raises_a_retryable_error(server, tmp_path):
@@ -135,7 +139,11 @@ def test_chunk_cap_protects_free_quota(server, tmp_path):
     big = {**CONTENT, "pages": [{**CONTENT["pages"][0], "page_number": n, "text": f"{n}. q\n" + "pad " * 90} for n in range(1, 6)]}
     server.script["/chat/completions"] = [reply([])]
     res = tasks({"AI_COMPAT_BASE_URL": server.url, "COMPAT_API_KEY_1": "k", "AI_CHUNK_CHARS": "1000", "AI_MAX_MCQ_CHUNKS": "2"}, tmp_path).extract_mcqs(extract_req([inline(big)]))
-    assert len(server.requests) == 2 and any("free-quota guard" in w for w in res.warnings)
+    d = res.data
+    assert len(server.requests) == 2 and d["status"] == "partial" and d["pending_chunks"] and any("PARTIAL" in w for w in res.warnings)
+    assert all(c["reason"] == "free_quota_guard" for c in d["chunks"] if c["status"] == "pending")   # nothing is skipped silently
+    pages_seen = {n for c in d["chunks"] for n in c["page_numbers"]}
+    assert pages_seen == {1, 2, 3, 4, 5}                                                            # every page belongs to a recorded chunk
 
 
 def test_local_fallback_extracts_verbatim_when_every_key_is_exhausted(server, tmp_path):
@@ -156,3 +164,11 @@ def test_schema_rejects_garbage_from_the_model(server, tmp_path):
     with pytest.raises(EngineError) as e:
         tasks({"AI_COMPAT_BASE_URL": server.url, "COMPAT_API_KEY_1": "k", "AI_FALLBACK_PROVIDERS": ""}, tmp_path).extract_mcqs(extract_req())
     assert e.value.code in ("invalid_ai_response", "ai_provider_failed")
+
+
+def test_no_character_of_an_over_long_line_is_dropped_by_chunking():
+    pages = _content_pages(extract_req())
+    long_line = "#" * 2500
+    parts = _chunk_pages([{**pages[0], "text": "head\n" + long_line + "\ntail"}], 1000)
+    joined = "".join(c["text"] for c in parts)
+    assert joined.count("#") == 2500 and "head" in joined and "tail" in joined and all(p["page_numbers"] == [pages[0]["page_number"]] for p in parts)

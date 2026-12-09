@@ -21,7 +21,7 @@ class OpenAICompatProvider(Provider):
         key = self._key(api_key)
         return {"Authorization": f"Bearer {key}"} if key else {}
 
-    def complete(self, system, user, model, max_tokens, temperature, timeout_s, api_key=None) -> Completion:
+    def complete(self, system, user, model, max_tokens, temperature, timeout_s, api_key=None, schema=None) -> Completion:
         check_https(self.cfg.base_url)
         body = {"model": model, "max_tokens": max_tokens, "temperature": temperature,
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}

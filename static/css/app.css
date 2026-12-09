@@ -682,6 +682,14 @@ html.amc-scroll-lock body {
     background: var(--info-soft);
     color: var(--info);
 }
+.notif-item-ic.chat {
+    background: var(--success-soft, #e8f5e9);
+    color: var(--success, #2e7d32);
+}
+.notif-item-ic.result {
+    background: var(--info-soft);
+    color: var(--info);
+}
 .notif-item-body {
     min-width: 0;
 }

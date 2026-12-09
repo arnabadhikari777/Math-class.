@@ -251,7 +251,28 @@
         }
 
         /* list */
-        var ICONS = { test: "fa-file-pen", notice: "fa-bullhorn", note: "fa-book-open", chat: "fa-comments" };
+        var ICONS = { test: "fa-file-pen", notice: "fa-bullhorn", note: "fa-book-open", chat: "fa-comments", info: "fa-circle-info", result: "fa-chart-simple" };
+        function formatNotifTime(iso) {
+            if (!iso) return "";
+            var d = new Date(String(iso).replace(" ", "T"));
+            if (isNaN(d.getTime())) return String(iso).slice(0, 16).replace("T", " ");
+            var now = new Date();
+            var diffMs = now - d;
+            var mins = Math.floor(diffMs / 60000);
+            if (mins < 1) return "Just now";
+            if (mins < 60) return mins + " min ago";
+            var hours = Math.floor(mins / 60);
+            if (hours < 24) return hours + " hr" + (hours > 1 ? "s" : "") + " ago";
+            var days = Math.floor(hours / 24);
+            if (days < 7) return days + " day" + (days > 1 ? "s" : "") + " ago";
+            return d.toLocaleString("en-GB", {
+                day: "numeric",
+                month: "short",
+                hour: "numeric",
+                minute: "2-digit",
+                hour12: true
+            });
+        }
         function stateBox(ic, text, retry) {
             var box = h("div", "notif-empty");
             box.appendChild(icon(ic));
@@ -274,12 +295,13 @@
                     var a = h("a", "notif-item" + (n.is_read ? "" : " is-new"));
                     a.href = n.link || "/dashboard";
                     a.setAttribute("data-id", String(n.id));
+                    a.setAttribute("title", n.is_read ? "Read" : "Unread");
                     var ic = h("span", "notif-item-ic " + type);
                     ic.appendChild(icon(ICONS[type] || "fa-circle-info"));
                     var bodyEl = h("span", "notif-item-body");
                     bodyEl.appendChild(h("span", "notif-item-title", n.title));
                     bodyEl.appendChild(h("span", "notif-item-msg", n.message));
-                    bodyEl.appendChild(h("span", "notif-item-time", String(n.created_at || "").slice(0, 16).replace("T", " ")));
+                    bodyEl.appendChild(h("span", "notif-item-time", formatNotifTime(n.created_at)));
                     a.appendChild(ic);
                     a.appendChild(bodyEl);
                     list.appendChild(a);

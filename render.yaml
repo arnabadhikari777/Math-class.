@@ -43,6 +43,13 @@ services:
       - {key: GEMINI_API_KEY_1, sync: false}
       - {key: GEMINI_API_KEY_2, sync: false}
       - {key: GEMINI_API_KEY_3, sync: false}
+      # The model is named EXPLICITLY (verified against Google's documentation, Dec 2026). Check it in AI Studio / the live models list before changing it.
+      - {key: AI_GEMINI_DEFAULT_MODEL, value: gemini-3.5-flash-lite}
+      - {key: AI_GEMINI_THINKING_LEVEL, value: minimal}      # thinking tokens share the output budget; "minimal" keeps room for the answer
+      - {key: AI_GEMINI_STRUCTURED, value: "1"}              # ask Gemini for JSON that follows our schema
+      - {key: AI_MAX_OUTPUT_TOKENS, value: "8192"}
+      - {key: AI_CHUNK_CHARS, value: "6000"}
+      - {key: AI_MAX_MCQ_CHUNKS, value: "12"}
       # Compatible providers with a free tier (Groq, OpenRouter free models, ...): fill the 4 values below to use one.
       - {key: AI_COMPAT_BASE_URL, sync: false}
       - {key: AI_COMPAT_MODELS, sync: false}

@@ -162,6 +162,12 @@ export interface JobOptions {
 /** ---- question bank (Phase 3) ---- */
 export type ValidationStatus = "valid" | "needs_review" | "invalid";
 export type OptionKey = "A" | "B" | "C" | "D";
+/** Where a question came from; never replaced by a generic value. */
+export type Origin = "extracted" | "converted" | "generated" | "manual";
+export type ProcessingStatus = "ready" | "needs_review" | "invalid" | "waiting_for_image";
+/** The single answer state the teacher sees (derived by the MCQ engine). */
+export type AnswerStatus = "independently_verified" | "source_matched" | "source_not_matched" | "answer_mismatch" | "verification_uncertain" | "no_source_answer" | "teacher_confirmed" | "answer_set";
+export type AnswerSource = "source_inline" | "source_key" | "ai" | "teacher" | "none" | "unknown" | "";
 export interface ValidationIssue {
   severity: "error" | "warning" | "info";
   code: string;
@@ -193,10 +199,29 @@ export interface Question {
   source: { file_name: string | null; page_number: number | null };
   confidence: number | null;
   flags: string[];
+  /** INDEPENDENT verification only (SymPy / independent solve). An answer that merely came from the source is not "verified". */
   answer_verified: boolean;
+  source_answer?: string | null;
+  source_answer_found?: boolean;
+  answer_source?: AnswerSource;
+  answer_match_status?: "matched" | "not_matched" | "mismatch" | "none" | "";
+  answer_status?: AnswerStatus | "";
+  verification_method?: string;
+  verification_confidence?: number | null;
+  verification_issues?: string[];
+  ai_provider?: string | null;
+  ai_model?: string | null;
+  ai_level?: "llm" | "basic" | null;
+  original_text?: string | null;
+  metadata_source?: string;
+  also_found_in?: { file_name: string | null; page_number: number | null; job_id: string }[];
+  /** Derived by the server from the stored facts; a missing image / missing answer is never "ready". */
+  processing_status?: ProcessingStatus;
+  importable?: boolean;
+  import_blocker?: string;
   validation_status: ValidationStatus;
   validation_issues: ValidationIssue[];
-  origin: "generated" | "manual";
+  origin: Origin;
   teacher_reviewed: boolean;
   saved: boolean;
   teacher_edited: boolean;
@@ -209,8 +234,9 @@ export interface QuestionSet {
   job_id: string;
   name: string;
   source_files: string[];
-  counts: { total: number; valid: number; needs_review: number; invalid: number; requires_image: number; duplicates_skipped: number };
-  status: "complete" | "partial";
+  counts: { total: number; valid: number; needs_review: number; invalid: number; requires_image: number; duplicates_skipped: number; ready?: number; failed?: number };
+  status: "complete" | "partial" | "failed";
+  chunks?: { index: number; status: string; page_numbers: number[]; files?: string[]; reason?: string }[];
   history: { at: string; type: string; message: string }[];
   created_at: string;
   updated_at: string;
@@ -232,4 +258,24 @@ export interface QuestionPatch {
   saved?: boolean;
   teacher_reviewed?: boolean;
   version?: number;
+}
+
+/** What the question stage reports in job.result.mcq (all optional: older jobs have fewer fields). */
+export interface McqSummary {
+  set_id?: string;
+  set_name?: string;
+  status?: "complete" | "partial" | "failed";
+  counts?: Record<string, number>;
+  providers_used?: string[];
+  chunks_total?: number;
+  chunks_done?: number;
+  pending_pages?: string;
+  notices?: { code: string; count?: number; done?: number; total?: number }[];
+  api_calls?: number;
+  usage?: { input_tokens?: number | null; output_tokens?: number | null; thinking_tokens?: number | null; total_tokens?: number | null; available?: boolean };
+  estimated_input_tokens?: number;
+  ai?: { provider?: string; model?: string; kind?: string; elapsed_ms?: number; fallback_used?: boolean; original_provider?: string; fallback_reason?: { provider?: string; code?: string; message?: string } | null; diagnostics?: Record<string, unknown> };
+  failed_chunks?: { index?: number; page_numbers?: number[]; error?: { code?: string; message?: string; provider_code?: string }; diagnostics?: Record<string, unknown> }[];
+  resumed?: boolean;
+  saved_this_run?: number;
 }

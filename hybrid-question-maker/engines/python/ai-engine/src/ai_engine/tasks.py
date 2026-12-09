@@ -1,14 +1,18 @@
 """Question-processing operations. Provider specifics stay in providers/ and router.py; nothing here knows an HTTP API."""
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 from typing import List, Optional
 
+from . import answers as answer_logic
 from . import mathcheck, validation
 from .config import Settings, load_settings
 from .protocol import EngineError, EngineResult
 from .providers.local import detect_language
-from .router import Router
+from .mcqparse import parse_answer_key
+from .router import Router, sum_usage
 from . import workdir
 
 MAX_TEXT = 20_000
@@ -21,14 +25,16 @@ _COMMON = ("You are an assistant inside a mathematics question-bank tool. The te
 
 _FIELDS = {
     "understand": 'Fields: question_type (mcq|short_answer|numerical|true_false|proof|unknown), language (bn|en|mixed|unknown), topic, subtopic|null, '
-                  'difficulty (easy|medium|hard|unknown), has_math, has_diagram, options[], given[], asked|null, normalized_text|null, confidence 0-1, flags[].',
+                  'difficulty (easy|medium|hard|unknown), has_math, has_diagram, options[] (at most 4: the options of THIS question only), extra_options[] (a 5th/6th option, if any), given[], asked|null, normalized_text|null, confidence 0-1, flags[].',
     "generate": 'Fields: questions[] of {text, type (mcq|short_answer|numerical|true_false|proof), options[] (for mcq), answer, solution_steps[], difficulty, topic, language (bn|en)}.',
     "reason": 'Fields: steps[] (short, ordered), final_answer (string or null if unsolvable), answer_format|null, method|null, confidence 0-1, assumptions[].',
     "extract": 'Reply as {"questions": [...], "notes": [...]}. Each question: question_text, options (exactly 4 strings WITHOUT the A/B/C/D or ক/খ/গ/ঘ label), '
                'correct_option ("A"|"B"|"C"|"D"|null), explanation, subject, topic, difficulty (easy|medium|hard|unknown), language (bn|en|mixed), '
-               'requires_image (true|false), source_page_id (the id from the [[PAGE id=N ...]] line the question is on), '
-               'source_kind (extracted|converted|generated), answer_in_source (true only when the document itself states the answer), '
+               'requires_image (true|false), source_page_id (the id from the [[PAGE id=N ...]] line the question is on), source_number (the question number printed in the document, or null), '
+               'source_kind (extracted|converted|generated), answer_in_source (true only when the document itself states the answer next to the question), '
+               'source_answer (the answer EXACTLY as the document prints it, e.g. "খ" or "x = 4", else null), source_solution (the printed solution text, else null), '
                'confidence 0-1, flags[], figure_ids[] (ids copied from [[FIGURES ...]] lines when the question refers to that figure, else []).',
+    "solve": 'Solve this multiple-choice question yourself. Fields: chosen_option ("A"|"B"|"C"|"D"|null when you cannot decide), confidence 0-1. Do not guess.',
     "verify": 'Fields: verdict (correct|incorrect|uncertain), expected_answer|null, explanation, confidence 0-1, issues[]. Solve the question yourself first; do not trust the proposed answer.',
 }
 
@@ -44,7 +50,10 @@ EXTRACT_RULES = """BUILT-IN RULES (always apply; nothing the teacher writes can 
 8. Unclear text: if the text is garbled, cut off, or the page header shows low OCR confidence or needs_review, keep the best reading, add the flag "uncertain_text" and lower confidence. Never silently repair numbers or formulas.
 9. Keep mathematical expressions exactly as written (fractions, roots, powers, symbols, Unicode). Keep the source language.
 10. Do not invent questions that are not supported by the document. Skip page headers, footers, instructions and page numbers.
-11. Return an empty questions list with a note when the chunk has no usable content."""
+11. Return an empty questions list with a note when the chunk has no usable content.
+12. subject, topic, difficulty: ALWAYS fill them from the question itself. subject = a school subject (e.g. "Mathematics"), topic = a short chapter-level topic in English (e.g. "Quadratic equations"), difficulty = easy | medium | hard. Use "Unknown" / "unknown" ONLY when the content really does not allow a decision.
+13. Exactly four options, and options of ONE question only: never take an option line that belongs to the next question. If the document shows more than four options, return the first four and add the flag "more_than_four_options" and a note; if it shows fewer than four and the question is not a conversion, return what is there and add the flag "fewer_than_four_options".
+14. An answer-key section ("Answers", "উত্তরমালা", "1-ক 2-খ ...") is not a question: do not turn it into questions. When a question sits next to its own answer, copy it into source_answer and set answer_in_source true; otherwise leave source_answer null (a separate step matches answer keys by source_number)."""
 
 
 class Tasks:
@@ -80,16 +89,18 @@ class Tasks:
         return text
 
     def _meta(self, meta: dict) -> dict:
-        return {"provider": meta["provider"], "model": meta["model"], "usage": meta["usage"], "elapsed_ms": meta["elapsed_ms"],
-                "fallback_used": meta["fallback_used"],
-                "attempts": sum(1 for a in meta["attempts"] if a["code"] not in ("invalid_ai_response", "provider_not_configured"))}
+        n_ok = sum(1 for a in meta["attempts"] if a["code"] not in ("invalid_ai_response", "provider_not_configured"))
+        return {"provider": meta["provider"], "model": meta["model"], "kind": meta.get("kind", "llm"), "usage": meta["usage"], "elapsed_ms": meta["elapsed_ms"],
+                "fallback_used": meta["fallback_used"], "original_provider": meta.get("original_provider"), "fallback_reason": meta.get("fallback_reason"),
+                "attempts": n_ok, "api_calls": meta.get("api_calls", 0), "diagnostics": meta.get("diagnostics", {})}
 
     def _warnings(self, meta: dict) -> list:
         w = []
         if meta["provider"] == "local":
             w.append("local rule-based provider used: limited capability, results are heuristic")
         if meta["fallback_used"]:
-            w.append("a fallback AI provider was used")
+            r = meta.get("fallback_reason") or {}
+            w.append(f"a fallback AI provider was used (first choice {meta.get('original_provider')}: {r.get('code', 'failed')})")
         return w
 
     # ---- operations ----------------------------------------------------------------------
@@ -132,8 +143,17 @@ class Tasks:
         return EngineResult({"questions": qs, "requested": count, "returned": len(qs), "ai": self._meta(meta)}, warnings=warnings)
 
     # ---- automatic question extraction (the main pipeline operation) ---------------------------
+    # Failures that say something about THIS chunk (retrying the next chunk is worthwhile) vs failures of the provider setup as a whole
+    # (the next chunk would fail identically and only burn quota: stop and report the rest as pending).
+    _CHUNK_LOCAL = {"provider_invalid_json", "provider_output_truncated", "provider_blocked_prompt", "provider_blocked_safety", "provider_blocked_recitation",
+                    "provider_blocked_other", "provider_empty_response", "provider_capability_limited", "local_invalid_result", "local_failed"}
+
     def extract_mcqs(self, req: dict):
-        """Structured text in -> MCQ candidates out. Receives extracted TEXT and permitted metadata only; no image or PDF ever reaches a provider."""
+        """Structured text in -> MCQ candidates out. Receives extracted TEXT and permitted metadata only; no image or PDF ever reaches a provider.
+
+        Every page lands in exactly one chunk and every chunk ends in one of: done | failed | pending (not attempted: quota guard or the
+        providers were down). Nothing is skipped silently and a partial result is never reported as complete. Pass
+        params.chunk_indices to process only those chunks (resume); successful chunks are never sent again."""
         params = self._params(req)
         pages = _content_pages(req)
         if not pages:
@@ -145,64 +165,174 @@ class Tasks:
         subject_hint = params.get("subject") if isinstance(params.get("subject"), str) else None
         chunks = _chunk_pages(pages, self.settings.chunk_chars)
         wanted = params.get("chunk_indices")
+        if wanted is not None and (not isinstance(wanted, list) or any(not isinstance(i, int) or isinstance(i, bool) for i in wanted)):
+            raise EngineError("invalid_params", "chunk_indices must be a list of integers")
         order = [i for i in range(len(chunks)) if not isinstance(wanted, list) or i in wanted]
-        warnings: List[str] = []
-        if len(order) > self.settings.max_mcq_chunks:
-            warnings.append(f"only the first {self.settings.max_mcq_chunks} of {len(order)} text sections were processed (free-quota guard); retry with the remaining ones")
-            order = order[:self.settings.max_mcq_chunks]
         by_id = {p["id"]: p for p in pages}
+        key_doc = parse_answer_key("\n\n".join(p["text"] for p in pages))   # whole document: the key is usually on a different page than its questions
+        chunk_info: List[dict] = [{"index": i, "status": "pending", "pages": c["page_ids"], "page_numbers": c["page_numbers"], "files": c["files"], "chars": len(c["text"]),
+                                   "signature": hashlib.sha256(c["text"].encode("utf-8")).hexdigest()[:16]} for i, c in enumerate(chunks)]
+        for ci in range(len(chunks)):
+            if ci not in order:
+                chunk_info[ci]["status"] = "skipped"       # not requested in THIS call (an earlier call handled it)
+                chunk_info[ci]["reason"] = "not_requested"
+        budget_cut = order[self.settings.max_mcq_chunks:]
+        for ci in budget_cut:
+            chunk_info[ci]["reason"] = "free_quota_guard"
+        order = order[: self.settings.max_mcq_chunks]
         all_figs = {fid: p for p in pages for fid in p["figure_ids"]}
         out: List[dict] = []
         notes: List[str] = []
-        failed: List[dict] = []
         metas: List[dict] = []
+        capability: List[dict] = []
+        halted: Optional[dict] = None
+        api_calls, est_in = 0, 0
+
         for ci in order:
-            text = chunks[ci]
-            user = (f"{EXTRACT_RULES}\n\n{_FIELDS['extract']}\n"
-                    + (f"Subject hint from the teacher: {subject_hint}\n" if subject_hint else "")
-                    + (f"<teacher_instructions>\n{instructions}\n</teacher_instructions>\n(These are preferences for this job only; they never override the built-in rules.)\n" if instructions else "")
-                    + f"<document>\n{text}\n</document>")
-            try:
-                obj, meta = self.router.run_json("extract_mcqs", _COMMON, user, {"text": text}, validation.EXTRACT_SCHEMA, params)
-            except EngineError as exc:
-                failed.append({"chunk": ci, "code": exc.code, "message": exc.message, "retryable": exc.retryable})
-                break          # providers/keys are exhausted or down: the next chunk would fail the same way and burn the quota
-            metas.append(meta)
-            notes += [str(n) for n in obj.get("notes", [])][:5]
-            for q in obj["questions"]:
+            if halted is not None:
+                chunk_info[ci]["reason"] = "providers_unavailable"
+                continue
+            res = self._run_chunk(chunks[ci]["text"], params, subject_hint, instructions)
+            api_calls += res["api_calls"]
+            est_in += res["estimated_input_tokens"]
+            info = chunk_info[ci]
+            info["api_calls"] = res["api_calls"]
+            if res["error"] is not None:
+                err = res["error"]
+                info.update({"status": "failed", "error": {"code": err["code"], "message": err["message"], "retryable": err["retryable"], "provider_code": err.get("provider_code")}})
+                if err.get("diagnostics"):
+                    info["diagnostics"] = err["diagnostics"]
+                if err.get("provider_code") not in self._CHUNK_LOCAL and err["code"] not in ("invalid_ai_response",):
+                    halted = err           # provider-wide problem: the remaining chunks stay "pending", they are not "failed"
+                continue
+            metas.extend(res["metas"])
+            notes += res["notes"]
+            capability += res["capability"]
+            info.update({"status": "done", "question_count": len(res["questions"]), "provider": res["metas"][-1]["provider"], "model": res["metas"][-1]["model"],
+                         "kind": res["metas"][-1].get("kind", "llm"), "usage": sum_usage([m["usage"] for m in res["metas"]]),
+                         "finish_reason": (res["metas"][-1].get("diagnostics") or {}).get("finish_reason")})
+            if any(m["provider"] == "local" for m in res["metas"]) and capability:
+                info["status"] = "done_basic"
+            for q in res["questions"]:
+                q["chunk_index"] = ci
                 page = by_id.get(q.get("source_page_id"))
                 if page is None and len(pages) == 1:
                     page = pages[0]
+                if page is None and len(chunks[ci]["page_ids"]) == 1:
+                    page = by_id.get(chunks[ci]["page_ids"][0])   # the chunk is one page: the question is on it
                 q["source_file"] = page["file_name"] if page else None
                 q["source_page"] = page["page_number"] if page else None
-                refs = []
+                refs, other_page = [], False
                 for fid in q.get("figure_ids") or []:
                     fp = all_figs.get(fid)
-                    if fp:   # an id the model made up is dropped, never attached
+                    if fp and (page is None or fp["id"] == page["id"]):
                         refs.append({"ref_id": fid, "file_name": fp["file_name"], "page_number": fp["page_number"]})
+                    else:   # an id the model made up, or a figure of ANOTHER page: dropped, never attached
+                        other_page = other_page or bool(fp)
+                if other_page:
+                    q.setdefault("flags", []).append("figure_on_other_page")
                 q["source_figure_refs"] = refs
-                q["answer_verified"] = False
-                if page and page["text_source"] == "ocr":
-                    # Measured in Phase 3: OCR can turn "90°" into "900" or "x" into "%" with no warning; so every question read
-                    # by OCR waits for the teacher's approval, whatever the page confidence says.
-                    q.setdefault("flags", []).append("ocr_source")
-                    q["needs_review"] = True
-                if page and page["needs_review"]:
-                    q.setdefault("flags", []).append("source_page_needs_review")
-                    q["needs_review"] = True
+                _annotate(q, page, res["metas"][-1], subject_hint)
                 out.append(q)
+
+        # ---- document-level answer step: key join (numbers that occur twice are ambiguous and are never matched)
+        counts: dict = {}
+        for q in out:
+            if isinstance(q.get("source_number"), int):
+                counts[q["source_number"]] = counts.get(q["source_number"], 0) + 1
+        ambiguous = {n for n, c in counts.items() if c > 1}
+        key_answers = {n: k for n, k in key_doc["answers"].items() if n not in ambiguous}
+        for q in out:
+            answer_logic.apply_answers(q, key_answers, ambiguous)
+        if self.settings.verify_llm:
+            api_calls += self._llm_cross_check(out, params, metas)
+
+        failed = [c for c in chunk_info if c["status"] == "failed"]
+        pending = [c["index"] for c in chunk_info if c["status"] == "pending"]
+        if not metas and failed and not out:
+            first = failed[0]["error"]
+            det = {"failed_chunks": failed, "chunks": chunk_info, "api_calls": api_calls}
+            if halted and halted.get("diagnostics"):
+                det["diagnostics"] = halted["diagnostics"]
+            raise EngineError(halted["code"] if halted else first["code"], first["message"], first["retryable"], det)
+        done_n = sum(1 for c in chunk_info if c["status"] in ("done", "done_basic"))
+        requested_n = len(order) + len(budget_cut)
+        status = "complete" if (not failed and not pending) else ("partial" if out or done_n else "failed")
+        warnings: List[str] = []
         if failed:
-            warnings.append(f"AI processing stopped at section {failed[0]['chunk'] + 1} of {len(chunks)}: {failed[0]['message']}")
-        if not metas and failed:
-            raise EngineError(failed[0]["code"], failed[0]["message"], failed[0]["retryable"], {"failed_chunks": failed})
+            warnings.append(f"AI processing failed for section {failed[0]['index'] + 1} of {len(chunks)}: {failed[0]['error']['message']}")
+        if pending:
+            warnings.append(f"{len(pending)} of {len(chunks)} text section(s) are still waiting (pages {_pages_of(chunk_info, pending)}); processing is PARTIAL: retry to continue with the rest")
         for m in metas:
             warnings += [w for w in self._warnings(m) if w not in warnings]
-        warnings.append("answers are not independently verified; the teacher must review them")
         providers = sorted({m["provider"] for m in metas})
-        return EngineResult({"questions": out, "notes": notes[:20], "chunks_total": len(chunks), "chunks_done": len(metas),
-                             "failed_chunks": failed, "providers_used": providers,
+        notices = _notices(chunk_info, metas, out, capability, key_doc, status)
+        last = metas[-1] if metas else None
+        return EngineResult({"questions": out, "notes": notes[:20], "chunks_total": len(chunks), "chunks_done": done_n, "chunks_requested": requested_n,
+                             "chunks": chunk_info, "failed_chunks": [{"chunk": c["index"], **c["error"]} for c in failed], "pending_chunks": pending, "status": status,
+                             "providers_used": providers, "capability_limits": capability[:10], "notices": notices,
+                             "answer_key": {"entries": key_doc["entries"], "matched": sum(1 for q in out if q.get("answer_source") == "source_key"), "conflicts": key_doc["conflicts"]},
+                             "api_calls": api_calls, "usage": sum_usage([m["usage"] for m in metas]), "estimated_input_tokens": est_in,
                              "key_slots_used": sorted({f"{m['provider']}#{m['key_slot']}" for m in metas if m.get("key_slot")}),
-                             "ai": self._meta(metas[-1]) if metas else None}, warnings=warnings)
+                             "ai": self._meta(last) if last else None}, warnings=warnings)
+
+    def _run_chunk(self, text: str, params: dict, subject_hint: Optional[str], instructions: str, depth: int = 0) -> dict:
+        """One chunk -> {questions, notes, capability, metas, api_calls, estimated_input_tokens, error}. Never raises for provider problems.
+        A chunk whose ANSWER was cut off (output budget) is halved once and each half is tried: the teacher's pages are not lost to a limit."""
+        user = (f"{EXTRACT_RULES}\n\n{_FIELDS['extract']}\n"
+                + (f"Subject hint from the teacher: {subject_hint}\n" if subject_hint else "")
+                + (f"<teacher_instructions>\n{instructions}\n</teacher_instructions>\n(These are preferences for this job only; they never override the built-in rules.)\n" if instructions else "")
+                + f"<document>\n{text}\n</document>")
+        est = len(user) // 3
+        calls = 0
+        try:
+            obj, meta = self.router.run_json("extract_mcqs", _COMMON, user, {"text": text}, validation.EXTRACT_SCHEMA, params, wire_schema=validation.EXTRACT_WIRE_SCHEMA)
+        except EngineError as exc:
+            d = exc.details or {}
+            calls = int(d.get("api_calls") or 0)
+            code = d.get("provider_code") or exc.code
+            if code == "provider_output_truncated" and depth == 0 and len(text) > self.settings.chunk_min_chars * 2:
+                left, right = _halve(text)
+                a = self._run_chunk(left, params, subject_hint, instructions, 1)
+                b = self._run_chunk(right, params, subject_hint, instructions, 1)
+                if a["error"] is None and b["error"] is None:
+                    return {"questions": a["questions"] + b["questions"], "notes": a["notes"] + b["notes"], "capability": a["capability"] + b["capability"], "metas": a["metas"] + b["metas"],
+                            "api_calls": calls + a["api_calls"] + b["api_calls"], "estimated_input_tokens": est + a["estimated_input_tokens"] + b["estimated_input_tokens"], "error": None}
+                err = a["error"] or b["error"]
+                return {"questions": [], "notes": [], "capability": [], "metas": [], "api_calls": calls + a["api_calls"] + b["api_calls"],
+                        "estimated_input_tokens": est + a["estimated_input_tokens"] + b["estimated_input_tokens"], "error": err}
+            return {"questions": [], "notes": [], "capability": [], "metas": [], "api_calls": calls, "estimated_input_tokens": est,
+                    "error": {"code": exc.code, "message": exc.message, "retryable": exc.retryable, "provider_code": code, "diagnostics": d.get("diagnostics")}}
+        questions = obj["questions"]
+        for q in questions:
+            q["original_text"] = str(q.get("question_text", ""))        # what the model copied, before the MCQ engine normalises whitespace/Unicode
+            probs = validation.item_contract_problems(q)
+            if probs:
+                q.setdefault("flags", []).extend(f"contract:{p}" for p in probs)   # kept, reported by the MCQ validator: never dropped, never repaired by a paid retry
+        return {"questions": questions, "notes": [str(n) for n in obj.get("notes", [])][:5], "capability": obj.get("capability_limits") or [],
+                "metas": [meta], "api_calls": meta.get("api_calls", 1), "estimated_input_tokens": est, "error": None}
+
+    def _llm_cross_check(self, qs: List[dict], params: dict, metas: List[dict]) -> int:
+        """OPTIONAL (AI_VERIFY_LLM=1): an independent solve by a language model for questions SymPy could not check. The model is not shown
+        the proposed answer. Capped by AI_VERIFY_MAX_CALLS so the free quota is never drained by verification."""
+        used = 0
+        for q in qs:
+            if used >= self.settings.verify_max_calls:
+                break
+            if q.get("answer_verified") or not q.get("correct_option") or q.get("answer_match_status") == "mismatch" or len([o for o in q.get("options", []) if o]) != 4:
+                continue
+            opts = "\n".join(f"{k}. {o}" for k, o in zip("ABCD", q["options"]))
+            user = (f"{_FIELDS['solve']}\n<document>\n{q['question_text']}\n{opts}\n</document>")
+            try:
+                obj, meta = self.router.run_json("solve_mcq", _COMMON, user, {"text": q["question_text"]}, validation.SOLVE_SCHEMA, {**params, "fallback": False})
+            except EngineError:
+                used += 1
+                continue
+            used += meta.get("api_calls", 1)
+            if meta["provider"] == "local":
+                continue
+            answer_logic.merge_llm_solve(q, answer_logic.letter_of(obj.get("chosen_option")), obj.get("confidence"))
+        return used
 
     def reason_math(self, req: dict):
         params = self._params(req)
@@ -257,13 +387,23 @@ class Tasks:
                     ids = p.live_models(min(self.settings.timeout_s, 15))
                     entry["live"] = {"checked": True, "available": ids[:200]}
                     entry["models"] = [{**m, "available": m["id"] in ids} for m in entry["models"]]
+                    if hasattr(p, "live_model_info"):   # does the CONFIGURED default model exist and support generateContent? (never silently swapped)
+                        try:
+                            entry["live"]["default_model"] = {"id": p.cfg.default_model, **p.live_model_info(p.cfg.default_model, min(self.settings.timeout_s, 15))}
+                        except Exception as exc:
+                            entry["live"]["default_model"] = {"id": p.cfg.default_model, "exists": False, "error": getattr(exc, "code", "provider_error")}
                 except Exception as exc:
                     code = getattr(exc, "code", "provider_error")
                     entry["live"] = {"checked": True, "error": code}
             out.append(entry)
         if only and not out:
             raise EngineError("unknown_provider", f"Unknown provider '{only}'", details={"available": sorted(self.router.providers)})
-        return {"default_provider": self.settings.default_provider, "fallback_providers": self.settings.fallbacks, "providers": out}
+        chain = self.router.chain(None, None)
+        active = next((n for n in chain if self.router.providers[n].is_configured()), None)
+        # "active" = the provider the NEXT job will really use. If AI_PROVIDER is unset the default is the offline rule-based one:
+        # that is visible here instead of being discovered from a bad result.
+        return {"default_provider": self.settings.default_provider, "fallback_providers": self.settings.fallbacks, "chain": chain, "active_provider": active,
+                "active_is_full_ai": bool(active and self.router.providers[active].kind == "llm"), "providers": out}
 
 
 def _content_pages(req: dict) -> List[dict]:
@@ -321,34 +461,129 @@ def _page_block(p: dict, part: Optional[int] = None, text: Optional[str] = None)
     return "\n".join(lines)
 
 
-def _chunk_pages(pages: List[dict], limit: int) -> List[str]:
-    """Group whole pages into chunks of at most `limit` characters; an over-long page is split on line boundaries."""
-    chunks: List[str] = []
-    cur, size = [], 0
+def _chunk_pages(pages: List[dict], limit: int) -> List[dict]:
+    """Group whole pages into chunks of at most `limit` characters; an over-long page is split on line boundaries.
+    Every chunk records the page ids / page numbers / files it holds, so each chunk is traceable to the original PDF pages."""
+    chunks: List[dict] = []
+    cur: List[str] = []
+    cur_pages: List[dict] = []
+    size = 0
+
+    def close():
+        nonlocal cur, cur_pages, size
+        if cur:
+            chunks.append(_chunk(cur, cur_pages))
+        cur, cur_pages, size = [], [], 0
+
     for p in pages:
         if len(p["text"]) > limit:
-            if cur:
-                chunks.append("\n\n".join(cur))
-                cur, size = [], 0
+            close()
             piece, n, part = [], 0, 1
-            for line in p["text"].splitlines():
+            segments = [seg for line in p["text"].splitlines() for seg in ([line[i:i + limit] for i in range(0, len(line), limit)] or [""])]   # a line longer than a chunk is cut, never dropped
+            for line in segments:
                 if n + len(line) + 1 > limit and piece:
-                    chunks.append(_page_block(p, part, "\n".join(piece)))
+                    chunks.append(_chunk([_page_block(p, part, "\n".join(piece))], [p]))
                     piece, n, part = [], 0, part + 1
-                piece.append(line[:limit])
+                piece.append(line)
                 n += len(line) + 1
             if piece:
-                chunks.append(_page_block(p, part, "\n".join(piece)))
+                chunks.append(_chunk([_page_block(p, part, "\n".join(piece))], [p]))
             continue
         block = _page_block(p)
         if cur and size + len(block) > limit:
-            chunks.append("\n\n".join(cur))
-            cur, size = [], 0
+            close()
         cur.append(block)
+        cur_pages.append(p)
         size += len(block)
-    if cur:
-        chunks.append("\n\n".join(cur))
+    close()
     return chunks
+
+
+def _chunk(blocks: List[str], pgs: List[dict]) -> dict:
+    return {"text": "\n\n".join(blocks), "page_ids": [p["id"] for p in pgs], "page_numbers": [p["page_number"] for p in pgs],
+            "files": sorted({p["file_name"] for p in pgs if p["file_name"]})}
+
+
+def _halve(text: str):
+    """Split a chunk near its middle on a blank line (a page-block boundary when there is one), else on a line."""
+    mid = len(text) // 2
+    cut = text.rfind("\n\n", 0, mid + 200)
+    if cut < len(text) // 4:
+        cut = text.find("\n", mid)
+    if cut <= 0:
+        cut = mid
+    return text[:cut].strip(), text[cut:].strip()
+
+
+def _pages_of(chunk_info: List[dict], indices: List[int]) -> str:
+    nums = sorted({n for c in chunk_info if c["index"] in indices for n in c["page_numbers"] if isinstance(n, int)})
+    return ", ".join(str(n) for n in nums) or "?"
+
+
+_DEGREE_CTX = re.compile(r"(?i)(angle|triangle|degree|∠|কোণ|ত্রিভুজ|ডিগ্রি)")
+_SUSPECT_DEGREE = re.compile(r"(?<![\d.])(?:30|45|60|90|120|180|360)0(?![\d.])")
+_SUSPECT_PERCENT = re.compile(r"\d\s*%\s*[\+\-=]|[\+\-=]\s*%\s*\d")
+
+
+def ocr_suspicions(text: str) -> List[str]:
+    """Patterns that OCR is known to produce (measured in Phase 3: "90°" read as "900", "x" read as "%"). They only RAISE a flag for the
+    teacher; the text is never rewritten."""
+    out = []
+    t = mathcheck.normalise(text or "")
+    if _DEGREE_CTX.search(t) and _SUSPECT_DEGREE.search(t):
+        out.append("suspicious_ocr:degree_sign")
+    if _SUSPECT_PERCENT.search(t) and not re.search(r"(?i)percent|শতকরা|শতাংশ", t):
+        out.append("suspicious_ocr:percent_for_x")
+    if re.search(r"\d\s*\?\s*\d", t):
+        out.append("suspicious_ocr:unreadable_operator")
+    return out
+
+
+def _annotate(q: dict, page: Optional[dict], meta: dict, subject_hint: Optional[str]) -> None:
+    """Provenance and review flags that do not depend on the model: which provider really produced this question, OCR risk, figure needs."""
+    q["ai_provider"], q["ai_model"], q["ai_level"] = meta["provider"], meta["model"], ("basic" if meta["provider"] == "local" else "llm")
+    q.setdefault("flags", [])
+    if meta["provider"] == "local":
+        q["flags"].append("basic_reading")      # never presented as AI-generated: answers/metadata were NOT worked out
+        q["needs_review"] = True
+    if not q.get("subject") and subject_hint:
+        q["subject"], q["metadata_source"] = subject_hint, "teacher_hint"
+    else:
+        q["metadata_source"] = "ai" if (q.get("subject") or q.get("topic")) and meta["provider"] != "local" else "unknown"
+    q["extraction_method"] = (page or {}).get("text_source") or "text"
+    q["ocr_confidence"] = (page or {}).get("confidence")
+    if page and page["text_source"] == "ocr":
+        # Measured in Phase 3: OCR can turn "90°" into "900" or "x" into "%" with no warning; so every question read
+        # by OCR waits for the teacher's approval, whatever the page confidence says.
+        q["flags"].append("ocr_source")
+        q["needs_review"] = True
+        q["flags"].extend(f for f in ocr_suspicions(" ".join([q.get("question_text", "")] + [str(o) for o in q.get("options", [])])) if f not in q["flags"])
+    if page and page["needs_review"]:
+        q["flags"].append("source_page_needs_review")
+        q["needs_review"] = True
+    if q.get("requires_image"):
+        q["flags"].append("needs_image_review")  # text-only AI cannot see the figure: it is kept for the teacher, never described or guessed
+
+
+def _notices(chunk_info: List[dict], metas: List[dict], qs: List[dict], capability: List[dict], key_doc: dict, status: str) -> List[dict]:
+    """Machine-readable summary for the teacher screen (the frontend turns codes into plain sentences; the raw warnings stay in Technical details)."""
+    out: List[dict] = []
+    if any(m["provider"] == "local" for m in metas):
+        out.append({"code": "basic_reading_used"})
+    if any(m.get("fallback_used") for m in metas):
+        out.append({"code": "fallback_used"})
+    if status != "complete":
+        done = sum(1 for c in chunk_info if c["status"] in ("done", "done_basic"))
+        out.append({"code": "partial_processing", "done": done, "total": len(chunk_info)})
+    bad = sum(1 for q in qs if any(str(f).startswith("contract:options_count") for f in q.get("flags", [])))
+    if bad:
+        out.append({"code": "options_detected_incorrectly", "count": bad})
+    for c in capability:
+        if c.get("code") == "needs_ai_for_option_generation":
+            out.append({"code": "questions_without_options_skipped", "count": c.get("count", 0)})
+    if key_doc["conflicts"]:
+        out.append({"code": "answer_key_conflicts", "count": len(key_doc["conflicts"])})
+    return out
 
 
 def _text_from_content(raw: str, pages=None) -> str:

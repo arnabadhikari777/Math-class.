@@ -83,3 +83,31 @@ Credentials: a **session token** from Math Class single sign-on (`Authorization:
 | POST | `/questions/bulk-delete` `{ids}` | delete up to 200 |
 | PUT / DELETE | `/questions/{id}/image` | attach / detach an image chosen from the Math Class Image Library (`image_id`, https `url`) |
 | POST | `/questions/export` `{ids}` | the questions Math Class may import; the others come back under `blocked` with the reason |
+
+
+## Phase 4 changes (additive; nothing was removed)
+**Question object** (`/questions`, `/questions/{id}`, `/question-sets/...`) gained these fields. Old stored questions simply lack them (empty / null); every field is optional for clients.
+
+| Field | Meaning |
+|---|---|
+| `origin` | `extracted` \| `converted` \| `generated` \| `manual`. Taken from the MCQ engine; **never** overwritten by a generic value (before: every extracted question was stored as `generated`). |
+| `source_answer`, `source_answer_found` | the answer exactly as the source document prints it (inline or from its answer key) |
+| `answer_source` | `source_inline` \| `source_key` \| `ai` \| `teacher` \| `none` \| `unknown` (legacy) |
+| `answer_match_status` | `matched` \| `not_matched` \| `mismatch` \| `none` |
+| `answer_verified`, `verification_method`, `verification_confidence`, `verification_issues[]` | **independent** verification only (`sympy_equation`, `sympy_arithmetic`, `llm_independent_solve`, `none`). A source answer alone is not "verified". |
+| `answer_status` | the one status for display: `independently_verified` \| `source_matched` \| `source_not_matched` \| `answer_mismatch` \| `verification_uncertain` \| `no_source_answer` \| `teacher_confirmed` \| `answer_set` |
+| `ai_provider`, `ai_model`, `ai_level` | which provider really produced the question; `ai_level` is `llm` or `basic` (rule-based reading, never presented as AI) |
+| `original_text`, `source_solution`, `extraction_method`, `ocr_confidence`, `source_number`, `chunk_index` | provenance |
+| `metadata_source` | `ai` \| `teacher` \| `teacher_hint` \| `unknown`: a teacher-edited subject/topic/difficulty is recorded as `teacher` and is never replaced by AI values |
+| `also_found_in[]` | `{file_name, page_number, job_id}`: where the same question was found again (the duplicate itself is not stored twice) |
+| `processing_status`, `importable`, `import_blocker` | derived by the server: `ready` \| `needs_review` \| `invalid` \| `waiting_for_image`. A missing image or answer is never `ready`. |
+
+PATCH rules: choosing `correct_option` sets `answer_source: "teacher"` and clears the earlier verification; editing subject/topic/difficulty sets `metadata_source: "teacher"`. Fields the client does not send are not changed.
+
+**Question set**: `status` is `complete` \| `partial` \| `failed`; `chunks[]` = `{index, status (done|done_basic|failed|pending), page_numbers, files, signature, reason}`; `counts` gained `ready` and `failed`.
+
+**Job result** `result.mcq` gained `chunks_total`, `chunks_done`, `pending_pages`, `notices[]` (machine codes: `basic_reading_used`, `fallback_used`, `partial_processing`, `options_detected_incorrectly`, `questions_without_options_skipped`, `answer_key_conflicts`), `api_calls`, `usage` (`input_tokens`/`output_tokens`/`thinking_tokens`/`total_tokens`, each `null` when the provider reported none, plus `available`), `estimated_input_tokens` (an estimate, not provider data), `ai` (provider, model, kind, timing, fallback, safe diagnostics: finish reason, HTTP status ...), `failed_chunks[]`, `origins`, `resumed`.
+
+**Partial processing**: a job whose document was processed only in part ends `failed` with error `partial_processing` (`retryable: true`, details `set_id`, `done`, `total`, `pending_pages`). The questions found so far ARE saved. `POST /jobs/{id}/retry` then continues in the **same** set and sends only the parts that are not done (no duplicates). Retries of a job that had `options.mcq = {}` now keep the question stage (before, the empty object was dropped and the retried job produced no questions).
+
+**AI engine** (`engines/python/ai-engine`): `list_models` additionally returns `chain`, `active_provider`, `active_is_full_ai` and, with `check_live`, `live.default_model` (exists / supports generateContent). New provider error codes: `provider_empty_response`, `provider_output_truncated`, `provider_blocked_prompt|safety|recitation|other`, `provider_unsupported_config`, `provider_capability_limited`, `local_invalid_result`, `local_failed`, `provider_invalid_json`. Diagnostics never contain keys, headers or document text.

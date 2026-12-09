@@ -95,6 +95,18 @@ func (m *Mongo) UpdateSet(ctx context.Context, owner, id string, name *string, c
 	return nil
 }
 
+func (m *Mongo) SetChunks(ctx context.Context, owner, id string, chunks []ChunkRecord) error {
+	res, err := m.sets.UpdateOne(ctx, bson.D{{Key: "_id", Value: id}, {Key: "owner", Value: owner}},
+		bson.D{{Key: "$set", Value: bson.D{{Key: "chunks", Value: chunks}, {Key: "updated_at", Value: nowUTC()}}}})
+	if err != nil {
+		return err
+	}
+	if res.MatchedCount == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 func (m *Mongo) DeleteSet(ctx context.Context, owner, id string) (int, error) {
 	res, err := m.sets.DeleteOne(ctx, bson.D{{Key: "_id", Value: id}, {Key: "owner", Value: owner}})
 	if err != nil {
@@ -146,6 +158,13 @@ func (m *Mongo) InsertQuestions(ctx context.Context, qs []Question) (int, []stri
 		n++
 	}
 	return n, dups, nil
+}
+
+// AddSeen uses $addToSet with a subdocument that has no timestamp, so repeating the same job/file/page never adds a second entry.
+func (m *Mongo) AddSeen(ctx context.Context, owner, contentKey string, sn Seen) error {
+	_, err := m.qs.UpdateOne(ctx, bson.D{{Key: "owner", Value: owner}, {Key: "content_key", Value: contentKey}},
+		bson.D{{Key: "$addToSet", Value: bson.D{{Key: "also_found_in", Value: sn}}}})
+	return err
 }
 
 func (m *Mongo) GetQuestion(ctx context.Context, owner, id string) (Question, error) {

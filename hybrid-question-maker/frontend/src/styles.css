@@ -50,3 +50,16 @@ button.danger { color:var(--bad); border-color:var(--bad); }
 .row { display:flex; flex-wrap:wrap; gap:.4rem; } .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:.5rem; }
 details summary { cursor:pointer; font-weight:600; }
 @media (max-width:600px) { .toolbar > *, .row > button { flex:1 1 100%; } .app { padding:.6rem; } }
+
+/* Phase 4: calmer question cards, one overflow menu, compact metadata, technical details */
+input[type=search] { font:inherit; padding:.35rem .6rem; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--fg); min-width:12rem; flex:1 1 12rem; }
+.toolbar.bulk { background:var(--bg); border:1px solid var(--line); border-radius:8px; padding:.4rem .6rem; }
+details.menu { position:relative; display:inline-block; } details.menu > summary { list-style:none; cursor:pointer; padding:.35rem .6rem; border:1px solid var(--line); border-radius:6px; background:var(--card); font-weight:400; }
+details.menu > summary::-webkit-details-marker { display:none; }
+.menu-list { position:absolute; z-index:5; left:0; top:calc(100% + 4px); min-width:12.5rem; display:flex; flex-direction:column; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:.25rem; box-shadow:0 6px 18px rgba(0,0,0,.18); }
+.menu-item { text-align:left; border:0; background:transparent; padding:.5rem .6rem; border-radius:6px; } .menu-item:hover, .menu-item:focus-visible { background:var(--bg); } .menu-item.danger { color:var(--bad); }
+details.meta { border:1px solid var(--line); border-radius:8px; padding:.4rem .6rem; margin:.4rem 0; } details.meta summary { font-weight:400; color:var(--muted); font-size:.9rem; }
+details.tech { margin-top:.8rem; border-top:1px solid var(--line); padding-top:.5rem; } details.tech summary { font-weight:400; color:var(--muted); }
+.tech-list { display:grid; grid-template-columns:minmax(8rem,14rem) 1fr; gap:.15rem .8rem; font-size:.82rem; margin:.5rem 0; } .tech-list dt { color:var(--muted); } .tech-list dd { margin:0; word-break:break-word; }
+.scroll-x { overflow-x:auto; } .job-head { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin-bottom:.4rem; }
+@media (max-width:600px) { .tech-list { grid-template-columns:1fr; } .menu-list { left:auto; right:0; } }

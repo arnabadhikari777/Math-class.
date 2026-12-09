@@ -12,7 +12,7 @@ class AnthropicProvider(Provider):
     def _headers(self, api_key=None):
         return {"x-api-key": self._key(api_key), "anthropic-version": "2023-06-01"}
 
-    def complete(self, system, user, model, max_tokens, temperature, timeout_s, api_key=None) -> Completion:
+    def complete(self, system, user, model, max_tokens, temperature, timeout_s, api_key=None, schema=None) -> Completion:
         check_https(self.cfg.base_url)
         body = {"model": model, "max_tokens": max_tokens, "temperature": temperature, "system": system,
                 "messages": [{"role": "user", "content": user}]}

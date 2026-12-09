@@ -69,54 +69,96 @@ describe("question review", () => {
     click("Delete");
     expect(client.deleteQuestion).toHaveBeenCalledWith("q-1");
   });
-  it("selects questions and hands them to Math Class", async () => {
+  it("selects questions and hands them to Math Class with ONE primary button", async () => {
     const { box, review, hooks } = setup([q({ id: "a" }), q({ id: "b", question_text: "Second" })]);
     const assign = vi.fn();
     Object.defineProperty(window, "location", { value: { assign }, configurable: true });
     await review.show("set-1");
+    expect(box.querySelectorAll("button.primary")).toHaveLength(1);                 // one primary action on the screen
     (box.querySelector("#select-all") as HTMLInputElement).click();
-    [...box.querySelectorAll("button")].find((b) => b.textContent === "Use selected in Math Class")!.click();
+    [...box.querySelectorAll("button")].find((b) => b.textContent === "Use 2 selected in Math Class")!.click();
     expect(hooks.bankUrl).toHaveBeenCalledWith("set-1", ["a", "b"]);
     expect(assign).toHaveBeenCalledWith("https://math.test/teacher/hybrid/bank?set=set-1&select=a,b");
+    (box.querySelector("#select-all") as HTMLInputElement).click();                  // deselect everything
     [...box.querySelectorAll("button")].find((b) => b.textContent === "Use all in Math Class")!.click();
     expect(assign).toHaveBeenLastCalledWith("https://math.test/teacher/hybrid/bank?set=set-1&select=all");
   });
-  it("approves all selected questions that wait for review, with their versions", async () => {
-    const { client, box, review, hooks } = setup([q({ id: "a", version: 2 }), q({ id: "b", version: 4 }), q({ id: "c", validation_status: "valid" })]);
+  it("shows bulk actions only after something is selected", async () => {
+    const { client, box, review } = setup([q({ id: "a", version: 2 }), q({ id: "b", version: 4 }), q({ id: "c", validation_status: "valid" })]);
     await review.show("set-1");
-    [...box.querySelectorAll("button")].find((b) => b.textContent === "Approve selected")!.click();
-    expect(hooks.notify).toHaveBeenCalledWith("Select questions that need review first.", "error");
+    const labels = () => [...box.querySelectorAll("button")].map((b) => b.textContent);
+    expect(box.querySelector('[data-testid="bulk-bar"]')).toBeNull();
+    expect(labels()).not.toContain("Approve selected");
+    expect(labels()).not.toContain("Delete selected");
     (box.querySelector("#select-all") as HTMLInputElement).click();
+    expect(box.querySelector('[data-testid="bulk-bar"]')).not.toBeNull();
     [...box.querySelectorAll("button")].find((b) => b.textContent === "Approve selected")!.click();
     await new Promise((r) => setTimeout(r, 0));
     const calls = (client.patchQuestion as unknown as ReturnType<typeof vi.fn>).mock.calls;
-    expect(calls).toEqual([["a", { teacher_reviewed: true, version: 2 }], ["b", { teacher_reviewed: true, version: 4 }]]);
+    expect(calls).toEqual([["a", { teacher_reviewed: true, version: 2 }], ["b", { teacher_reviewed: true, version: 4 }]]);   // only the ones that wait for review
   });
-  it("refuses 'use selected' with nothing selected", async () => {
-    const { box, review, hooks } = setup([q()]);
+  it("keeps Edit visible and moves the other actions into one menu", async () => {
+    const { box, review } = setup([q()]);
     await review.show("set-1");
-    [...box.querySelectorAll("button")].find((b) => b.textContent === "Use selected in Math Class")!.click();
-    expect(hooks.notify).toHaveBeenCalledWith("Select at least one question first.", "error");
+    const card = box.querySelector("article.qcard") as HTMLElement;
+    const visible = [...card.querySelectorAll(":scope > .row > button")].map((b) => b.textContent);
+    expect(visible).toEqual(["Edit"]);
+    const menu = [...card.querySelectorAll("details.menu .menu-item")].map((b) => b.textContent);
+    expect(menu).toEqual(["Approve", "Attach image in Math Class", "Save for later", "Delete"]);
   });
-  it("edits all fields and sends them with the version for the optimistic lock", async () => {
-    const { client, box, review } = setup([q({ version: 2 })]);
+  it("searches question text and options", async () => {
+    const { box, review } = setup([q({ id: "a", question_text: "Capital of France?" }), q({ id: "b", question_text: "2 + 2?", options: { A: "3", B: "4", C: "5", D: "six" } })]);
+    await review.show("set-1");
+    const input = box.querySelector("#search") as HTMLInputElement;
+    input.value = "france"; input.dispatchEvent(new Event("input"));
+    expect([...box.querySelectorAll("article")].map((a) => a.getAttribute("data-id"))).toEqual(["a"]);
+    input.value = "six"; input.dispatchEvent(new Event("input"));
+    expect([...box.querySelectorAll("article")].map((a) => a.getAttribute("data-id"))).toEqual(["b"]);
+  });
+  it("edits all fields and sends them with the version for the optimistic lock (metadata untouched = not sent)", async () => {
+    const { client, box, review } = setup([q({ version: 2, subject: "Mathematics", topic: "Arithmetic", difficulty: "easy" })]);
     await review.show("set-1");
     [...box.querySelectorAll("button")].find((b) => b.textContent === "Edit")!.click();
     (box.querySelector('textarea[aria-label="Question"]') as HTMLTextAreaElement).value = "Changed?";
     (box.querySelector('input[aria-label="Option D"]') as HTMLInputElement).value = "9";
     (box.querySelector('select[aria-label="Correct answer"]') as HTMLSelectElement).value = "D";
-    [...box.querySelectorAll("button")].find((b) => b.textContent === "Save & approve")!.click();
+    (box.querySelector("#also-approve") as HTMLInputElement).checked = true;
+    expect(box.querySelectorAll("article.editing button.primary")).toHaveLength(1);   // one primary action in the form
+    (box.querySelector("#save") as HTMLButtonElement).click();
     await Promise.resolve();
     const body = (client.patchQuestion as unknown as ReturnType<typeof vi.fn>).mock.calls[0]![1];
     expect(body).toMatchObject({ question_text: "Changed?", correct_option: "D", version: 2, teacher_reviewed: true });
     expect(body.options).toEqual({ A: "3", B: "4", C: "5", D: "9" });
+    expect(body).not.toHaveProperty("subject");                                       // the AI-detected values are never turned into a manual override by saving
+    expect(body).not.toHaveProperty("topic");
+    expect(body).not.toHaveProperty("difficulty");
+  });
+  it("shows the detected subject, topic and difficulty automatically and sends them only when changed", async () => {
+    const { client, box, review } = setup([q({ version: 1, subject: "Mathematics", topic: "Linear equations", difficulty: "easy" }), q({ id: "u", subject: null, topic: null, difficulty: "unknown" })]);
+    await review.show("set-1");
+    [...box.querySelectorAll("button")].find((b) => b.textContent === "Edit")!.click();
+    expect(box.querySelector('[data-testid="detected"]')?.textContent).toBe("Detected: Mathematics · Linear equations · easy");
+    const topic = box.querySelector('input[aria-label="Topic"]') as HTMLInputElement;
+    expect(topic.value).toBe("Linear equations");                                      // pre-filled: the teacher types nothing
+    topic.value = "Algebra";
+    (box.querySelector("#save") as HTMLButtonElement).click();
+    await Promise.resolve();
+    const body = (client.patchQuestion as unknown as ReturnType<typeof vi.fn>).mock.calls[0]![1];
+    expect(body.topic).toBe("Algebra");
+    expect(body).not.toHaveProperty("subject");
+  });
+  it("shows Unknown when the AI could not decide", async () => {
+    const { box, review } = setup([q({ subject: null, topic: null, difficulty: "unknown" })]);
+    await review.show("set-1");
+    [...box.querySelectorAll("button")].find((b) => b.textContent === "Edit")!.click();
+    expect(box.querySelector('[data-testid="detected"]')?.textContent).toBe("Detected: Unknown · Unknown · Unknown");
   });
   it("adds a new question to the open set", async () => {
     const { client, box, review } = setup([q()]);
     await review.show("set-1");
     [...box.querySelectorAll("button")].find((b) => b.textContent === "+ Add question")!.click();
     (box.querySelector('textarea[aria-label="Question"]') as HTMLTextAreaElement).value = "New one?";
-    [...box.querySelectorAll("button")].find((b) => b.textContent === "Save")!.click();
+    (box.querySelector("#save") as HTMLButtonElement).click();
     await Promise.resolve();
     expect(client.createQuestion).toHaveBeenCalledWith(expect.objectContaining({ question_text: "New one?", set_id: "set-1" }));
   });

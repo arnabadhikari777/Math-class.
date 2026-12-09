@@ -242,8 +242,14 @@ func NormalizeStoredOptions(raw map[string]any) map[string]any {
 			if s, ok := v.(string); ok && s != "" {
 				out[k] = s
 			}
-		case "ai", "mcq":
+		case "ai":
 			if m, ok := v.(map[string]any); ok && len(m) > 0 {
+				out[k] = m
+			}
+		case "mcq":
+			// An EMPTY mcq object is meaningful: it is what every automatic upload sends and it switches the question stage ON.
+			// Dropping it made a retried job silently skip the question stage and produce no questions.
+			if m, ok := v.(map[string]any); ok {
 				out[k] = m
 			}
 		default:
