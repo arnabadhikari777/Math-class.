@@ -1,97 +1,130 @@
 {% extends "base.html" %}
 {% block title %}Test Workspace · {{ test.title }}{% endblock %}
-{% block extra_head %}
-<style>
-  .sq-block{margin-bottom:18px;padding:16px;border:2px solid var(--border);border-radius:14px;background:var(--surface2)}
-  .sq-block.bad{border-color:var(--danger)}
-  .sq-err{color:var(--danger);font-size:.88rem;margin-top:8px;display:none}
-  .sq-img{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 12px}
-  .sq-img img{max-width:200px;max-height:140px;object-fit:contain;background:#fff;border-radius:8px;border:1px solid var(--border)}
-  .sq-bn{font-family:'Noto Sans Bengali',Inter,sans-serif}
-</style>
-{% endblock %}
 {% block content %}
-{% include "partials/_studio_nav.html" %}
-{% set ws_count = questions|length %}{% set ws_marks = total_marks %}
+{% set ws_count = questions|length %}{% set ws_marks = total_marks %}{% set step = 2 %}
 {% include "partials/_workspace_head.html" %}
 
 {% if problem %}
-<div class="card"><p style="color:var(--danger)"><strong>{{ problem }}</strong> (Until image upload works, only previously uploaded images can be selected.)</p></div>
+<div class="tq-note bad"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><div class="tq-note-body"><strong>{{ problem }}</strong> Until image upload works, only previously uploaded images can be selected.</div></div>
 {% endif %}
 
 {% if not editable %}
-<div class="card" style="border-left:4px solid var(--warning,#d97706)">
-  <strong>This test is published.</strong> Questions are locked so students see exactly what was published.
-  To add, import, edit, reorder or delete questions, <a href="{{ url_for('test_review', test_id=test.id) }}">Unpublish the test</a> first.
-  Saving a question to My Questions is still possible.
-</div>
+<div class="tq-note warn"><i class="fa-solid fa-lock" aria-hidden="true"></i>
+  <div class="tq-note-body"><strong>This test is published.</strong> Questions are locked so students see exactly what was published.
+  To add, edit, reorder or delete questions, <a href="{{ url_for('test_review', test_id=test.id) }}">unpublish the test</a> first.
+  Saving a question to My Questions is still possible.</div></div>
 {% else %}
-<div class="card">
-  <h3>Import from My Questions</h3>
-  <p class="helper-text">Previously saved questions will be copied into this test. The same question cannot be added to the same test twice.</p>
-  <a class="btn btn-secondary" id="importBtn" href="{{ url_for('qbank.import_to_test', test_id=test.id) }}"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Import from My Questions</a>
-</div>
-
-<div class="card">
-  <h3>Create New Question</h3>
-  <p class="helper-text" style="margin-bottom:14px">Questions created here are added directly to the test <strong>{{ test.title }}</strong> (not to My Questions). A question can have <strong>text</strong>, an <strong>image</strong>, or both. New images you upload are saved by default to the &ldquo;{{ test.title }}&rdquo; category.</p>
-  <div id="blocks"></div>
-  <div id="saveErr" class="flash error" style="display:none"></div>
-  <div class="flex gap-1 flex-wrap" style="margin-top:14px">
-    <button type="button" class="btn btn-secondary" id="addBtn">+ Add Another Question</button>
-    <button type="button" class="btn btn-primary" id="saveBtn">Save All Questions to Test</button>
-  </div>
-</div>
+{% set tab = 'questions' %}
+{% include "partials/_ws_tabs.html" %}
 {% endif %}
 
-<div class="card" id="questionList">
-  <h3>All Questions in This Test ({{ questions|length }}) &middot; Total Marks: {{ total_marks }}</h3>
-  {% if questions %}
-    {% for q in questions %}
-    <div class="item-box" id="q{{ q.id }}" style="margin-bottom:12px">
-      <div class="item-title sq-bn">{{ loop.index }}. {{ q.question_text }}</div>
-      {% if q.image_url %}<img src="{{ q.image_url }}" alt="Question image" loading="lazy" style="max-width:240px;max-height:160px;object-fit:contain;background:#fff;border-radius:8px;margin:8px 0;display:block">{% endif %}
-      <div class="item-meta sq-bn">
-        A) {{ q.option_a }} &nbsp; B) {{ q.option_b }} &nbsp; C) {{ q.option_c }} &nbsp; D) {{ q.option_d }}<br>
-        Correct: <span class="badge badge-green">{{ q.correct_option }}</span> | Marks: {{ q.marks }}
-        {% if q.id in in_library %}<span class="badge badge-info">In My Questions</span>{% endif %}
-      </div>
-      <details style="margin-top:8px"><summary style="cursor:pointer">Preview (as students see it)</summary>
-        <div class="sq-bn" style="padding:10px;border:1px dashed var(--border);border-radius:10px;margin-top:6px">
-          <div><strong>Q{{ loop.index }}.</strong> {{ q.question_text }} <span class="helper-text">[{{ q.marks }} mark{{ 's' if q.marks != 1 }}]</span></div>
-          {% if q.image_url %}<img src="{{ q.image_url }}" alt="" style="max-width:260px;display:block;margin:6px 0;background:#fff">{% endif %}
-          <ol type="A" style="margin:6px 0 0 18px"><li>{{ q.option_a }}</li><li>{{ q.option_b }}</li><li>{{ q.option_c }}</li><li>{{ q.option_d }}</li></ol>
-        </div>
-      </details>
-      <div class="flex gap-1 flex-wrap" style="margin-top:8px">
-        {% if editable %}
-        <a class="btn btn-sm btn-outline" href="{{ url_for('studio.question_edit', test_id=test.id, qid=q.id) }}">Edit</a>
-        <form method="POST" action="{{ url_for('studio.question_move', test_id=test.id, qid=q.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="dir" value="up"><button class="btn btn-sm btn-outline" type="submit" aria-label="Move up" {{ 'disabled' if loop.first }}>&uarr;</button></form>
-        <form method="POST" action="{{ url_for('studio.question_move', test_id=test.id, qid=q.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="dir" value="down"><button class="btn btn-sm btn-outline" type="submit" aria-label="Move down" {{ 'disabled' if loop.last }}>&darr;</button></form>
-        <button type="button" class="btn btn-sm btn-outline set-img" data-q="{{ q.id }}"><i class="fa-regular fa-image" aria-hidden="true"></i> {{ 'Change Image' if q.image_url else 'Add Image' }}</button>
-        {% if q.image_url %}
-        <form method="POST" action="{{ url_for('studio.question_set_image', qid=q.id) }}" data-confirm="Remove the image from this question? (The image stays in the library.)">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="image_id" value="">
-          <button class="btn btn-sm btn-outline" type="submit">Remove Image</button>
-        </form>
-        {% endif %}
-        {% endif %}
-        {% if q.id not in in_library %}
-        <form method="POST" action="{{ url_for('studio.question_save_to_library', qid=q.id) }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="btn btn-sm btn-secondary" type="submit">Save to My Questions</button>
-        </form>
-        {% endif %}
-        {% if editable %}
-        <form method="POST" action="{{ url_for('delete_question', question_id=q.id, test_id=test.id) }}" data-confirm="Delete this question from the test? (A copy in My Questions will remain.)">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <button class="btn btn-sm btn-danger" type="submit">Delete</button>
-        </form>
-        {% endif %}
+<div id="wsPanels" data-default="{{ 'add' if editable and not questions else 'questions' }}">
+
+  {# ───────── Panel 1: the questions of this test ───────── #}
+  <section class="tq-panel" data-panel="questions" id="questions" aria-label="Questions of this test">
+    <div class="card tq-sec" id="questionList" style="margin-bottom:.85rem">
+      <div class="card-head" style="margin-bottom:0;flex-wrap:wrap;gap:.6rem">
+        <h3 style="margin:0">All Questions in This Test ({{ questions|length }}) &middot; Total Marks: {{ total_marks }}</h3>
+        {% if questions %}<button type="button" class="btn btn-sm btn-outline" data-tq-preview aria-pressed="false"><i class="fa-solid fa-eye" aria-hidden="true"></i> Preview (as students see it)</button>{% endif %}
       </div>
     </div>
-    {% endfor %}
-  {% else %}<div class="empty-state">No questions yet.{% if editable %} Create one above or import from My Questions.{% endif %}</div>{% endif %}
+
+    {% if questions %}
+    <div class="tq-qlist" id="tqQuestions">
+      {% for q in questions %}
+      <article class="card tq-q" id="q{{ q.id }}">
+        <div class="tq-q-main">
+          <div class="tq-qtext sq-bn">{{ loop.index }}. {{ q.question_text }}</div>
+          {% if q.image_url %}<img class="tq-qimg" src="{{ q.image_url }}" alt="Question image" loading="lazy">{% endif %}
+          <ul class="tq-opts sq-bn">
+            {% for letter, opt in [('A', q.option_a), ('B', q.option_b), ('C', q.option_c), ('D', q.option_d)] %}
+            <li class="{{ 'ok' if letter == q.correct_option }}"><b>{{ letter }}</b><span>{{ opt }}</span></li>
+            {% endfor %}
+          </ul>
+          <div class="tq-meta">
+            <span class="badge badge-green"><i class="fa-solid fa-check" aria-hidden="true"></i> Correct: {{ q.correct_option }}</span>
+            <span class="badge badge-gray">{{ q.marks }} mark{{ 's' if q.marks != 1 }}</span>
+            {% if q.id in in_library %}<span class="badge badge-info">In My Questions</span>{% endif %}
+          </div>
+        </div>
+
+        <div class="tq-q-actions">
+          {% if editable %}
+          <a class="btn btn-sm btn-outline" href="{{ url_for('studio.question_edit', test_id=test.id, qid=q.id) }}"><i class="fa-solid fa-pen" aria-hidden="true"></i> Edit</a>
+          <form method="POST" action="{{ url_for('studio.question_move', test_id=test.id, qid=q.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="dir" value="up"><button class="tq-iconbtn" type="submit" aria-label="Move question {{ loop.index }} up" title="Move up" {{ 'disabled' if loop.first }}><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button></form>
+          <form method="POST" action="{{ url_for('studio.question_move', test_id=test.id, qid=q.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="dir" value="down"><button class="tq-iconbtn" type="submit" aria-label="Move question {{ loop.index }} down" title="Move down" {{ 'disabled' if loop.last }}><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button></form>
+          <span class="grow"></span>
+          <details class="tq-menu">
+            <summary class="tq-iconbtn" aria-label="More actions for question {{ loop.index }}"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></summary>
+            <div class="tq-menu-back" aria-hidden="true"></div>
+            <div class="tq-pop" role="menu">
+              <div class="sheet-title">Question {{ loop.index }}</div>
+              <button type="button" role="menuitem" class="set-img" data-q="{{ q.id }}"><i class="fa-regular fa-image" aria-hidden="true"></i> {{ 'Change Image' if q.image_url else 'Add Image' }}</button>
+              {% if q.image_url %}
+              <form method="POST" action="{{ url_for('studio.question_set_image', qid=q.id) }}" data-confirm="Remove the image from this question? (The image stays in the library.)">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="image_id" value="">
+                <button type="submit" role="menuitem"><i class="fa-solid fa-image-slash" aria-hidden="true"></i> Remove Image</button>
+              </form>
+              {% endif %}
+              {% if q.id not in in_library %}
+              <form method="POST" action="{{ url_for('studio.question_save_to_library', qid=q.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" role="menuitem"><i class="fa-regular fa-bookmark" aria-hidden="true"></i> Save to My Questions</button>
+              </form>
+              {% endif %}
+              <hr>
+              <form method="POST" action="{{ url_for('delete_question', question_id=q.id, test_id=test.id) }}" data-confirm="Delete this question from the test? (A copy in My Questions will remain.)">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" role="menuitem" class="danger"><i class="fa-solid fa-trash" aria-hidden="true"></i> Delete Question</button>
+              </form>
+            </div>
+          </details>
+          {% else %}
+          {% if q.id not in in_library %}
+          <form method="POST" action="{{ url_for('studio.question_save_to_library', qid=q.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-secondary" type="submit"><i class="fa-regular fa-bookmark" aria-hidden="true"></i> Save to My Questions</button>
+          </form>
+          {% endif %}
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="card tq-empty">
+      <div class="ic"><i class="fa-regular fa-circle-question" aria-hidden="true"></i></div>
+      <h3>No questions yet</h3>
+      {% if editable %}
+      <p>Write a new question, or bring in questions you already saved.</p>
+      <div class="tq-head-actions" style="justify-content:center"><a class="btn btn-primary" href="#add"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add a question</a></div>
+      {% else %}<p>This test has no questions.</p>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if questions and editable %}
+    <div class="tq-actionbar" style="margin-top:1rem">
+      <a class="btn btn-primary" href="{{ url_for('test_settings', test_id=test.id) }}">Next: Test rules <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
+      <a class="btn btn-outline" href="{{ url_for('test_review', test_id=test.id) }}">Skip to Review</a>
+    </div>
+    {% endif %}
+  </section>
+
+  {# ───────── Panel 2: create new questions (draft tests only) ───────── #}
+  {% if editable %}
+  <section class="tq-panel" data-panel="add" id="add" aria-label="Add new questions">
+    <div class="card tq-sec">
+      <h3><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Create New Question</h3>
+      <p class="lead">Questions created here go directly into <strong>{{ test.title }}</strong> (not into My Questions). A question can have <strong>text</strong>, an <strong>image</strong>, or both. New images are saved by default to the &ldquo;{{ test.title }}&rdquo; category.</p>
+      <div id="blocks"></div>
+      <div id="saveErr" class="flash error" style="display:none"></div>
+    </div>
+    <div class="tq-sticky-save">
+      <button type="button" class="btn btn-outline" id="addBtn"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add Another Question</button>
+      <button type="button" class="btn btn-primary" id="saveBtn">Save All Questions to Test</button>
+    </div>
+  </section>
+  {% endif %}
 </div>
 
 <form id="setImgForm" method="POST" style="display:none">
@@ -111,6 +144,21 @@
   var blocks = document.getElementById('blocks');
   var saveErr = document.getElementById('saveErr');
   var saving = false;
+
+  // Picture of an EXISTING question (menu item): choose in the picker, then post to the existing route.
+  document.querySelectorAll('.set-img').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var qid = btn.dataset.q;
+      var menu = btn.closest('details'); if (menu) menu.removeAttribute('open');
+      ImagePicker.open(function (im) {
+        var f = document.getElementById('setImgForm');
+        f.action = SET_URL.replace(/\/0\/image$/, '/' + qid + '/image');
+        document.getElementById('setImgId').value = im.id;
+        f.submit();
+      });
+    });
+  });
+
   if (!blocks) { return; }   // published test: the create form is not on the page
 
   function el(html) { var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; }
@@ -118,21 +166,21 @@
   function makeBlock() {
     var b = el(
       '<div class="sq-block">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><strong class="sq-title">Question</strong>' +
-      '<button type="button" class="btn btn-sm btn-danger rm">Remove</button></div>' +
-      '<label>Question Text (optional if an image is attached)</label>' +
-      '<textarea class="f-text sq-bn" rows="2" placeholder="Enter the question…"></textarea>' +
-      '<label>Question Image (optional)</label>' +
+      '<div class="sq-head"><strong class="sq-title">Question</strong>' +
+      '<button type="button" class="btn btn-sm btn-outline rm"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Remove</button></div>' +
+      '<label>Question text <span class="tq-hint">Optional if you attach an image.</span></label>' +
+      '<textarea class="f-text sq-bn" rows="3" placeholder="Type the question…"></textarea>' +
+      '<label>Question image <span class="tq-hint">Optional.</span></label>' +
       '<div class="sq-img"><button type="button" class="btn btn-sm btn-outline pick"><i class="fa-regular fa-image" aria-hidden="true"></i> Choose / Upload Image</button>' +
       '<span class="prev"></span></div>' +
-      '<label>Option A</label><input type="text" class="f-a sq-bn">' +
-      '<label>Option B</label><input type="text" class="f-b sq-bn">' +
-      '<label>Option C</label><input type="text" class="f-c sq-bn">' +
-      '<label>Option D</label><input type="text" class="f-d sq-bn">' +
-      '<div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:8px">' +
-      '<div style="flex:1;min-width:140px"><label>Correct Option</label><select class="f-correct"><option>A</option><option>B</option><option>C</option><option>D</option></select></div>' +
-      '<div style="flex:1;min-width:100px"><label>Marks</label><input type="number" class="f-marks" value="1" min="1"></div></div>' +
-      '<div class="sq-err"></div></div>');
+      '<div class="tq-grid2">' +
+      '<div><label>Option A</label><input type="text" class="f-a sq-bn"></div>' +
+      '<div><label>Option B</label><input type="text" class="f-b sq-bn"></div>' +
+      '<div><label>Option C</label><input type="text" class="f-c sq-bn"></div>' +
+      '<div><label>Option D</label><input type="text" class="f-d sq-bn"></div>' +
+      '<div><label>Correct option</label><select class="f-correct"><option>A</option><option>B</option><option>C</option><option>D</option></select></div>' +
+      '<div><label>Marks</label><input type="number" class="f-marks" value="1" min="1" max="100" inputmode="numeric"></div></div>' +
+      '<div class="sq-err" role="alert"></div></div>');
     b._imageId = null;
     var prev = b.querySelector('.prev'), pickBtn = b.querySelector('.pick');
     function showImage(im) {
@@ -154,7 +202,7 @@
   function renumber() {
     var all = blocks.querySelectorAll('.sq-block');
     all.forEach(function (b, i) {
-      b.querySelector('.sq-title').textContent = 'Question ' + (i + 1);
+      b.querySelector('.sq-title').textContent = 'New question ' + (i + 1);
       b.querySelector('.rm').style.display = all.length > 1 ? '' : 'none';
     });
   }
@@ -181,7 +229,7 @@
     });
     if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
-
+  var SAVE_LABEL = 'Save All Questions to Test';
   document.getElementById('addBtn').addEventListener('click', addBlock);
   document.getElementById('saveBtn').addEventListener('click', function () {
     if (saving) return;
@@ -192,29 +240,15 @@
       body: JSON.stringify({ questions: collect() }) })
       .then(function (r) { return r.json().catch(function () { return { ok: false, errors: [{ index: -1, message: 'The server returned an invalid response. Please try again without reloading the page.' }] }; }); })
       .then(function (d) {
-        if (d.ok) { window.location.reload(); return; }
+        if (d.ok) { try { history.replaceState(null, '', '#questions'); } catch (e) {} window.location.reload(); return; }   // back to the list, with the new questions
         showErrors(d.errors || [{ index: -1, message: 'Could not save.' }]);
-        saving = false; btn.disabled = false; btn.textContent = 'Save All Questions';
+        saving = false; btn.disabled = false; btn.textContent = SAVE_LABEL;
       })
       .catch(function () {
         showErrors([{ index: -1, message: 'Network error. Your input has not been lost; please try again.' }]);
-        saving = false; btn.disabled = false; btn.textContent = 'Save All Questions';
+        saving = false; btn.disabled = false; btn.textContent = SAVE_LABEL;
       });
   });
-
-  // আগের প্রশ্নে ছবি বসানো
-  document.querySelectorAll('.set-img').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var qid = btn.dataset.q;
-      ImagePicker.open(function (im) {
-        var f = document.getElementById('setImgForm');
-        f.action = SET_URL.replace(/\/0\/image$/, '/' + qid + '/image');
-        document.getElementById('setImgId').value = im.id;
-        f.submit();
-      });
-    });
-  });
-
   addBlock();
 })();
 </script>

@@ -1,76 +1,69 @@
 {% extends "base.html" %}
 {% block title %}{{ 'Edit' if editing else 'New' }} · My Questions{% endblock %}
 {% block content %}
-{% include "partials/_studio_nav.html" %}
-<div class="card">
-  <h2>{{ 'My Questions: Edit Question' if editing else 'My Questions: New Question' }}</h2>
-  <p class="helper-text">Text and image are separate — either one is enough, or provide both. Each question can have at most one image.</p>
-</div>
-<div class="card">
-  <form method="POST" accept-charset="UTF-8" id="qform">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="hidden" name="image_id" id="image_id" value="{{ item.image_id or '' }}">
-    <label>Question Text</label>
-    <textarea name="question_text" rows="3" style="font-family:'Noto Sans Bengali',Inter,sans-serif">{{ item.question_text or '' }}</textarea>
+<nav class="tq-crumb" aria-label="Breadcrumb">
+  <a href="{{ url_for('qbank.questions') }}">My Questions</a> <i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i>
+  <span aria-current="page">{{ 'Edit question' if editing else 'New question' }}</span>
+</nav>
+{% set _cid = (item.image_id or 0)|int %}
+{% set _cur = (images|selectattr('id', 'equalto', _cid)|list|first) if _cid else none %}
+
+<form method="POST" accept-charset="UTF-8" id="qform" class="tq-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="image_id" id="image_id" value="{{ item.image_id or '' }}">
+
+  <div class="card tq-sec">
+    <h2><i class="fa-solid fa-pen" aria-hidden="true"></i> My Questions: {{ 'Edit Question' if editing else 'New Question' }}</h2>
+    <p class="lead">Text and image are separate &mdash; either one is enough, or provide both. Each question can have at most one image. Saving here keeps the question in My Questions only; it joins a test when you import it.</p>
+
+    <label for="qText">Question Text <span class="hint">Optional if you attach an image.</span></label>
+    <textarea id="qText" name="question_text" rows="4" class="sq-bn">{{ item.question_text or '' }}</textarea>
 
     <label>Image (optional)</label>
-    <div id="chosen" class="helper-text" style="margin-bottom:6px">No image selected</div>
-    <button type="button" class="btn btn-sm btn-outline" id="openPicker">Choose Image from Library</button>
-    <button type="button" class="btn btn-sm btn-outline" id="clearImg" style="display:none">Remove Image</button>
-    <div id="picker" style="display:none;margin-top:10px">
-      <select id="pickCat" style="margin-bottom:8px">
-        <option value="">All Categories</option>
-        {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
-      </select>
-      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;max-height:340px;overflow:auto">
-        {% for im in images %}
-        <button type="button" class="pick" data-id="{{ im.id }}" data-cat="{{ im.category_id }}" data-src="{{ im.url|cdn_thumb(240) }}"
-                style="border:2px solid var(--border);border-radius:8px;padding:2px;background:#fff;cursor:pointer" title="{{ im.category_name }}">
-          <img src="{{ im.url|cdn_thumb(240) }}" loading="lazy" alt="" style="width:100%;height:90px;object-fit:contain">
-        </button>
-        {% else %}<div class="text-muted">No images in the library. <a href="{{ url_for('studio.library') }}">Upload an image</a> first.</div>{% endfor %}
-      </div>
+    <div class="sq-img">
+      <img id="chosenImg" src="{{ _cur.url|cdn_thumb(240) if _cur else '' }}" alt="" style="{{ '' if _cur else 'display:none' }}">
+      <span id="chosen" class="helper-text" style="margin:0">{% if _cur %}Image selected{% elif _cid %}Image #{{ _cid }} selected{% else %}No image selected{% endif %}</span>
+      <button type="button" class="btn btn-sm btn-outline" id="openPicker"><i class="fa-regular fa-image" aria-hidden="true"></i> Choose / Upload Image</button>
+      <button type="button" class="btn btn-sm btn-outline" id="clearImg" {{ '' if _cid else 'style=display:none' }}><i class="fa-solid fa-xmark" aria-hidden="true"></i> Remove Image</button>
     </div>
+  </div>
 
-    <label>Option A</label><input type="text" name="option_a" required value="{{ item.option_a or '' }}" style="font-family:'Noto Sans Bengali',Inter,sans-serif">
-    <label>Option B</label><input type="text" name="option_b" required value="{{ item.option_b or '' }}" style="font-family:'Noto Sans Bengali',Inter,sans-serif">
-    <label>Option C</label><input type="text" name="option_c" required value="{{ item.option_c or '' }}" style="font-family:'Noto Sans Bengali',Inter,sans-serif">
-    <label>Option D</label><input type="text" name="option_d" required value="{{ item.option_d or '' }}" style="font-family:'Noto Sans Bengali',Inter,sans-serif">
-    <label>Correct Answer</label>
-    <select name="correct_option" required>
-      {% for l in ['A','B','C','D'] %}<option value="{{ l }}" {{ 'selected' if item.correct_option == l }}>{{ l }}</option>{% endfor %}
-    </select>
-    <div class="flex gap-1 flex-wrap mt-2">
-      <button class="btn btn-primary" type="submit">Save</button>
-      {% if not editing %}<button class="btn btn-secondary" type="submit" name="save_and_new" value="1">Save &amp; Add Another</button>{% endif %}
-      <a class="btn btn-outline" href="{{ url_for('qbank.questions') }}">Cancel</a>
+  <div class="card tq-sec">
+    <h3><i class="fa-solid fa-list-ul" aria-hidden="true"></i> Options</h3>
+    <div class="tq-grid2">
+      {% for k in ['a','b','c','d'] %}
+      <div><label for="opt{{ k }}">Option {{ k|upper }}</label>
+        <input id="opt{{ k }}" type="text" name="option_{{ k }}" required value="{{ item['option_' ~ k] or '' }}" class="sq-bn"></div>
+      {% endfor %}
+      <div><label for="qCorrect">Correct Answer</label>
+        <select id="qCorrect" name="correct_option" required>
+          {% for l in ['A','B','C','D'] %}<option value="{{ l }}" {{ 'selected' if item.correct_option == l }}>{{ l }}</option>{% endfor %}
+        </select></div>
     </div>
-  </form>
-</div>
+  </div>
+
+  <div class="tq-sticky-save">
+    <a class="btn btn-outline" href="{{ url_for('qbank.questions') }}">Cancel</a>
+    {% if not editing %}<button class="btn btn-secondary" type="submit" name="save_and_new" value="1">Save &amp; Add Another</button>{% endif %}
+    <button class="btn btn-primary" type="submit">Save</button>
+  </div>
+</form>
+{% set max_files = image_limits().files %}{% set max_mb = image_limits().mb %}
+{% include "partials/_image_picker.html" %}
 {% endblock %}
 {% block extra_js %}
 <script nonce="{{ csp_nonce() }}">
 (function () {
-  const idEl = document.getElementById('image_id'), chosen = document.getElementById('chosen');
-  const picker = document.getElementById('picker'), clearBtn = document.getElementById('clearImg');
-  const picks = Array.from(document.querySelectorAll('.pick'));
-  function show() {
-    const cur = idEl.value, hit = picks.find(p => p.dataset.id === cur);
-    chosen.innerHTML = '';
-    if (cur) {
-      if (hit) { const i = document.createElement('img'); i.src = hit.dataset.src; i.alt = ''; i.style.cssText = 'max-height:110px;max-width:100%;background:#fff;border-radius:8px'; chosen.appendChild(i); }
-      else chosen.textContent = 'Image #' + cur + ' selected';
-    } else chosen.textContent = 'No image selected';
-    clearBtn.style.display = cur ? '' : 'none';
-    picks.forEach(p => p.style.borderColor = (p.dataset.id === cur) ? 'var(--primary)' : 'var(--border)');
-  }
-  document.getElementById('openPicker').onclick = () => { picker.style.display = picker.style.display === 'none' ? '' : 'none'; };
-  clearBtn.onclick = () => { idEl.value = ''; show(); };
-  document.getElementById('pickCat').onchange = function () {
-    picks.forEach(p => p.style.display = (!this.value || p.dataset.cat === this.value) ? '' : 'none');
-  };
-  picks.forEach(p => p.onclick = () => { idEl.value = p.dataset.id; show(); });
-  show();
+  var idEl = document.getElementById('image_id'), chosen = document.getElementById('chosen'), img = document.getElementById('chosenImg');
+  var clr = document.getElementById('clearImg');
+  document.getElementById('openPicker').addEventListener('click', function () {
+    ImagePicker.open(function (im) {
+      idEl.value = im.id; img.src = im.thumb || im.url; img.style.display = ''; chosen.textContent = 'Image selected'; clr.style.display = '';
+    });
+  });
+  clr.addEventListener('click', function () {
+    idEl.value = ''; img.removeAttribute('src'); img.style.display = 'none'; chosen.textContent = 'No image selected'; clr.style.display = 'none';
+  });
 })();
 </script>
 {% endblock %}

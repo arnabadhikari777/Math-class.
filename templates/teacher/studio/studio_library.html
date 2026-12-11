@@ -2,74 +2,134 @@
 {% block title %}Image Library{% endblock %}
 {% block content %}
 {% include "partials/_studio_nav.html" %}
-<div class="card">
-  <h2>Image Library</h2>
-  <p class="helper-text">Organize images by category. You can pick images from here while creating questions in the Test Workspace. When uploading directly from here, you choose the category yourself.</p>
-</div>
 
 {% if problem %}
-<div class="card"><p style="color:var(--danger)"><strong>{{ problem }}</strong></p></div>
+<div class="tq-note bad"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><div class="tq-note-body"><strong>{{ problem }}</strong></div></div>
 {% endif %}
 
-<div class="card">
-  <h3>Upload Images</h3>
-  <form method="POST" action="{{ url_for('studio.library_upload') }}" enctype="multipart/form-data">
+{# ───────── Upload ───────── #}
+<div class="card tq-sec">
+  <h3><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i> Upload Images</h3>
+  <p class="lead">Pick the category the pictures belong to. You can also pick images from here while creating questions in the Test Workspace.</p>
+  <form method="POST" action="{{ url_for('studio.library_upload') }}" enctype="multipart/form-data" class="tq-form" style="max-width:none">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="flex gap-1 flex-wrap">
-      <div style="flex:1;min-width:180px">
-        <label>Category</label>
-        <select name="category_id">
+    <div class="tq-grid2">
+      <div>
+        <label for="upCat">Category</label>
+        <select id="upCat" name="category_id">
           <option value="">— New category (enter name beside) —</option>
           {% for c in categories %}<option value="{{ c.id }}" {{ 'selected' if selected == c.id }}>{{ c.name }} ({{ c.image_count }})</option>{% endfor %}
         </select>
       </div>
-      <div style="flex:1;min-width:180px">
-        <label>New Category</label>
-        <input type="text" name="new_category" maxlength="60" placeholder="e.g. Calculus, Geometry">
+      <div>
+        <label for="upNew">New Category</label>
+        <input id="upNew" type="text" name="new_category" maxlength="60" placeholder="e.g. Calculus, Geometry">
       </div>
     </div>
-    <label>Images (JPG, PNG, WEBP, GIF — max {{ max_mb }} MB each, up to {{ max_files }} at a time)</label>
-    <input type="file" name="images" accept="image/jpeg,image/png,image/webp,image/gif" multiple required>
-    <div class="mt-1"><button class="btn btn-primary" type="submit" data-busy-text="Uploading…">Upload</button></div>
+    <label class="tq-drop" id="tqDrop" style="margin-top:.9rem">
+      <i class="fa-solid fa-images big" aria-hidden="true"></i>
+      <div style="font-weight:600;margin-top:.3rem">Tap to choose images, or drop them here</div>
+      <div class="tq-hint">JPG, PNG, WEBP, GIF &middot; max {{ max_mb }} MB each &middot; up to {{ max_files }} at a time</div>
+      <input type="file" id="tqUpload" name="images" accept="image/jpeg,image/png,image/webp,image/gif" multiple required data-max-files="{{ max_files }}" data-max-mb="{{ max_mb }}">
+    </label>
+    <ul class="tq-filelist" id="tqFileList" aria-live="polite"></ul>
+    <div class="tq-formbar"><button class="btn btn-primary" type="submit" id="tqUploadGo" data-busy-text="Uploading…"><i class="fa-solid fa-upload" aria-hidden="true"></i> Upload</button></div>
   </form>
 </div>
 
+{# ───────── Browse ───────── #}
 <div class="card">
-  <h3>Images by Category</h3>
-  <div class="flex gap-1 flex-wrap mt-1">
-    <a class="btn btn-sm {{ 'btn-primary' if not selected else 'btn-outline' }}" href="{{ url_for('studio.library') }}">All</a>
+  <div class="card-head" style="flex-wrap:wrap;gap:.6rem">
+    <h3 style="margin:0">Images by Category</h3>
+    <details class="tq-menu">
+      <summary class="btn btn-sm btn-outline"><i class="fa-solid fa-folder-plus" aria-hidden="true"></i> New category</summary>
+      <div class="tq-menu-back" aria-hidden="true"></div>
+      <div class="tq-pop" style="min-width:280px;padding:.8rem">
+        <div class="sheet-title">New category</div>
+        <form method="POST" action="{{ url_for('studio.category_create') }}" class="tq-form" style="max-width:none">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <label for="newCatName" style="margin-top:0">Category name</label>
+          <input id="newCatName" type="text" name="name" maxlength="60" required placeholder="e.g. Trigonometry">
+          <button class="btn btn-primary" type="submit" style="margin-top:.7rem;width:100%;justify-content:center">Create category</button>
+        </form>
+      </div>
+    </details>
+  </div>
+
+  <div class="tq-cats" role="group" aria-label="Filter by category">
+    <a class="tq-filter {{ 'on' if not selected }}" href="{{ url_for('studio.library') }}">All</a>
     {% for c in categories %}
-    <a class="btn btn-sm {{ 'btn-primary' if selected == c.id else 'btn-outline' }}" href="{{ url_for('studio.library', category=c.id) }}">{{ c.name }} ({{ c.image_count }})</a>
+    <a class="tq-filter {{ 'on' if selected == c.id }}" href="{{ url_for('studio.library', category=c.id) }}">{{ c.name }} <span class="n">{{ c.image_count }}</span></a>
     {% endfor %}
   </div>
+
   {% if selected %}
   {% for c in categories if c.id == selected and c.image_count == 0 %}
-  <form method="POST" action="{{ url_for('studio.category_delete', cid=c.id) }}" class="mt-1" data-confirm="Delete this empty category?">
+  <form method="POST" action="{{ url_for('studio.category_delete', cid=c.id) }}" style="margin-bottom:.9rem" data-confirm="Delete this empty category?">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button class="btn btn-sm btn-danger" type="submit">Delete This Empty Category</button>
+    <button class="btn btn-sm btn-danger" type="submit"><i class="fa-solid fa-trash" aria-hidden="true"></i> Delete This Empty Category</button>
   </form>
   {% endfor %}
   {% endif %}
 
   {% if images %}
-  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:14px">
+  <div class="tq-search" style="margin-bottom:.9rem"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+    <input type="search" id="tqImgSearch" placeholder="Search by file name" aria-label="Search images by file name" autocomplete="off"></div>
+  <div class="tq-imggrid" id="tqImages">
     {% for im in images %}
     {% set used = im.used_tests + im.used_bank %}
-    <div class="item-box" style="padding:8px">
-      <a href="{{ im.url }}" target="_blank" rel="noopener"><img src="{{ im.url|img_thumb(320) }}" loading="lazy" alt="" style="width:100%;height:130px;object-fit:contain;background:#fff;border-radius:8px"></a>
-      <div class="item-meta" style="margin-top:6px;word-break:break-word">
-        <b>{{ im.category_name }}</b><br>
-        {{ im.original_name or '' }}<br>
-        {% if im.width %}{{ im.width }}×{{ im.height }}px{% endif %}{% if im.bytes %} · {{ (im.bytes / 1024)|round|int }} KB{% endif %}<br>
-        Used in {{ used }} question(s)
+    {% set _kb = ((im.bytes / 1024)|round|int ~ ' KB') if im.bytes else '' %}
+    {% set _dim = (im.width ~ '×' ~ im.height ~ ' px') if im.width else '' %}
+    <article class="card tq-img" data-name="{{ im.original_name or '' }} {{ im.category_name }}">
+      <a class="tq-img-thumb" href="{{ im.url }}" target="_blank" rel="noopener" data-lightbox
+         data-full="{{ im.url }}" data-name="{{ im.original_name or 'Image' }}" data-category="{{ im.category_name }}"
+         data-size="{{ _kb }}" data-dim="{{ _dim }}" data-date="{{ (im.created_at or '')[:10] }}"
+         data-usage="{{ 'Used in ' ~ used ~ ' question(s) - cannot be deleted' if used else 'Not used yet' }}"
+         aria-label="Preview {{ im.original_name or 'image' }}">
+        <img src="{{ im.url|img_thumb(320) }}" loading="lazy" alt="">
+      </a>
+      <div class="tq-img-body">
+        <div class="tq-img-name">{{ im.original_name or 'Image' }}</div>
+        <div class="tq-img-sub">{{ im.category_name }}{% if _dim %} &middot; {{ _dim }}{% endif %}{% if _kb %} &middot; {{ _kb }}{% endif %}</div>
+        <div class="tq-img-foot">
+          {% if used %}<span class="badge badge-info" title="Images used in questions cannot be deleted">Used in {{ used }} question(s)</span>
+          {% else %}<span class="badge badge-gray">Unused</span>{% endif %}
+          <form method="POST" action="{{ url_for('studio.image_delete', image_id=im.id) }}" data-confirm="{{ 'This image is used in questions, so it cannot be deleted.' if used else 'Permanently delete this image from Cloudinary and the library?' }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm btn-danger" type="submit" {{ 'disabled title="Used in questions - cannot be deleted"' if used }} aria-label="Delete {{ im.original_name or 'image' }}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
+          </form>
+        </div>
       </div>
-      <form method="POST" action="{{ url_for('studio.image_delete', image_id=im.id) }}" style="margin-top:6px" data-confirm="{{ 'This image is used in questions, so it cannot be deleted.' if used else 'Permanently delete this image from Cloudinary and the library?' }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="btn btn-sm btn-danger" type="submit" {{ 'disabled' if used }}>Delete</button>
-      </form>
-    </div>
+    </article>
     {% endfor %}
   </div>
-  {% else %}<div class="empty-state mt-1">There are no images in this category yet.</div>{% endif %}
+  <div class="tq-empty" id="tqImgNone" hidden><div class="ic"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></div><h3>No image matches</h3><p>Try another file name.</p></div>
+  {% else %}
+  <div class="tq-empty">
+    <div class="ic"><i class="fa-regular fa-images" aria-hidden="true"></i></div>
+    <h3>{{ 'No images in this category yet' if selected else 'Your library is empty' }}</h3>
+    <p>Upload pictures above. Once uploaded, you can attach them to any question without uploading again.</p>
+  </div>
+  {% endif %}
 </div>
+
+<dialog class="tq-lightbox" id="tqLightbox" aria-label="Image preview">
+  <div class="tq-lb-box">
+    <div class="tq-lb-img"><img id="lbImg" alt=""></div>
+    <div class="tq-lb-body">
+      <h3 id="lbName" style="margin:0;overflow-wrap:anywhere">Image</h3>
+      <dl>
+        <dt>Category</dt><dd id="lbCat"></dd>
+        <dt>Size</dt><dd id="lbSize"></dd>
+        <dt>Dimensions</dt><dd id="lbDim"></dd>
+        <dt>Uploaded</dt><dd id="lbDate"></dd>
+        <dt>Usage</dt><dd id="lbUse"></dd>
+      </dl>
+    </div>
+    <div class="tq-lb-foot">
+      <a class="btn btn-outline" id="lbOpen" target="_blank" rel="noopener"><i class="fa-solid fa-up-right-from-square" aria-hidden="true"></i> Open original</a>
+      <button type="button" class="btn btn-primary" id="lbClose">Close</button>
+    </div>
+  </div>
+</dialog>
 {% endblock %}

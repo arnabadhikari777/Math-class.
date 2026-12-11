@@ -136,7 +136,7 @@ class UiV2(AppCase):
 
     def test_teacher_sidebar_groups_and_links(self):
         html = self.teacher().get("/teacher/dashboard").get_data(as_text=True)
-        for text in ("Main", "Communication", "Advanced", "My Questions", "Test Workspace", "Image Library", "Notices", "Inbox",
+        for text in ("Main", "Communication", "Advanced", "Tests &amp; Questions", "My Questions", "Image Library", "Notices", "Inbox",
                      "Activity Log", "Data Cleanup", "Export students"):
             self.assertIn(text, html)
 
@@ -156,7 +156,9 @@ class UiV2(AppCase):
     def test_studio_pages_share_the_same_tabs(self):
         for url in ("/teacher/bank/questions", "/teacher/studio/library"):
             html = self.teacher().get(url).get_data(as_text=True)
-            for tab in ("My Questions", "Test Workspace", "Image Library"):
+            # Redesign: one "Tests & Questions" switcher (Tests | My Questions | Image Library) on every list page.
+            # "Tests" replaced the duplicate "Test Workspace" entry, which opened the very same page.
+            for tab in ("My Questions", "Image Library", 'aria-label="Tests and questions"', ">Tests</span>"):
                 self.assertIn(tab, html, url)
 
     # ------------------------------------------------------------ exam + math

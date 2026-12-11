@@ -73,3 +73,6 @@ app.register_blueprint(question_bank.bp)
 app.register_blueprint(question_studio.bp)
 app.register_blueprint(hybrid.bp)
 app.jinja_env.globals["qimg"] = question_bank.question_image_url
+from backend.routes.teacher import ui_helpers  # noqa: E402  (read-only helpers for the Teacher templates)
+app.jinja_env.globals["draft_tests"] = ui_helpers.draft_tests
+app.jinja_env.globals["image_limits"] = ui_helpers.image_limits

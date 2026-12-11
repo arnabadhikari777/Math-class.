@@ -1,0 +1,16 @@
+{# Tabs of one test's workspace: Questions | Add a question | Import from My Questions.
+   Needs: test, tab ('questions' | 'add' | 'import'), editable. Optional: ws_count.
+   Add / Import exist only while the test is a draft (a published test is locked). On the workspace page the first two
+   switch panels without reloading (static/js/teacher.js); on the import page every tab is a normal link. #}
+{% set _here = request.endpoint == 'studio.test_questions' %}
+{% set _wsu = url_for('studio.test_questions', test_id=test.id) %}
+<nav class="tq-tabs" aria-label="Test Workspace sections" role="tablist" {% if not editable %}style="grid-auto-flow:row;grid-template-columns:1fr"{% endif %}>
+  {% if _here %}
+  <button type="button" role="tab" data-tq-tab="questions" class="{{ 'on' if tab == 'questions' }}"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Questions{% if ws_count is defined %} <span class="n">{{ ws_count }}</span>{% endif %}</button>
+  {% if editable %}<button type="button" role="tab" data-tq-tab="add" class="{{ 'on' if tab == 'add' }}"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add Questions</button>{% endif %}
+  {% else %}
+  <a role="tab" href="{{ _wsu }}#questions"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Questions</a>
+  {% if editable %}<a role="tab" href="{{ _wsu }}#add"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add Questions</a>{% endif %}
+  {% endif %}
+  {% if editable %}<a role="tab" class="{{ 'on' if tab == 'import' }}" href="{{ url_for('qbank.import_to_test', test_id=test.id) }}"{% if tab == 'import' %} aria-current="page"{% endif %}><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Import from My Questions</a>{% endif %}
+</nav>

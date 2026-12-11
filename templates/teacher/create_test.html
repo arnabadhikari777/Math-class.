@@ -1,46 +1,76 @@
 {% extends "base.html" %}
 {% block title %}Create Test{% endblock %}
 {% block content %}
-<div class="card" style="max-width:480px;">
-  <h2>Create a New Test</h2>
-  <form method="POST" action="{{ url_for('create_test') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>Test Title</label>
-    <input type="text" name="title" required placeholder="e.g., Algebra - Model Test 1">
+<nav class="tq-crumb" aria-label="Breadcrumb">
+  <a href="{{ url_for('manage_tests') }}">Manage Tests</a> <i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i>
+  <span aria-current="page">New test</span>
+</nav>
+{% set step = 1 %}{% include "partials/_test_steps.html" %}
 
-    <label>Subject</label>
-    <input type="text" name="subject" placeholder="e.g., Mathematics">
+<form method="POST" action="{{ url_for('create_test') }}" class="tq-form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-    <label>Class</label>
-    <select name="class_name" required>
-      <option value="" disabled selected>SELECT YOUR CLASS</option>
-      {% for opt in class_options %}
-      <option value="{{ opt.value }}">{{ opt.label }}</option>
-      {% endfor %}
-    </select>
+  <div class="card tq-sec">
+    <h2><i class="fa-solid fa-file-pen" aria-hidden="true"></i> Create a New Test</h2>
+    <p class="lead">Step 1 of 4 &mdash; basic details. Next you will add questions, then check the rules and publish.</p>
 
-    <label>Duration (minutes)</label>
-    <input type="number" name="duration_minutes" value="30" min="1" required>
+    <label for="tTitle">Test Title</label>
+    <input id="tTitle" type="text" name="title" required placeholder="e.g., Algebra - Model Test 1" autocomplete="off">
 
-    <label>If time is over before submitting</label>
-    <select name="late_policy">
-      <option value="auto_submit" selected>Auto-submit the last saved answers</option>
-      <option value="reject" >Reject the late submission</option>
-    </select>
+    <div class="tq-grid2">
+      <div>
+        <label for="tClass">Class</label>
+        <select id="tClass" name="class_name" required>
+          <option value="" disabled selected>SELECT YOUR CLASS</option>
+          {% for opt in class_options %}
+          <option value="{{ opt.value }}">{{ opt.label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="tSubject">Subject <span class="hint">Optional</span></label>
+        <input id="tSubject" type="text" name="subject" placeholder="e.g., Mathematics">
+      </div>
+    </div>
 
-    <label>Grace seconds after the deadline <span class="helper-text">(network delay allowance)</span></label>
-    <input type="number" name="grace_seconds" value="30" min="0" max="600">
+    <label for="tDur">Duration (minutes)</label>
+    <input id="tDur" type="number" name="duration_minutes" value="30" min="1" required inputmode="numeric">
+  </div>
 
-    <label>Negative marks per wrong answer <span class="helper-text">(0 = none)</span></label>
-    <input type="number" name="negative_marks" value="0" min="0" step="0.25">
+  <div class="card tq-sec">
+    <details class="tq-details">
+      <summary><i class="fa-solid fa-sliders" aria-hidden="true" style="color:var(--primary)"></i> Test rules <span class="hint" style="margin:0">&nbsp;(defaults are fine &mdash; change only if needed)</span></summary>
+      <div style="margin-top:.6rem">
+        <label for="tLate">If time is over before submitting</label>
+        <select id="tLate" name="late_policy">
+          <option value="auto_submit" selected>Auto-submit the last saved answers</option>
+          <option value="reject" >Reject the late submission</option>
+        </select>
 
-    <label>When students see their result</label>
-    <select name="result_release">
-      <option value="immediate" selected>Immediately after submission</option>
-      <option value="manual">After I release the results</option>
-    </select>
+        <div class="tq-grid2">
+          <div>
+            <label for="tGrace">Grace seconds after the deadline <span class="hint">Network delay allowance</span></label>
+            <input id="tGrace" type="number" name="grace_seconds" value="30" min="0" max="600" inputmode="numeric">
+          </div>
+          <div>
+            <label for="tNeg">Negative marks per wrong answer <span class="hint">0 = none</span></label>
+            <input id="tNeg" type="number" name="negative_marks" value="0" min="0" step="0.25" inputmode="decimal">
+          </div>
+        </div>
 
-    <p class="helper-text">The test is saved as a <strong>draft</strong>. Students are not notified until you publish it.</p>
-    <button class="btn btn-full" type="submit">Create Draft & Add Questions</button>
-  </form>
-</div>
+        <label for="tRel">When students see their result</label>
+        <select id="tRel" name="result_release">
+          <option value="immediate" selected>Immediately after submission</option>
+          <option value="manual">After I release the results</option>
+        </select>
+      </div>
+    </details>
+  </div>
+
+  <div class="tq-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><div class="tq-note-body">The test is saved as a <strong>draft</strong>. Students are not notified until you publish it.</div></div>
+  <div class="tq-formbar">
+    <a class="btn btn-outline" href="{{ url_for('manage_tests') }}">Cancel</a>
+    <button class="btn btn-primary" type="submit" data-busy-text="Creating…">Create Draft & Add Questions</button>
+  </div>
+</form>
 {% endblock %}

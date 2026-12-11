@@ -88,7 +88,7 @@ class V3(AppCase):
             for old in ("Question Bank", "Question Studio", "Test questions", "Saved questions"):
                 self.assertNotIn(old, html, "%s still shows %r" % (url, old))
         html = t.get("/teacher/bank/questions").get_data(as_text=True)
-        for new in ("My Questions", "Test Workspace", "Image Library"):
+        for new in ("My Questions", "Tests", "Image Library"):      # "Tests" = the one entry point to every test workspace
             self.assertIn(new, html)
         self.assertIn("<title>My Questions", html.replace("\n", ""))
 

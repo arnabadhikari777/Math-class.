@@ -2,11 +2,21 @@
 {% block title %}Results - {{ test.title }}{% endblock %}
 {% block content %}
 <style>@media print { nav, header, footer, .no-print, form, .btn { display: none !important; } .card { box-shadow: none; border: 0; } }</style>
+<nav class="tq-crumb no-print" aria-label="Breadcrumb">
+  <a href="{{ url_for('manage_tests') }}">Manage Tests</a> <i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i>
+  <span aria-current="page">{{ test.title }} &middot; Results</span>
+</nav>
 <div class="card">
-  <h2><i class="fa-solid fa-chart-column" aria-hidden="true"></i> {{ test.title }} - Results Overview</h2>
+  <div class="card-head" style="flex-wrap:wrap;gap:.6rem">
+    <h2 style="margin:0"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> {{ test.title }} - Results Overview</h2>
+    <div class="tq-actionbar no-print" style="flex:0 0 auto">
+      <a class="btn btn-sm btn-outline" style="flex:0 0 auto" href="{{ url_for('test_review', test_id=test.id) }}"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Review</a>
+      <a class="btn btn-sm btn-outline" style="flex:0 0 auto" href="{{ url_for('add_questions', test_id=test.id) }}"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Manage Questions</a>
+    </div>
+  </div>
   <p class="helper-text">Total Submissions: {{ results|length }} students</p>
   {% if stats.count %}
-  <div class="stat-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.6rem;margin:.6rem 0 1rem">
+  <div class="stat-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:.6rem;margin:.6rem 0 1rem">
     <div class="stat"><div class="num">{{ stats.count }}</div><div class="label">Submitted</div></div>
     <div class="stat"><div class="num">{{ stats.avg }}%</div><div class="label">Average</div></div>
     <div class="stat"><div class="num">{{ stats.high }}%</div><div class="label">Highest</div></div>
@@ -31,8 +41,9 @@
   {% endif %}
 
   {% if results %}
-    <table>
-      <tr>
+    <div class="tq-table-wrap">
+    <table class="tq-table">
+      <thead><tr>
         <th>#</th>
         <th>Name</th>
         <th>Class</th>
@@ -42,27 +53,30 @@
         <th>Negative deducted</th>
         <th>Submission Time</th>
         <th>Details / PDF</th>
-      </tr>
+      </tr></thead>
+      <tbody>
       {% for r in results %}
         <tr>
-          <td>{{ loop.index }}</td>
-          <td>{{ r.name }}</td>
-          <td>{{ r.class_name }}</td>
-          <td>{{ r.roll or '-' }}</td>
-          <td>{{ r.score|marks }} / {{ r.total_marks|marks }}</td>
-          <td>{% if r.correct_count is not none %}{{ r.correct_count }} / {{ r.wrong_count }} / {{ r.unanswered_count }}{% else %}-{% endif %}</td>
-          <td>{% if r.negative_marks_total %}−{{ r.negative_marks_total|marks }}{% else %}0{% endif %}</td>
-          <td>{{ r.submitted_at[:16].replace('T',' ') }}</td>
-          <td style="white-space:nowrap;">
+          <td data-label="#">{{ loop.index }}</td>
+          <td data-label="Name"><strong>{{ r.name }}</strong></td>
+          <td data-label="Class">{{ r.class_name }}</td>
+          <td data-label="Roll">{{ r.roll or '-' }}</td>
+          <td data-label="Score">{{ r.score|marks }} / {{ r.total_marks|marks }}</td>
+          <td data-label="C / W / U">{% if r.correct_count is not none %}{{ r.correct_count }} / {{ r.wrong_count }} / {{ r.unanswered_count }}{% else %}-{% endif %}</td>
+          <td data-label="Negative deducted">{% if r.negative_marks_total %}−{{ r.negative_marks_total|marks }}{% else %}0{% endif %}</td>
+          <td data-label="Submitted">{{ r.submitted_at[:16].replace('T',' ') }}</td>
+          <td class="tq-acts" style="white-space:nowrap;">
             <a class="btn btn-sm" href="{{ url_for('teacher_student_result', test_id=test.id, result_id=r.id) }}"><i class="fa-solid fa-eye" aria-hidden="true"></i> Answers</a>
             <a class="btn btn-sm btn-secondary" href="{{ url_for('download_student_result_pdf', test_id=test.id, result_id=r.id) }}"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> PDF</a>
           </td>
         </tr>
       {% endfor %}
+      </tbody>
     </table>
+    </div>
   {% else %}
-    <div class="empty-state">No students have attempted this test yet.</div>
+    <div class="tq-empty"><div class="ic"><i class="fa-regular fa-clipboard" aria-hidden="true"></i></div><h3>No submissions yet</h3><p>No students have attempted this test yet.</p></div>
   {% endif %}
 </div>
-<a class="btn btn-secondary" href="{{ url_for('manage_tests') }}">Back to All Tests</a>
+<a class="btn btn-secondary no-print" href="{{ url_for('manage_tests') }}">Back to All Tests</a>
 {% endblock %}
