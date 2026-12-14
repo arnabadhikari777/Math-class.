@@ -14,7 +14,7 @@ Existing Cloudinary URLs and bank_images ids are never changed.
 """
 import logging
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from backend.db.connection import get_db
 from backend.services import deletion_queue
@@ -179,6 +179,14 @@ def _cloudinary_handler(public_id):
         conn.commit()
 
 
+def _file_handler(conn, ref):
+    """Queue kind 'file': a note PDF, or a chat document (ref starts with 'chat:')."""
+    from backend.services import chat_files, note_storage
+    if ref.startswith(chat_files.QUEUE_PREFIX):
+        return chat_files.remove(ref[len(chat_files.QUEUE_PREFIX):])
+    return None if note_storage.other_references(conn, ref) else note_storage.remove_file(ref)
+
+
 def reconcile():
     """Retry queued deletes and report DB rows hidden for deletion that have no queue entry."""
     from backend.services import note_storage
@@ -188,11 +196,69 @@ def reconcile():
         conn.commit()
         stats = deletion_queue.run_pending(conn, {
             "cloudinary": _cloudinary_handler,
-            "file": lambda ref: None if note_storage.other_references(conn, ref) else note_storage.remove_file(ref),
+            "file": lambda ref: _file_handler(conn, ref),
         })
     return stats
 
 
+# ---------------------------------------------------------- orphan scan (Cloudinary has it, the database does not)
+_PUBLIC_ID_SOURCES = (
+    "SELECT public_id FROM bank_images",
+    "SELECT profile_image_public_id FROM students",
+    "SELECT profile_public_id FROM students",
+    "SELECT image_public_id FROM doubts",
+    "SELECT attachment_public_id FROM chat_messages",
+    "SELECT ref FROM deletion_queue WHERE kind='cloudinary'",          # already scheduled for deletion
+)
+
+
+def known_public_ids(conn):
+    known = set()
+    for sql in _PUBLIC_ID_SOURCES:
+        try:
+            known.update(r[0] for r in conn.execute(sql) if r[0])
+        except Exception:  # noqa: BLE001 - a table/column that an old database does not have yet
+            continue
+    return known
+
+
+def find_orphans(min_age_hours=24):
+    """Images in our Cloudinary folder that no database row refers to. Anything younger than ``min_age_hours`` is
+    left alone (an upload in progress has no row yet). Returns (orphans, truncated)."""
+    prefix = store.folder_for("").strip("/")
+    items, truncated = store.list_resources(prefix + "/" if prefix else "")
+    cutoff = datetime.utcnow() - timedelta(hours=min_age_hours)
+    with get_db() as conn:
+        known = known_public_ids(conn)
+    out = []
+    for it in items:
+        if it["public_id"] in known:
+            continue
+        try:
+            made = datetime.strptime(str(it["created_at"]).replace("Z", "")[:19], "%Y-%m-%dT%H:%M:%S")
+        except ValueError:
+            continue                                              # unknown age: never delete
+        if made <= cutoff:
+            out.append(it)
+    return out, truncated
+
+
+def delete_orphans(orphans):
+    """Delete each one (failures are queued for retry). Returns how many were handled."""
+    n = 0
+    for it in orphans:
+        discard_orphan(it["public_id"], "orphan scan: no database row refers to it")
+        n += 1
+    return n
+
+
 if __name__ == "__main__":   # python -m backend.services.image_service  (cron / PythonAnywhere scheduled task)
+    import sys
     import backend.bootstrap  # noqa: F401  (loads .env and the app)
-    print(reconcile())
+    if "orphans" in sys.argv:         # python -m backend.services.image_service orphans [--delete]
+        found, cut = find_orphans()
+        print("orphans:", [o["public_id"] for o in found], "(list truncated)" if cut else "")
+        if "--delete" in sys.argv:
+            print("handled:", delete_orphans(found))
+    else:
+        print(reconcile())

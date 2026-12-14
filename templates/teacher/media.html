@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Storage &amp; images{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Storage &amp; images</h1><p>Where uploaded pictures and files live, and clean-up tools.</p></div></div>
+{% if not configured %}<div class="card"><strong>Cloudinary is not configured.</strong> The Cloudinary keys are missing from the server's .env file, so pictures cannot be stored or deleted until they are added.</div>{% endif %}
+
+<div class="card" style="margin-bottom:1rem">
+  <h2>What is stored</h2>
+  <ul>{% for k, v in counts.items() %}<li><strong>{{ v }}</strong> {{ k }}</li>{% endfor %}</ul>
+  <p class="helper-text">Pictures are kept on Cloudinary. Chat documents (PDF, Word, ...) stay in a private folder on this server and can only be opened by the two students in that chat.</p>
+</div>
+
+<div class="card" style="margin-bottom:1rem">
+  <h2>Deletions waiting to be retried</h2>
+  <p>Pending: <strong>{{ queue.get('pending', 0) }}</strong> · Gave up: <strong>{{ queue.get('failed', 0) }}</strong> · Done: <strong>{{ queue.get('done', 0) }}</strong></p>
+  {% if failing %}<ul class="helper-text">{% for f in failing %}<li>{{ f.kind }}: {{ f.ref }} ({{ f.attempts }} tries){% if f.last_error %} - {{ f.last_error }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+  <form method="POST" action="{{ url_for('teacher_media_retry') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline" type="submit">Retry now</button></form>
+</div>
+
+<div class="card">
+  <h2>Orphaned images</h2>
+  <p class="helper-text">An orphan is a picture on Cloudinary that no student, doubt, chat message or question refers to any more. Only pictures older than 24 hours are listed.</p>
+  <form method="POST" action="{{ url_for('teacher_media_scan') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline" type="submit" {{ 'disabled' if not configured }}>Scan Cloudinary</button></form>
+  {% if orphans is not none %}
+    {% if orphans %}
+      <p style="margin-top:.8rem"><strong>{{ orphans|length }}</strong> orphaned image(s){% if truncated %} (the list is cut off, scan again after deleting){% endif %}:</p>
+      <ul class="helper-text">{% for o in orphans[:50] %}<li>{{ o.public_id }}</li>{% endfor %}</ul>
+      <form method="POST" action="{{ url_for('teacher_media_delete_orphans') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-danger" type="submit">Delete these orphans</button></form>
+    {% else %}<p style="margin-top:.8rem">No orphaned images found.</p>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

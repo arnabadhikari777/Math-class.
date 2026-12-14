@@ -12,20 +12,35 @@
         <i class="fa-regular fa-copy" aria-hidden="true"></i> <span>Copy username</span>
       </button>
     </div>
+    {% if can_edit %}
     <form method="POST" action="{{ url_for('avatar_upload') }}" enctype="multipart/form-data" class="avatar-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label class="btn btn-sm btn-outline" for="avatarFile"><i class="fa-solid fa-camera" aria-hidden="true"></i> {{ 'Change picture' if student.profile_image_url else 'Add picture' }}</label>
       <input id="avatarFile" class="avatar-input" type="file" name="avatar" accept="image/jpeg,image/png,image/webp" data-autosubmit>
-      <span class="text-muted avatar-hint">JPG, PNG or WEBP, up to 3 MB</span>
+      <span class="text-muted avatar-hint">JPG, PNG or WEBP, up to 10 MB</span>
     </form>
     {% if student.profile_image_url %}<form method="POST" action="{{ url_for('avatar_remove') }}" class="avatar-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-sm btn-outline">Remove picture</button></form>{% endif %}
+    {% endif %}
     <dl class="profile-facts">
       <div><dt>Class</dt><dd>{{ class_display(student.class_name) }}</dd></div>
       {% if student.roll %}<div><dt>Roll number</dt><dd>{{ student.roll }}</dd></div>{% endif %}
       <div><dt>Email</dt><dd>{{ student.email }}</dd></div>
       {% if student.mobile %}<div><dt>Mobile</dt><dd>{{ student.mobile }}</dd></div>{% endif %}
+      {% if student.bio %}<div><dt>Bio</dt><dd style="white-space:pre-line">{{ student.bio }}</dd></div>{% endif %}
       <div><dt>Registered</dt><dd>{{ student.registered_at[:10] }}</dd></div>
     </dl>
+    {% if can_edit %}
+    <form method="POST" action="{{ url_for('profile_edit') }}" class="profile-edit-form" style="margin-top:1rem"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="pfMobile">Mobile number</label>
+      <input id="pfMobile" type="tel" name="mobile" value="{{ student.mobile or '' }}" inputmode="numeric" maxlength="20" placeholder="10-digit number">
+      <label for="pfBio">Bio</label>
+      <textarea id="pfBio" name="bio" rows="3" maxlength="300" placeholder="A few words about you (max 300 characters)">{{ student.bio or '' }}</textarea>
+      <p class="text-muted">Your name can only be changed by your teacher.</p>
+      <button type="submit" class="btn btn-primary btn-sm">Save profile</button>
+    </form>
+    {% else %}
+    <p class="text-muted profile-locked" style="margin-top:1rem"><i class="fa-solid fa-lock" aria-hidden="true"></i> Profile editing is turned off by your teacher.</p>
+    {% endif %}
   </div>
 </section>
 

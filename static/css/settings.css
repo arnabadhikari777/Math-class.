@@ -1,0 +1,24 @@
+/* Student Settings Centre - mobile first */
+.set-nav { display:flex; gap:.4rem; overflow-x:auto; padding:.2rem 0 .6rem; margin-bottom:.4rem; position:sticky; top:0; z-index:5;
+  background:var(--bg); -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+.set-nav::-webkit-scrollbar { display:none; }
+.set-nav a { flex:0 0 auto; padding:.35rem .8rem; border-radius:999px; border:1px solid var(--border); color:var(--text);
+  background:var(--card, #fff); text-decoration:none; font-size:.85rem; white-space:nowrap; }
+.set-nav a:active { background:var(--primary-soft); }
+.set-card { margin-bottom:1rem; scroll-margin-top:3.5rem; }
+.set-card h2 { font-size:1.05rem; margin:0 0 .7rem; display:flex; align-items:center; gap:.5rem; }
+.set-card h2 i { color:var(--primary); }
+.set-note { margin-bottom:.8rem; font-size:.9rem; }
+.set-dl { display:grid; gap:.5rem; margin:0 0 .6rem; }
+.set-dl div { display:flex; justify-content:space-between; gap:1rem; border-bottom:1px solid var(--border); padding-bottom:.4rem; }
+.set-dl dt { color:var(--text-muted); } .set-dl dd { margin:0; text-align:right; word-break:break-word; }
+.set-list { margin:0 0 .6rem 1.1rem; padding:0; } .set-list li { margin:.25rem 0; }
+.set-row { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.7rem 0; border-bottom:1px solid var(--border); }
+.set-row small { display:block; color:var(--text-muted); font-weight:400; margin-top:.15rem; }
+.set-row input[type=checkbox] { width:1.3rem; height:1.3rem; flex:0 0 auto; accent-color:var(--primary); }
+.set-field { display:block; margin:.6rem 0; font-weight:600; }
+.set-field select, .set-field input { display:block; width:100%; margin-top:.3rem; font-weight:400; min-height:2.6rem; }
+.set-card form > .btn { margin-top:.8rem; }
+.set-sep { margin-top:1.2rem; padding-top:1rem; border-top:1px solid var(--border); }
+.set-badge { display:inline-block; padding:.15rem .6rem; border-radius:999px; font-size:.8rem; font-weight:700; margin-right:.4rem; }
+.set-badge.on { background:#dcfce7; color:#166534; } .set-badge.off { background:#fee2e2; color:#991b1b; }

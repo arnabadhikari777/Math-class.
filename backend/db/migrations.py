@@ -239,7 +239,7 @@ def _down_question_bank(conn):
     conn.execute("DROP TABLE IF EXISTS bank_categories")
 
 
-from backend.db import m008_exam_system, m010_support_tables, m011_publish_marking, m012_autosave, m013_sessions, m014_workspace, m015_chat, m016_username, m017_notification_dismissals, m018_doubts, m019_doubts_schema_check  # noqa: E402
+from backend.db import m008_exam_system, m010_support_tables, m011_publish_marking, m012_autosave, m013_sessions, m014_workspace, m015_chat, m016_username, m017_notification_dismissals, m018_doubts, m019_doubts_schema_check, m020_profile_permissions, m021_ai_chat_management, m022_student_settings, m023_chat_features  # noqa: E402
 
 
 def _up_drop_legacy_attempts(conn):
@@ -306,6 +306,14 @@ MIGRATIONS = [
      m018_doubts.up, m018_doubts.down),
     ("019_doubts_schema_check", "Forward-only repair/verification of the doubts table (legacy 018 layout -> current columns)",
      m019_doubts_schema_check.up, m019_doubts_schema_check.down),
+    ("020_profile_permissions", "Student profile bio + per-student edit permission + audit_log (additive)",
+     m020_profile_permissions.up, m020_profile_permissions.down),
+    ("021_ai_chat_management", "AI chats: soft delete column + live-list index (additive)",
+     m021_ai_chat_management.up, m021_ai_chat_management.down),
+    ("022_student_settings", "Per-student settings table (additive)",
+     m022_student_settings.up, m022_student_settings.down),
+    ("023_chat_features", "Chat: replies, edits + history, attachments, delete-for-me (additive)",
+     m023_chat_features.up, m023_chat_features.down),
 ]
 
 

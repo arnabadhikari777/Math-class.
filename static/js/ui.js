@@ -315,6 +315,28 @@
         }
         paintMeta();
         syncThemeBtn();
+        saveThemeToAccount(t);
+    }
+    // a theme chosen on this phone before the account stored one: save it once so every device agrees
+    (function adoptLocalTheme() {
+        var h = doc.documentElement;
+        if (!h.getAttribute("data-settings-url") || h.getAttribute("data-user-theme")) return;
+        var t = null;
+        try { t = localStorage.getItem("amc-theme"); } catch (e) {}
+        if (t === "light" || t === "dark") setTimeout(function () { saveThemeToAccount(t); }, 1500);
+    })();
+    function saveThemeToAccount(t) {
+        var url = doc.documentElement.getAttribute("data-settings-url");
+        var tok = doc.querySelector('meta[name="csrf-token"]');
+        if (!url || !tok || !window.fetch) return;
+        try {
+            fetch(url, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json", "X-CSRFToken": tok.getAttribute("content") },
+                body: JSON.stringify({ theme: t }),
+            }).catch(function () {});
+        } catch (e) {}
     }
     function syncThemeBtn() {
         var b = doc.getElementById("themeBtn");

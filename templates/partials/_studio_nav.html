@@ -1,18 +1,23 @@
-{# Shared header + tabs for My Questions, Test Workspace and Image Library (one consistent navigation). #}
+{# Section header + switcher shared by the three parts of "Tests & Questions": Tests, My Questions, Image Library.
+   The part that is open comes from the page's endpoint, so every page shows the same navigation. #}
 {% set _ep = request.endpoint or '' %}
 {% set _lib = _ep.startswith('studio.library') or _ep.startswith('studio.category') or _ep.startswith('studio.image') %}
 {% set _my = _ep.startswith('qbank.') and _ep != 'qbank.import_to_test' %}
-{% set _ws = not _lib and not _my %}
-<div class="page-head">
+{% set _tt = not _lib and not _my %}
+<header class="tq-head">
   <div>
-    <h1>{{ 'Image Library' if _lib else ('My Questions' if _my else 'Test Workspace') }}</h1>
-    <p>{% if _lib %}Keep images in categories and reuse them in any question.
-       {% elif _my %}Your saved question library. Questions saved here are not in any test until you import them.
-       {% else %}Create, import, edit and order the questions of one selected test.{% endif %}</p>
+    <h1>{{ 'Image Library' if _lib else ('My Questions' if _my else 'Tests') }}</h1>
+    <p>{% if _lib %}Upload a picture once and use it in any question. Keep images in categories so they are easy to find.
+       {% elif _my %}Your saved question library. Questions saved here are not in any test until you add them to one.
+       {% else %}Create a test, add its questions, review it and publish it. Everything about a test starts here.{% endif %}</p>
   </div>
-</div>
-<nav class="subnav" aria-label="Questions and images">
-  <a href="{{ url_for('qbank.questions') }}" class="{{ 'active' if _my }}"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> My Questions</a>
-  <a href="{{ url_for('studio.workspace_home') }}" class="{{ 'active' if _ws }}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Test Workspace</a>
-  <a href="{{ url_for('studio.library') }}" class="{{ 'active' if _lib }}"><i class="fa-solid fa-images" aria-hidden="true"></i> Image Library</a>
+  <div class="tq-head-actions">
+    {% if _tt %}<a class="btn btn-primary" href="{{ url_for('create_test') }}"><i class="fa-solid fa-plus" aria-hidden="true"></i> Create a New Test</a>
+    {% elif _my %}<a class="btn btn-primary" href="{{ url_for('qbank.question_new') }}"><i class="fa-solid fa-plus" aria-hidden="true"></i> New Question</a>{% endif %}
+  </div>
+</header>
+<nav class="tq-seg" aria-label="Tests and questions">
+  <a href="{{ url_for('manage_tests') }}" class="{{ 'active' if _tt }}"{% if _tt %} aria-current="page"{% endif %}><i class="fa-solid fa-file-pen" aria-hidden="true"></i><span>Tests</span></a>
+  <a href="{{ url_for('qbank.questions') }}" class="{{ 'active' if _my }}"{% if _my %} aria-current="page"{% endif %}><i class="fa-solid fa-layer-group" aria-hidden="true"></i><span>My Questions</span></a>
+  <a href="{{ url_for('studio.library') }}" class="{{ 'active' if _lib }}"{% if _lib %} aria-current="page"{% endif %}><i class="fa-solid fa-images" aria-hidden="true"></i><span>Image Library</span></a>
 </nav>

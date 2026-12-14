@@ -1,0 +1,39 @@
+/* Equation editor - bottom sheet on phones, centred card on larger screens */
+.amc-mp-lock { overflow: hidden; }
+.amc-mp { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: flex-end; justify-content: center; }
+.amc-mp-back { position: absolute; inset: 0; background: rgba(15, 23, 42, .5); }
+.amc-mp-sheet { position: relative; width: 100%; max-width: 640px; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--card, #fff); color: var(--text, #0f172a); border-radius: 18px 18px 0 0; padding: .8rem .9rem calc(.9rem + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, .25); display: flex; flex-direction: column; gap: .55rem; }
+@media (min-width: 700px) { .amc-mp { align-items: center; } .amc-mp-sheet { border-radius: 18px; max-height: 86dvh; } }
+.amc-mp-head { display: flex; align-items: center; justify-content: space-between; }
+.amc-mp-x { border: 0; background: transparent; font-size: 1.7rem; line-height: 1; width: 2.6rem; height: 2.6rem; border-radius: 50%; color: inherit; cursor: pointer; }
+.amc-mp-x:active { background: var(--primary-soft, #eef2ff); }
+.amc-mp-preview { min-height: 3.6rem; max-height: 9rem; overflow: auto; display: flex; align-items: center; justify-content: center;
+  padding: .5rem; border: 1px dashed var(--border, #cbd5e1); border-radius: 12px; background: var(--bg-soft, #f8fafc); font-size: 1.2rem; text-align: center; }
+.amc-mp-preview.empty::before { content: "Preview appears here"; color: var(--text-muted, #64748b); font-size: .9rem; }
+.amc-mp-err { color: #b91c1c; font-size: .82rem; min-height: 1.1em; }
+.amc-mp-tex { width: 100%; font: 0.95rem/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: .55rem .65rem; border-radius: 10px;
+  border: 1px solid var(--border, #cbd5e1); background: var(--bg, #fff); color: inherit; resize: vertical; min-height: 3.2rem; box-sizing: border-box; }
+.amc-mp-tabs { display: flex; gap: .35rem; overflow-x: auto; scrollbar-width: none; padding-bottom: .1rem; -webkit-overflow-scrolling: touch; }
+.amc-mp-tabs::-webkit-scrollbar { display: none; }
+.amc-mp-tab { flex: 0 0 auto; border: 1px solid var(--border, #cbd5e1); background: transparent; color: inherit; border-radius: 999px; padding: .4rem .85rem; font-size: .85rem; cursor: pointer; min-height: 2.4rem; }
+.amc-mp-tab.on { background: var(--primary, #4f46e5); color: #fff; border-color: transparent; }
+.amc-mp-panel { min-height: 6.5rem; }
+.amc-mp-syms { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr)); gap: .4rem; }
+.amc-mp-sym { min-height: 3rem; border: 1px solid var(--border, #cbd5e1); background: var(--bg, #fff); color: inherit; border-radius: 10px; cursor: pointer; font-size: .95rem; padding: .2rem; overflow: hidden; }
+.amc-mp-sym:active { background: var(--primary-soft, #eef2ff); }
+.amc-mp-build { display: flex; flex-direction: column; gap: .5rem; }
+.amc-mp-build input[type=text], .amc-mp-build input[type=number], .amc-mp-build select { min-height: 2.7rem; padding: .3rem .6rem; border-radius: 10px;
+  border: 1px solid var(--border, #cbd5e1); background: var(--bg, #fff); color: inherit; width: 100%; box-sizing: border-box; font-size: 1rem; }
+.amc-mp-hint { margin: 0; font-weight: 600; font-size: .9rem; }
+.amc-mp-bar { height: 2px; background: currentColor; opacity: .5; margin: 0 .5rem; }
+.amc-mp-row { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: .5rem; align-items: end; }
+.amc-mp-f { display: flex; flex-direction: column; gap: .2rem; font-size: .8rem; }
+.amc-mp-grid { display: grid; gap: .35rem; }
+.amc-mp-foot { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; justify-content: flex-end; }
+.amc-mp-disp { margin-right: auto; font-size: .85rem; display: flex; align-items: center; gap: .3rem; }
+.amc-mp-btn { min-height: 2.8rem; padding: .4rem 1rem; border-radius: 10px; border: 1px solid var(--border, #cbd5e1); background: transparent; color: inherit; font-weight: 600; cursor: pointer; }
+.amc-mp-primary { background: var(--primary, #4f46e5); color: #fff; border-color: transparent; }
+.amc-mp-primary:disabled { opacity: .45; cursor: not-allowed; }
+.amc-mp-open { margin-top: .4rem; min-height: 2.5rem; padding: .3rem .9rem; border-radius: 999px; border: 1px solid var(--border, #cbd5e1); background: var(--bg-soft, #f8fafc); color: inherit; cursor: pointer; font-weight: 600; }

@@ -23,6 +23,15 @@ def create_notification(title, message, notif_type="info", class_name="", link="
     send_push_to_class(title, message, link=link, class_name=class_name)
 
 
+def _prefs(student_id):
+    try:
+        from backend.services import settings_service
+        with get_db() as conn:
+            return settings_service.get(conn, student_id)
+    except Exception:
+        return {}
+
+
 def notify_student(student_id, title, message, link="", notif_type="chat", push=True):
     """A notification only ONE student sees (bell + optional phone push).
 
@@ -30,6 +39,12 @@ def notify_student(student_id, title, message, link="", notif_type="chat", push=
     unread again, so ten messages never become ten bell entries.
     """
     now = datetime.now().isoformat()
+    prefs = _prefs(student_id)
+    muted_type = {"chat": "notif_chat", "doubt": "notif_doubt"}.get(notif_type)
+    if muted_type and not prefs.get(muted_type, True):
+        return False                       # the student switched this kind of notification off in Settings
+    if not prefs.get("notif_push", True):
+        push = False
     try:
         with get_db() as conn:
             row = conn.execute(

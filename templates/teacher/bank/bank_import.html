@@ -1,58 +1,88 @@
 {% extends "base.html" %}
 {% block title %}Import from My Questions · {{ test.title }}{% endblock %}
 {% block content %}
-{% include "partials/_studio_nav.html" %}
-{% set crumb = 'Import from My Questions' %}
+{% set crumb = 'Import from My Questions' %}{% set step = 2 %}
 {% include "partials/_workspace_head.html" %}
-<div class="card">
-  <h2>Import Questions from My Questions</h2>
-  <p class="helper-text">Questions will be copied into the test <strong>{{ test.title }}</strong> (up to {{ limit }} at a time). Later edits in My Questions or in the test will not affect the other copy. Questions already in the test will not be added again.</p>
-  <div class="flex gap-1 flex-wrap mt-1">
-    <a class="btn btn-outline" href="{{ url_for('studio.test_questions', test_id=test.id) }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Test Workspace</a>
-    <a class="btn btn-outline" href="{{ url_for('qbank.question_new') }}">+ New Question in My Questions</a>
-  </div>
-</div>
-<div class="card">
-  <form method="GET" class="flex gap-1 flex-wrap items-center">
-    <input type="text" name="q" value="{{ q }}" placeholder="Search question text" style="flex:1;min-width:180px">
-    <select name="category" style="min-width:160px">
-      <option value="">Image category: All</option>
-      {% for c in categories %}<option value="{{ c.id }}" {{ 'selected' if selected == c.id }}>{{ c.name }}</option>{% endfor %}
-    </select>
-    <button class="btn btn-primary" type="submit">Filter</button>
+{% set editable = true %}{% set tab = 'import' %}
+{% include "partials/_ws_tabs.html" %}
+
+<div class="card tq-sec">
+  <h3><i class="fa-solid fa-layer-group" aria-hidden="true"></i> Import Questions from My Questions</h3>
+  <p class="lead">Tick the questions you want. They are <strong>copied</strong> into <strong>{{ test.title }}</strong> (up to {{ limit }} at a time); later edits in either place do not change the other copy. Questions already in the test cannot be added twice.</p>
+  <form method="GET" class="tq-filterbar" style="grid-template-columns:1fr">
+    <div class="tq-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+      <input type="search" name="q" value="{{ q }}" placeholder="Search question text" aria-label="Search question text"></div>
+    <div class="tq-grid2" style="gap:.6rem">
+      <select name="category" aria-label="Image category" data-autosubmit>
+        <option value="">Image category: All</option>
+        {% for c in categories %}<option value="{{ c.id }}" {{ 'selected' if selected == c.id }}>{{ c.name }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-outline" type="submit"><i class="fa-solid fa-filter" aria-hidden="true"></i> Filter</button>
+    </div>
   </form>
 </div>
-<div class="card">
-  {% if rows %}
-  <form method="POST" action="{{ url_for('qbank.import_to_test', test_id=test.id) }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="flex gap-1 flex-wrap items-center" style="margin-bottom:10px">
-      <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="selAll"> Select all in this list</label>
-      <label style="display:flex;gap:6px;align-items:center">Marks per question <input type="number" name="marks" value="1" min="1" max="100" style="width:80px"></label>
-      <button class="btn btn-primary" type="submit">Add Selected Questions to Test</button>
+
+{% if rows %}
+<form method="POST" action="{{ url_for('qbank.import_to_test', test_id=test.id) }}" id="importForm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="card" style="padding:.7rem 1rem">
+    <div class="flex gap-1 flex-wrap items-center" style="justify-content:space-between">
+      <label style="display:flex;gap:.6rem;align-items:center;margin:0;min-height:44px"><input type="checkbox" id="selAll"> Select all in this list</label>
+      <label style="display:flex;gap:.5rem;align-items:center;margin:0">Marks per question <input type="number" name="marks" value="1" min="1" max="100" inputmode="numeric" style="width:84px"></label>
     </div>
+  </div>
+
+  <div class="tq-qlist">
     {% for r in rows %}
-    <label class="item-box" style="display:block;margin-bottom:10px;cursor:pointer">
-      <div style="display:flex;gap:10px;align-items:flex-start">
-        <input type="checkbox" class="pickq" name="question_id" value="{{ r.id }}" style="margin-top:4px" {{ 'disabled' if r.id in taken_ids }}>
-        <div style="min-width:0">
-          <div class="item-title" style="font-family:'Noto Sans Bengali',Inter,sans-serif">{{ r.question_text }}
-            {% if r.id in taken_ids %}<span class="badge badge-info">In this test</span>{% endif %}</div>
-          {% if r.image_url %}<img src="{{ r.image_url|cdn_thumb(360) }}" loading="lazy" alt="" style="max-width:180px;max-height:120px;border-radius:8px;display:block;margin:4px 0;background:#fff">{% endif %}
-          <div class="item-meta" style="font-family:'Noto Sans Bengali',Inter,sans-serif">A) {{ r.option_a }} &nbsp; B) {{ r.option_b }} &nbsp; C) {{ r.option_c }} &nbsp; D) {{ r.option_d }} · Correct: {{ r.correct_option }}</div>
-        </div>
-      </div>
+    {% set taken = r.id in taken_ids %}
+    <label class="card tq-bq {{ 'is-taken' if taken }}" style="cursor:{{ 'default' if taken else 'pointer' }}">
+      <span class="tq-bq-pick"><input type="checkbox" class="pickq" name="question_id" value="{{ r.id }}" {{ 'disabled' if taken }} aria-label="Select question {{ r.id }}"></span>
+      <span class="tq-bq-body">
+        <span class="tq-qtext sq-bn" style="display:block">{{ r.question_text }}
+          {% if taken %}<span class="badge badge-info">In this test</span>{% endif %}</span>
+        {% if r.image_url %}<img class="tq-qimg" src="{{ r.image_url|cdn_thumb(360) }}" loading="lazy" alt="">{% endif %}
+        <span class="tq-opts sq-bn" style="display:grid">
+          {% for letter, opt in [('A', r.option_a), ('B', r.option_b), ('C', r.option_c), ('D', r.option_d)] %}
+          <span class="{{ 'ok' if letter == r.correct_option }}" style="display:flex;gap:.5rem;padding:.35rem .6rem;border-radius:9px;border:1px solid {{ 'color-mix(in srgb, var(--success) 40%, transparent)' if letter == r.correct_option else 'var(--border)' }};background:{{ 'var(--success-soft)' if letter == r.correct_option else 'var(--surface2)' }};font-size:.88rem"><b style="color:var(--text-muted)">{{ letter }}</b><span style="overflow-wrap:anywhere">{{ opt }}</span></span>
+          {% endfor %}
+        </span>
+      </span>
     </label>
     {% endfor %}
-  </form>
-  {% else %}<div class="empty-state">No questions found in My Questions.</div>{% endif %}
+  </div>
+
+  <div class="tq-selbar on" id="tqSelBarImport" style="display:flex">
+    <div class="row" style="justify-content:space-between">
+      <strong id="tqImpCount">0 questions selected</strong>
+      <button class="btn btn-primary" type="submit" id="tqImpGo" disabled>Add Selected Questions to Test</button>
+    </div>
+  </div>
+</form>
+{% else %}
+<div class="card tq-empty">
+  <div class="ic"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></div>
+  <h3>No questions found in My Questions</h3>
+  <p>{% if q or selected %}Nothing matches this search. Clear the filter to see everything.{% else %}Save questions to My Questions first, then bring them into any draft test from here.{% endif %}</p>
+  <a class="btn btn-primary" href="{{ url_for('qbank.question_new') }}"><i class="fa-solid fa-plus" aria-hidden="true"></i> New Question in My Questions</a>
 </div>
+{% endif %}
+<p style="margin-top:1rem"><a class="btn btn-outline" href="{{ url_for('studio.test_questions', test_id=test.id) }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Test Workspace</a></p>
 {% endblock %}
 {% block extra_js %}
 <script nonce="{{ csp_nonce() }}">
 (function () {
-  const all = document.getElementById('selAll');
-  if (all) all.addEventListener('change', () => document.querySelectorAll('.pickq').forEach(c => c.checked = all.checked));
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.pickq')), all = document.getElementById('selAll');
+  var count = document.getElementById('tqImpCount'), go = document.getElementById('tqImpGo');
+  function update() {
+    var n = boxes.filter(function (b) { return b.checked && !b.disabled; }).length;
+    boxes.forEach(function (b) { var c = b.closest('.tq-bq'); if (c) c.classList.toggle('is-selected', b.checked && !b.disabled); });
+    if (count) count.textContent = n + (n === 1 ? ' question selected' : ' questions selected');
+    if (go) go.disabled = n === 0;
+    if (all) { var usable = boxes.filter(function (b) { return !b.disabled; }); all.checked = usable.length > 0 && n === usable.length; }
+  }
+  boxes.forEach(function (b) { b.addEventListener('change', update); });
+  if (all) all.addEventListener('change', function () { boxes.forEach(function (b) { if (!b.disabled) b.checked = all.checked; }); update(); });
+  update();
 })();
 </script>
 {% endblock %}

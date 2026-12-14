@@ -110,9 +110,13 @@ def _is_heif(head):
 ACCEPTED_NAME_EXTENSIONS = ALLOWED_EXTENSIONS | {"jpe", "jfif", ""}
 
 
-def validate(filename, data):
-    """Returns the real image type ('jpeg'|'png'|'gif'|'webp'). Raises ImageStoreError with a student-friendly message."""
+def validate(filename, data, limit=None, kinds=None):
+    """Returns the real image type ('jpeg'|'png'|'gif'|'webp'). Raises ImageStoreError with a student-friendly message.
+
+    ``limit`` (bytes) and ``kinds`` (e.g. {"jpeg","png","webp"}) let one caller be stricter/looser than the default
+    without changing anybody else (profile pictures use 10 MB and no GIF)."""
     name = filename or ""
+    limit = limit or max_bytes()
     ext = name.rsplit(".", 1)[1].lower() if "." in name else ""
     if ext in ("heic", "heif") or (ext not in ACCEPTED_NAME_EXTENSIONS and _is_heif((data or b"")[:16])):
         raise ImageStoreError("'%s': HEIC/HEIF pictures are not supported. Please choose a JPG or PNG "
@@ -121,14 +125,16 @@ def validate(filename, data):
         raise ImageStoreError("'%s': only JPG, PNG, WEBP or GIF pictures are allowed." % name)
     if not data:
         raise ImageStoreError("'%s': the file is empty." % name)
-    if len(data) > max_bytes():
-        raise ImageStoreError("'%s': the picture is larger than %d MB. Please choose a smaller one." % (name, max_mb()))
+    if len(data) > limit:
+        raise ImageStoreError("'%s': the picture is larger than %d MB. Please choose a smaller one." % (name, limit // (1024 * 1024)))
     kind = detect_type(data[:16])
     if kind is None:
         if _is_heif(data[:16]):
             raise ImageStoreError("'%s': HEIC/HEIF pictures are not supported. Please choose a JPG or PNG "
                                   "(on iPhone: Settings > Camera > Formats > Most Compatible)." % name)
         raise ImageStoreError("'%s': this is not a valid picture file (JPG, PNG, WEBP or GIF)." % name)
+    if kinds and kind not in kinds:
+        raise ImageStoreError("'%s': only JPG, PNG or WEBP pictures are allowed here." % name)
     return kind
 
 
@@ -177,9 +183,9 @@ def folder_for(category):
     return "/".join(p for p in (c["folder"], safe) if p)
 
 
-def upload(filename, data, category=None):
+def upload(filename, data, category=None, limit=None, kinds=None):
     """ছবি Cloudinary-তে তোলে। Return: dict(url, public_id, width, height, bytes, format)।"""
-    kind = validate(filename, data)
+    kind = validate(filename, data, limit=limit, kinds=kinds)
     problem = config_problem()
     if problem:
         raise ImageStoreError(problem)
@@ -213,6 +219,34 @@ def destroy(public_id):
     if status != 200 or body.get("result") not in ("ok", "not found"):
         raise ImageStoreError("The image could not be deleted from Cloudinary. Please try again later.")
     return True
+
+
+def list_resources(prefix, max_pages=20):
+    """Admin API: the images stored under a folder prefix. Returns (items, truncated).
+    items = [{"public_id", "created_at", "bytes"}]. Read-only; used to find orphans."""
+    problem = config_problem()
+    if problem:
+        raise ImageStoreError(problem)
+    c = config()
+    items, cursor = [], None
+    for _ in range(max_pages):
+        params = {"type": "upload", "prefix": prefix, "max_results": 500}
+        if cursor:
+            params["next_cursor"] = cursor
+        try:
+            resp = requests.get("%s/%s/resources/image" % (API_BASE, c["cloud"]), params=params,
+                                auth=(c["key"], c["secret"]), timeout=TIMEOUT_SECONDS)
+            body = resp.json()
+        except (requests.RequestException, ValueError):
+            raise ImageStoreError("Could not read the image list from Cloudinary. Please try again later.")
+        if resp.status_code != 200:
+            raise ImageStoreError("Cloudinary refused the image list request (status %s)." % resp.status_code)
+        items += [{"public_id": r.get("public_id"), "created_at": r.get("created_at"), "bytes": r.get("bytes")}
+                  for r in body.get("resources", []) if r.get("public_id")]
+        cursor = body.get("next_cursor")
+        if not cursor:
+            return items, False
+    return items, True
 
 
 def thumb(url, width=320):

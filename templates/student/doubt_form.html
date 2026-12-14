@@ -21,7 +21,7 @@
   </div>
 
   <label for="dQuestion">Your question <span class="req" aria-hidden="true">*</span></label>
-  <textarea id="dQuestion" name="question" rows="7" required maxlength="4000" placeholder="Write your doubt in detail: what you tried, and where you got stuck. You can write maths like $x^2-5x+6=0$." aria-describedby="eQuestion dCount" class="{{ 'invalid' if field_error == 'question' }}">{{ f.get('question', '') }}</textarea>
+  <textarea data-mathpad-auto="1" id="dQuestion" name="question" rows="7" required maxlength="4000" placeholder="Write your doubt in detail: what you tried, and where you got stuck. You can write maths like $x^2-5x+6=0$." aria-describedby="eQuestion dCount" class="{{ 'invalid' if field_error == 'question' }}">{{ f.get('question', '') }}</textarea>
   <p class="dbt-count" id="dCount" aria-live="polite">0 / 4000</p>
   <p class="fld-err" id="eQuestion" role="alert" hidden></p>
 

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Audit log</h1><p>Password resets, permission changes and other account-security events (latest 200).{% if student %} Showing one student. <a href="{{ url_for('teacher_audit_log') }}">Show all</a>{% endif %}</p></div></div>
+<div class="card" style="overflow-x:auto">
+  {% if rows %}
+  <table class="table">
+    <thead><tr><th>When</th><th>What</th><th>Student</th><th>By</th><th>Details</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.created_at[:19] }}</td>
+        <td>{{ labels.get(r.action, r.action) }}</td>
+        <td>{% if r.target_student_id %}<a href="{{ url_for('teacher_audit_log', student=r.target_student_id) }}">{{ r.student_name or ('#' ~ r.target_student_id) }}</a>{% else %}-{% endif %}</td>
+        <td>{{ r.actor_type }}{% if r.actor_label %} ({{ r.actor_label }}){% endif %}</td>
+        <td>{{ r.detail }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p>Nothing recorded yet.</p>{% endif %}
+</div>
+{% endblock %}

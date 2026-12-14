@@ -1,16 +1,63 @@
 {% extends "base.html" %}
 {% block title %}Settings{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/settings.css') }}">{% endblock %}
+{% macro toggle(name, label, hint, on) %}
+<label class="set-row">
+  <span class="set-txt"><strong>{{ label }}</strong>{% if hint %}<small>{{ hint }}</small>{% endif %}</span>
+  <input type="checkbox" name="{{ name }}" value="1" {{ 'checked' if on }} {{ 'disabled' if readonly }}>
+</label>
+{% endmacro %}
+{% macro radio(name, value, label, hint, current) %}
+<label class="chat-opt {{ 'on' if current == value }}">
+  <input type="radio" name="{{ name }}" value="{{ value }}" {{ 'checked' if current == value }} {{ 'disabled' if readonly }}>
+  <span><strong>{{ label }}</strong>{% if hint %}<small>{{ hint }}</small>{% endif %}</span>
+</label>
+{% endmacro %}
 {% block content %}
 <div class="page-head">
   <div>
     <h1>Settings</h1>
-    <p>Choose how other students can reach you.</p>
+    <p>Everything about your account in one place.</p>
   </div>
   <a href="{{ url_for('student_dashboard') }}" class="btn btn-outline"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Dashboard</a>
 </div>
+{% if readonly %}<div class="card set-note">You are viewing as this student, so settings can be seen but not changed.</div>{% endif %}
 
-<div class="card">
-  <div class="card-head"><h2><i class="fa-solid fa-comments" aria-hidden="true" style="color:var(--primary);margin-right:.35rem"></i>Chat account</h2></div>
+<nav class="set-nav" aria-label="Settings sections">
+  <a href="#account">Account</a><a href="#privacy">Privacy</a><a href="#chat">Chat</a><a href="#notifications">Notifications</a>
+  <a href="#ai">AI</a><a href="#language">Language</a><a href="#appearance">Appearance</a><a href="#security">Security</a>
+  <a href="#editing">Profile editing</a><a href="#storage">Storage</a>
+</nav>
+
+<section class="card set-card" id="account">
+  <h2><i class="fa-solid fa-user" aria-hidden="true"></i> Account</h2>
+  <dl class="set-dl">
+    <div><dt>Name</dt><dd>{{ student.name }}</dd></div>
+    <div><dt>Username</dt><dd>{{ student.username or '-' }}</dd></div>
+    <div><dt>Email</dt><dd>{{ student.email }}</dd></div>
+    <div><dt>Class</dt><dd>{{ class_display(student.class_name) }}{% if student.roll %} · Roll {{ student.roll }}{% endif %}</dd></div>
+    <div><dt>Mobile</dt><dd>{{ student.mobile or '-' }}</dd></div>
+  </dl>
+  <p class="text-muted">Only your teacher can change your name, class and roll number. <a href="{{ url_for('student_profile') }}">Open my profile</a> to edit your mobile number, bio and picture.</p>
+</section>
+
+<section class="card set-card" id="privacy">
+  <h2><i class="fa-solid fa-eye-slash" aria-hidden="true"></i> Profile privacy</h2>
+  <ul class="set-list">
+    <li>Other students can see your <strong>name</strong> (and your initials) in chats.</li>
+    <li>Your email, mobile number, marks, doubts and AI chats are <strong>never</strong> shown to other students.</li>
+    <li>Who may start a chat with you is controlled in <a href="#chat">Chat privacy</a> below.</li>
+  </ul>
+  <form method="post" action="{{ url_for('student_settings_save', section='privacy') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {{ toggle('chat_show_photo', 'Show my profile picture in chats', 'Off = classmates see your initials instead of your picture.', prefs.chat_show_photo) }}
+    {{ toggle('chat_show_last_seen', 'Show when I am online and my last seen', 'Off = classmates cannot see if you are online or when you were last here.', prefs.chat_show_last_seen) }}
+    <button class="btn btn-primary" type="submit" {{ 'disabled' if readonly }}>Save</button>
+  </form>
+</section>
+
+<section class="card set-card" id="chat">
+  <h2><i class="fa-solid fa-comments" aria-hidden="true"></i> Chat privacy</h2>
   <form method="post" action="{{ url_for('student_settings_chat_privacy') }}" class="chat-privacy">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label class="chat-opt {{ 'on' if chat_public }}">
@@ -25,5 +72,112 @@
     </label>
     <button class="btn btn-primary" type="submit" {{ 'disabled' if readonly }}>Save</button>
   </form>
-</div>
+</section>
+
+<section class="card set-card" id="notifications">
+  <h2><i class="fa-solid fa-bell" aria-hidden="true"></i> Notifications</h2>
+  <form method="post" action="{{ url_for('student_settings_save', section='notifications') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {{ toggle('notif_chat', 'Chat notifications', 'New messages, chat requests and replies.', prefs.notif_chat) }}
+    {{ toggle('notif_doubt', 'Doubt answers', 'When your teacher answers or updates a doubt.', prefs.notif_doubt) }}
+    {{ toggle('notif_push', 'Phone / browser pop-ups', 'Needs permission from this browser. Off = bell icon only.', prefs.notif_push) }}
+    <button class="btn btn-primary" type="submit" {{ 'disabled' if readonly }}>Save</button>
+  </form>
+</section>
+
+<section class="card set-card" id="ai">
+  <h2><i class="fa-solid fa-robot" aria-hidden="true"></i> AI assistant</h2>
+  <form method="post" action="{{ url_for('student_settings_save', section='ai') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="set-field">Answer style
+      <select name="ai_style" {{ 'disabled' if readonly }}>
+        <option value="short" {{ 'selected' if prefs.ai_style == 'short' }}>Short</option>
+        <option value="normal" {{ 'selected' if prefs.ai_style == 'normal' }}>Normal</option>
+        <option value="detailed" {{ 'selected' if prefs.ai_style == 'detailed' }}>Detailed, step by step</option>
+      </select>
+    </label>
+    {% if ai_choices|length > 1 %}
+    <label class="set-field">Preferred AI
+      <select name="ai_default_choice" {{ 'disabled' if readonly }}>
+        <option value="">Automatic</option>
+        {% for c in ai_choices %}<option value="{{ c.id }}" {{ 'selected' if prefs.ai_default_choice == c.id }}>{{ c.label }}</option>{% endfor %}
+      </select>
+    </label>
+    {% endif %}
+    {{ toggle('ai_remember_chats', 'Let the AI use my earlier chats', 'The AI can look back at your previous AI chats to continue where you stopped.', prefs.ai_remember_chats) }}
+    <p class="text-muted">The AI always uses your own test results, mistakes and doubts to help you. It never sees other students' data or any password.</p>
+    <button class="btn btn-primary" type="submit" {{ 'disabled' if readonly }}>Save</button>
+  </form>
+</section>
+
+<section class="card set-card" id="language">
+  <h2><i class="fa-solid fa-language" aria-hidden="true"></i> Language</h2>
+  <form method="post" action="{{ url_for('student_settings_save', section='language') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {{ radio('ai_language', 'bn', 'বাংলা (Bengali)', 'The AI explains in Bengali, even if you ask in English. Technical terms may stay in English.', prefs.ai_language) }}
+    {{ radio('ai_language', 'en', 'English', 'The AI replies in English.', prefs.ai_language) }}
+    <p class="text-muted">This sets the language of the AI assistant's answers.</p>
+    <button class="btn btn-primary" type="submit" {{ 'disabled' if readonly }}>Save</button>
+  </form>
+</section>
+
+<section class="card set-card" id="appearance">
+  <h2><i class="fa-solid fa-palette" aria-hidden="true"></i> Appearance</h2>
+  <form method="post" action="{{ url_for('student_settings_save', section='appearance') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="set-field">Theme
+      <select name="theme" {{ 'disabled' if readonly }}>
+        <option value="system" {{ 'selected' if prefs.theme == 'system' }}>Same as my phone</option>
+        <option value="light" {{ 'selected' if prefs.theme == 'light' }}>Light</option>
+        <option value="dark" {{ 'selected' if prefs.theme == 'dark' }}>Dark</option>
+      </select>
+    </label>
+    <label class="set-field">Text size
+      <select name="font_size" {{ 'disabled' if readonly }}>
+        <option value="normal" {{ 'selected' if prefs.font_size == 'normal' }}>Normal</option>
+        <option value="large" {{ 'selected' if prefs.font_size == 'large' }}>Larger</option>
+      </select>
+    </label>
+    <button class="btn btn-primary" type="submit" {{ 'disabled' if readonly }}>Save</button>
+  </form>
+</section>
+
+<section class="card set-card" id="security">
+  <h2><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Password &amp; security</h2>
+  <form method="post" action="{{ url_for('student_change_password') }}" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="set-field">Current password<input type="password" name="current_password" required autocomplete="current-password" {{ 'disabled' if readonly }}></label>
+    <label class="set-field">New password<input type="password" name="new_password" required minlength="8" maxlength="128" autocomplete="new-password" {{ 'disabled' if readonly }}></label>
+    <label class="set-field">Confirm new password<input type="password" name="confirm_password" required minlength="8" maxlength="128" autocomplete="new-password" {{ 'disabled' if readonly }}></label>
+    <p class="text-muted">At least 8 characters with letters and numbers. Changing it logs you out on your other devices.</p>
+    <button class="btn btn-primary" type="submit" {{ 'disabled' if readonly }}>Change password</button>
+  </form>
+  <form method="post" action="{{ url_for('student_logout_everywhere') }}" class="set-sep">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <p class="text-muted">Lost a phone or used a shared computer? Log out everywhere, including this device.</p>
+    <button class="btn btn-outline" type="submit" {{ 'disabled' if readonly }}>Log out on all devices</button>
+  </form>
+</section>
+
+<section class="card set-card" id="editing">
+  <h2><i class="fa-solid fa-user-pen" aria-hidden="true"></i> Profile editing permission</h2>
+  {% if can_edit_profile %}
+  <p><span class="set-badge on">Editing enabled</span> You can change your mobile number, bio and picture on your <a href="{{ url_for('student_profile') }}">profile</a>.</p>
+  {% else %}
+  <p><span class="set-badge off">Editing disabled</span> Your teacher has turned profile editing off. Ask your teacher if something needs changing.</p>
+  {% endif %}
+</section>
+
+<section class="card set-card" id="storage">
+  <h2><i class="fa-solid fa-image" aria-hidden="true"></i> Storage &amp; media</h2>
+  <ul class="set-list">
+    <li>Profile picture: {{ 'saved' if student.profile_image_url else 'none' }}</li>
+    <li>Pictures attached to your doubts: {{ doubt_images }}</li>
+  </ul>
+  <form method="post" action="{{ url_for('student_settings_save', section='storage') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {{ toggle('data_saver', 'Data saver', 'Loads smaller versions of pictures to use less mobile data.', prefs.data_saver) }}
+    <button class="btn btn-primary" type="submit" {{ 'disabled' if readonly }}>Save</button>
+  </form>
+</section>
 {% endblock %}

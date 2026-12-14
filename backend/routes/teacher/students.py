@@ -16,6 +16,9 @@ from backend.services.activity_service import log_activity
 from backend.utils.helpers import csv_safe, safe_back
 from backend.utils.validators import normalize_mobile, validate_password_strength
 from backend.utils.usernames import assign_username
+from backend.middleware.rate_limit import rate_limit
+from backend.services import image_store
+from backend.services import profile_service as ps
 
 
 @app.route("/teacher/students")
@@ -96,6 +99,12 @@ def admit_student():
     return render_template("teacher/admit_student.html")
 
 
+def _audit_teacher(conn, action, student_id, detail=""):
+    ip_addr = request.headers.get("X-Forwarded-For", request.remote_addr)
+    ps.audit(conn, "teacher", session.get("teacher_name") or "teacher", action, student_id, detail,
+             (ip_addr or "")[:64])
+
+
 @app.route("/teacher/students/<int:student_id>/edit", methods=["GET", "POST"])
 @teacher_login_required
 def edit_student(student_id):
@@ -107,7 +116,6 @@ def edit_student(student_id):
             name = request.form.get("name", "").strip()
             class_name_raw = request.form.get("class_name", "").strip()
             roll = request.form.get("roll", "").strip()
-            mobile = request.form.get("mobile", "").strip()
             notes_internal = request.form.get("notes_internal", "").strip()
             if not name:
                 flash("Name is required.", "error")
@@ -118,19 +126,101 @@ def edit_student(student_id):
             from backend.utils.classes import require_class
             try:
                 class_name = require_class(class_name_raw, allow_empty=False)
-            except ValueError as e:
+                mobile = ps.clean_mobile(request.form.get("mobile"))
+                bio = ps.clean_bio(request.form.get("bio"))
+            except (ValueError, ps.ProfileError) as e:
                 flash(str(e), "error")
                 return redirect(url_for("edit_student", student_id=student_id))
             conn.execute(
-                """UPDATE students SET name=?, class_name=?, roll=?, mobile=?, notes_internal=?
-                   WHERE id=?""",
-                (name, class_name, roll or None, mobile or None, notes_internal or None, student_id)
+                """UPDATE students SET name=?, class_name=?, roll=?, mobile=?, bio=?, notes_internal=?,
+                          profile_updated_at=? WHERE id=?""",
+                (name, class_name, roll or None, mobile, bio, notes_internal or None, ps._now(), student_id)
             )
             conn.commit()
             log_activity("teacher", "edit_student", f"id={student_id} name={name}")
             flash(f"Student details updated: {name}", "success")
             return redirect(url_for("students_list"))
     return render_template("teacher/edit_student.html", student=student)
+
+
+@app.route("/teacher/students/<int:student_id>/profile-permission", methods=["POST"])
+@teacher_login_required
+def set_profile_permission(student_id):
+    """Switch a student's own profile editing (mobile, bio, picture) on or off. Enforced by the student routes."""
+    enabled = request.form.get("enabled") == "1"
+    with get_db() as conn:
+        if not ps.set_editing_enabled(conn, student_id, enabled):
+            abort(404)
+        _audit_teacher(conn, "profile_editing_enabled" if enabled else "profile_editing_disabled", student_id)
+        conn.commit()
+    flash("Profile editing %s for this student." % ("enabled" if enabled else "disabled"), "success")
+    return redirect(safe_back("students_list"))
+
+
+@app.route("/teacher/students/<int:student_id>/avatar", methods=["POST"])
+@teacher_login_required
+@rate_limit("teacher_avatar", 30, 3600)
+def teacher_set_avatar(student_id):
+    with get_db() as conn:
+        if not conn.execute("SELECT 1 FROM students WHERE id=?", (student_id,)).fetchone():
+            abort(404)
+    f = request.files.get("avatar")
+    if not f or not f.filename:
+        flash("Please choose a picture first.", "error")
+        return redirect(url_for("edit_student", student_id=student_id))
+    try:
+        ps.save_avatar(student_id, f.filename, f.read(ps.MAX_AVATAR_BYTES + 1))
+    except (image_store.ImageStoreError, ps.ProfileError) as e:
+        flash(str(e), "error")
+        return redirect(url_for("edit_student", student_id=student_id))
+    with get_db() as conn:
+        _audit_teacher(conn, "profile_picture_changed", student_id)
+        conn.commit()
+    flash("Profile picture updated.", "success")
+    return redirect(url_for("edit_student", student_id=student_id))
+
+
+@app.route("/teacher/students/<int:student_id>/avatar/remove", methods=["POST"])
+@teacher_login_required
+def teacher_remove_avatar(student_id):
+    with get_db() as conn:
+        if not conn.execute("SELECT 1 FROM students WHERE id=?", (student_id,)).fetchone():
+            abort(404)
+    ps.remove_avatar(student_id)
+    with get_db() as conn:
+        _audit_teacher(conn, "profile_picture_removed", student_id)
+        conn.commit()
+    flash("Profile picture removed.", "success")
+    return redirect(url_for("edit_student", student_id=student_id))
+
+
+@app.route("/teacher/students/<int:student_id>/reset-password", methods=["POST"])
+@teacher_login_required
+@rate_limit("teacher_pw_reset", 30, 3600)
+def teacher_reset_student_password(student_id):
+    """Teacher-authorised password reset: no OTP, strong password required, hash only, every device logged out,
+    event written to audit_log (the password itself is never stored or logged in clear text)."""
+    new_pw = request.form.get("new_password", "")
+    confirm = request.form.get("confirm_password", "")
+    if new_pw != confirm:
+        flash("The two passwords do not match.", "error")
+        return redirect(url_for("edit_student", student_id=student_id))
+    problem = validate_password_strength(new_pw)
+    if problem:
+        flash(problem, "error")
+        return redirect(url_for("edit_student", student_id=student_id))
+    with get_db() as conn:
+        row = conn.execute("SELECT id, name FROM students WHERE id=?", (student_id,)).fetchone()
+        if not row:
+            abort(404)
+        conn.execute(
+            "UPDATE students SET password_hash=?, session_version=COALESCE(session_version,0)+1 WHERE id=?",
+            (generate_password_hash(new_pw), student_id))
+        _audit_teacher(conn, "student_password_reset", student_id, "reset by teacher, no OTP; sessions invalidated")
+        conn.commit()
+    log_activity("teacher", "reset_student_password", f"id={student_id}")
+    flash("Password changed. The student has been logged out on every device.", "success")
+    return redirect(url_for("edit_student", student_id=student_id))
 
 
 @app.route("/teacher/students/<int:student_id>/verify", methods=["POST"])
@@ -157,6 +247,29 @@ def student_impact(conn, student_id):
         "AI messages": one("SELECT COUNT(*) FROM ai_messages WHERE conversation_id IN (SELECT id FROM ai_conversations WHERE student_id=?)"),
         "login history rows": one("SELECT COUNT(*) FROM login_history WHERE student_id=?"),
     }
+
+
+def student_media(conn, student_id):
+    """Everything this student uploaded that lives OUTSIDE the database: Cloudinary pictures (profile photo, doubt
+    pictures, pictures they sent in chat) and private chat documents. Read BEFORE the rows are deleted."""
+    q = lambda sql: [r[0] for r in conn.execute(sql, (student_id,)) if r[0]]
+    cloud = (q("SELECT profile_image_public_id FROM students WHERE id=?") +
+             q("SELECT image_public_id FROM doubts WHERE student_id=?") +
+             q("SELECT attachment_public_id FROM chat_messages WHERE sender_id=?"))
+    files = q("SELECT attachment_file FROM chat_messages WHERE sender_id=?")
+    return {"cloudinary": sorted(set(cloud)), "chat_files": sorted(set(files))}
+
+
+def discard_student_media(media):
+    """After the delete is committed: remove the pictures/files, or queue them for retry (never left orphaned)."""
+    from backend.services import chat_files, image_service
+    for public_id in media["cloudinary"]:
+        image_service.discard_orphan(public_id, "student deleted permanently")
+    if media["chat_files"]:
+        with get_db() as conn:
+            for stored in media["chat_files"]:
+                chat_files.discard(conn, stored, "student deleted permanently")
+            conn.commit()
 
 
 def purge_student(conn, student_id):
@@ -228,12 +341,14 @@ def delete_student(student_id):
         if request.form.get("confirm_name", "").strip().lower() != s["email"].lower():
             flash("The email you typed does not match - nothing was deleted.", "error")
             return redirect(url_for("delete_student", student_id=student_id))
+        media = student_media(conn, student_id)
         try:
             purge_student(conn, student_id)
             conn.commit()
         except Exception:
             conn.rollback()
             raise
+        discard_student_media(media)
         log_activity("teacher", "delete_student_permanent", f"{s['name']} <{s['email']}> impact={impact}")
     flash(f"Student {s['name']} permanently deleted.", "success")
     return redirect(url_for("students_list"))

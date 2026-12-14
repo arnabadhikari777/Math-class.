@@ -1,21 +1,29 @@
-{# Same selected-test header on every page that works on ONE test. Needs: test. Optional: crumb (last breadcrumb text). #}
-<nav class="breadcrumb" aria-label="Breadcrumb" style="font-size:.88rem;margin-bottom:8px">
-  <a href="{{ url_for('manage_tests') }}">Manage Tests</a> &rsaquo;
-  {% if crumb %}<a href="{{ url_for('studio.test_questions', test_id=test.id) }}">{{ test.title }} &middot; Test Workspace</a> &rsaquo; <span>{{ crumb }}</span>
-  {% else %}<span>{{ test.title }} &middot; Test Workspace</span>{% endif %}
+{# Same selected-test header on every page that works on ONE test. Needs: test. Optional: crumb (last breadcrumb text),
+   ws_count / ws_marks (question count and total marks), step (1-4: shows the setup progress under the header). #}
+<nav class="tq-crumb" aria-label="Breadcrumb">
+  <a href="{{ url_for('manage_tests') }}">Manage Tests</a> <i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i>
+  {% if crumb %}<a href="{{ url_for('studio.test_questions', test_id=test.id) }}">{{ test.title }} &middot; Test Workspace</a> <i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i> <span aria-current="page">{{ crumb }}</span>
+  {% else %}<span aria-current="page">{{ test.title }} &middot; Test Workspace</span>{% endif %}
 </nav>
+{% set _pub = (test.status or 'draft') == 'published' %}
 <div class="card" id="wsHead" data-test-id="{{ test.id }}">
-  <div class="flex gap-1 flex-wrap items-center" style="justify-content:space-between">
-    <div>
-      <div class="helper-text" style="margin:0">Selected test</div>
-      <h2 style="margin:2px 0">{{ test.title }}
-        {% if (test.status or 'draft') == 'draft' %}<span class="badge badge-gray">Draft</span>{% else %}<span class="badge badge-green">Published</span>{% endif %}
+  <div class="tq-test-head">
+    <div style="min-width:0">
+      <div class="kicker">Selected test</div>
+      <h2>{{ test.title }}
+        {% if not _pub %}<span class="badge badge-gray">Draft</span>{% else %}<span class="badge badge-green">Published</span>
+          {% if test.is_active %}<span class="badge badge-info">Active</span>{% else %}<span class="badge badge-warn">Paused</span>{% endif %}{% endif %}
       </h2>
-      <p class="helper-text" style="margin:0">Class: {{ test.class_name }} | Duration: {{ test.duration_minutes }} minutes{% if ws_count is defined %} | Questions: {{ ws_count }} | Total marks: {{ ws_marks }}{% endif %}</p>
+      <div class="tq-chips">
+        <span class="tq-chip"><i class="fa-solid fa-users" aria-hidden="true"></i> Class: {{ test.class_name }}</span>
+        <span class="tq-chip"><i class="fa-regular fa-clock" aria-hidden="true"></i> Duration: {{ test.duration_minutes }} minutes</span>
+        {% if ws_count is defined %}<span class="tq-chip"><i class="fa-solid fa-list-ol" aria-hidden="true"></i> Questions: {{ ws_count }}</span>
+        <span class="tq-chip"><i class="fa-solid fa-star" aria-hidden="true"></i> Total marks: {{ ws_marks }}</span>{% endif %}
+      </div>
     </div>
-    <div class="flex gap-1 flex-wrap">
-      <a class="btn btn-sm btn-outline" href="{{ url_for('manage_tests') }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> All Tests</a>
-      <a class="btn btn-sm btn-outline" href="{{ url_for('test_review', test_id=test.id) }}"><i class="fa-solid fa-eye" aria-hidden="true"></i> Preview{% if (test.status or 'draft') == 'draft' %} &amp; Publish{% endif %}</a>
+    <div class="tq-test-head-actions">
+      {% if not hide_review_btn %}<a class="btn btn-sm btn-outline" href="{{ url_for('test_review', test_id=test.id) }}"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> {{ 'Review' if _pub else 'Review & Publish' }}</a>{% endif %}
     </div>
   </div>
 </div>
+{% if step is defined %}{% include "partials/_test_steps.html" %}{% endif %}

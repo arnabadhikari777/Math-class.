@@ -273,3 +273,63 @@ body:has(#chatApp) .container { margin-bottom: 0; padding-bottom: 0; animation: 
 /* message skeleton while a room loads */
 .msg.sk-bubble { background: var(--surface); border: 1px solid var(--border); box-shadow: none; padding: .75rem .8rem; }
 .msg.sk-bubble .sk-l { margin: 0; max-width: 100%; }
+
+/* ───────── stage 5: pictures in avatars, replies, attachments, action menu ───────── */
+.avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.avatar .dot { z-index: 1; }
+.msg .quote {
+    border-left: 3px solid var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); border-radius: 8px;
+    padding: .25rem .5rem; margin: 0 0 .3rem; font-size: .83rem; cursor: pointer; display: flex; flex-direction: column; min-width: 0;
+}
+.msg.mine .quote { border-left-color: rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .16); }
+.msg .quote strong { font-size: .76rem; }
+.msg .quote span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .85; }
+.msg.flash { animation: chat-flash 1.2s ease; }
+@keyframes chat-flash { 0%, 60% { box-shadow: 0 0 0 3px var(--primary); } 100% { box-shadow: none; } }
+.msg .att-img { display: block; margin: 0 0 .3rem; border-radius: 12px; overflow: hidden; line-height: 0; max-width: 260px; }
+.msg .att-img img { width: 100%; height: auto; max-height: 320px; object-fit: cover; display: block; background: var(--bg-soft); }
+.msg .att-file {
+    display: flex; align-items: center; gap: .6rem; padding: .5rem .6rem; margin: 0 0 .3rem; border-radius: 12px;
+    background: color-mix(in srgb, currentColor 10%, transparent); color: inherit; text-decoration: none; min-width: 180px;
+}
+.msg .att-file i { font-size: 1.5rem; }
+.msg .att-t { display: flex; flex-direction: column; min-width: 0; }
+.msg .att-t strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; }
+.msg .att-t small { opacity: .75; }
+.msg .meta .edited { font-style: italic; opacity: .8; margin-right: .3rem; }
+.msg-menu {
+    display: flex; flex-direction: column; margin-top: .35rem; padding: .25rem; border-radius: 12px; background: var(--surface);
+    border: 1px solid var(--border); box-shadow: var(--shadow-md); color: var(--text); min-width: 190px;
+}
+.msg.mine .msg-menu { margin-left: auto; }
+.msg-menu button {
+    border: 0; background: none; color: inherit; text-align: left; padding: .6rem .7rem; border-radius: 8px; font: inherit; font-size: .9rem;
+    cursor: pointer; display: flex; gap: .6rem; align-items: center; min-height: 44px;
+}
+.msg-menu button i { width: 1.1rem; text-align: center; }
+.msg-menu button:hover, .msg-menu button:active { background: var(--bg-soft); }
+.msg-menu button.danger { color: var(--danger); }
+.room-bar, .room-attach {
+    display: flex; align-items: center; gap: .6rem; padding: .45rem .7rem; margin-bottom: .4rem; border-radius: 12px; background: var(--bg-soft);
+    border-left: 3px solid var(--primary); min-width: 0;
+}
+.room-bar[hidden], .room-attach[hidden] { display: none; }
+.room-bar .bar-txt, .room-attach .bar-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; font-size: .84rem; }
+.room-bar .bar-txt strong, .room-attach .bar-txt strong { font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-bar .bar-txt span, .room-attach .bar-txt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
+.room-bar button, .room-attach button { border: 0; background: none; color: var(--text-muted); width: 36px; height: 36px; border-radius: 50%; cursor: pointer; }
+.room-attach img { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; }
+.room-attach > i { font-size: 1.6rem; color: var(--primary); }
+.attach-btn { flex: none; width: 40px; height: 40px; border: 0; background: none; color: var(--text-muted); border-radius: 50%; cursor: pointer; font-size: 1.05rem; }
+.attach-btn:disabled { opacity: .4; cursor: not-allowed; }
+.attach-btn:active { background: var(--bg-soft); }
+
+.chat-svg { width: 1.1em; height: 1.1em; vertical-align: -0.2em; flex: none; }
+.tick .chat-svg { width: 1.5em; height: 1.5em; vertical-align: -0.35em; }
+.msg-menu button .chat-svg { width: 1.05rem; height: 1.05rem; }
+.msg .att-file .chat-svg { width: 1.7rem; height: 1.7rem; }
+.room-back .chat-svg, .send-btn .chat-svg, .attach-btn .chat-svg, .room-bar button .chat-svg, .room-attach button .chat-svg { width: 1.25rem; height: 1.25rem; vertical-align: middle; }
+.send-btn .chat-svg { width: 1.15rem; height: 1.15rem; }
+.room-jump .chat-svg { width: 1.2rem; height: 1.2rem; vertical-align: middle; }
+.room-bar .bar-ic, .room-attach .bar-ic { color: var(--primary); display: inline-flex; }
+.room-bar .bar-ic .chat-svg, .room-attach .bar-ic .chat-svg { width: 1.4rem; height: 1.4rem; }
