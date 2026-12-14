@@ -17,14 +17,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-<<<<<<< HEAD
 <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=10">
 {% if session.get('is_teacher') and not session.get('student_id') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher.css') }}?v=1">{% endif %}
 {% if session.get('student_id') or session.get('is_teacher') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/mathpad.css') }}?v=1">{% endif %}
-=======
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=9">
-{% if session.get('is_teacher') and not session.get('student_id') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher.css') }}?v=1">{% endif %}
->>>>>>> 08c66b893738be78d9f0f54861ff2a1bb49ff071
 {% block extra_head %}{% endblock %}
 </head>
 {% set ep = request.endpoint or '' %}
@@ -208,11 +203,7 @@
 {% endif %}
 <script src="{{ url_for('static', filename='js/ui.js') }}?v=3" defer></script>
 <script src="{{ url_for('static', filename='js/shell.js') }}?v=3" defer></script>
-<<<<<<< HEAD
 {% if is_student or is_teacher %}<script src="{{ url_for('static', filename='js/doubts.js') }}?v=4" defer></script>{% endif %}
-=======
-{% if is_student or is_teacher %}<script src="{{ url_for('static', filename='js/doubts.js') }}?v=3" defer></script>{% endif %}
->>>>>>> 08c66b893738be78d9f0f54861ff2a1bb49ff071
 {% if is_teacher %}<script src="{{ url_for('static', filename='js/teacher.js') }}?v=1" defer></script>{% endif %}
 {% if is_student %}<script src="{{ url_for('static', filename='js/notify-center.js') }}?v=1" defer></script>
 <script src="{{ url_for('static', filename='js/chat.js') }}?v=5" defer></script>{% endif %}
