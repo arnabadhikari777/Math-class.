@@ -239,7 +239,7 @@ def _down_question_bank(conn):
     conn.execute("DROP TABLE IF EXISTS bank_categories")
 
 
-from backend.db import m008_exam_system, m010_support_tables, m011_publish_marking, m012_autosave, m013_sessions, m014_workspace, m015_chat, m016_username, m017_notification_dismissals, m018_doubts, m019_doubts_schema_check, m020_profile_permissions, m021_ai_chat_management, m022_student_settings, m023_chat_features  # noqa: E402
+from backend.db import m008_exam_system, m010_support_tables, m011_publish_marking, m012_autosave, m013_sessions, m014_workspace, m015_chat, m016_username, m017_notification_dismissals, m018_doubts, m019_doubts_schema_check, m020_profile_permissions, m021_ai_chat_management, m022_student_settings, m023_chat_features, m024_push_outbox  # noqa: E402
 
 
 def _up_drop_legacy_attempts(conn):
@@ -314,6 +314,8 @@ MIGRATIONS = [
      m022_student_settings.up, m022_student_settings.down),
     ("023_chat_features", "Chat: replies, edits + history, attachments, delete-for-me (additive)",
      m023_chat_features.up, m023_chat_features.down),
+    ("024_push_outbox", "Durable Web Push retry queue (additive)",
+     m024_push_outbox.up, m024_push_outbox.down),
 ]
 
 

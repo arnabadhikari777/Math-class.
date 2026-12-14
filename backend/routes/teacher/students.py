@@ -31,9 +31,9 @@ def students_list():
         sql = "SELECT * FROM students WHERE is_archived=?"
         params = [1 if status == "archived" else 0]
         if q:
-            sql += " AND (name LIKE ? OR email LIKE ? OR mobile LIKE ? OR roll LIKE ?)"
+            sql += " AND (name LIKE ? OR email LIKE ? OR mobile LIKE ? OR roll LIKE ? OR username LIKE ?)"
             like = f"%{q}%"
-            params.extend([like, like, like, like])
+            params.extend([like, like, like, like, like])
         if class_filter:
             sql += " AND class_name=?"
             params.append(class_filter)
@@ -245,6 +245,10 @@ def student_impact(conn, student_id):
         "attendance records": one("SELECT COUNT(*) FROM attendance WHERE student_id=?"),
         "AI conversations": one("SELECT COUNT(*) FROM ai_conversations WHERE student_id=?"),
         "AI messages": one("SELECT COUNT(*) FROM ai_messages WHERE conversation_id IN (SELECT id FROM ai_conversations WHERE student_id=?)"),
+        "chat messages (both sides of their chats)": conn.execute(
+            "SELECT COUNT(*) FROM chat_messages WHERE conversation_id IN (SELECT id FROM chat_conversations "
+            "WHERE user_low=? OR user_high=?)", (student_id, student_id)).fetchone()[0],
+        "doubts": one("SELECT COUNT(*) FROM doubts WHERE student_id=?"),
         "login history rows": one("SELECT COUNT(*) FROM login_history WHERE student_id=?"),
     }
 
@@ -282,6 +286,15 @@ def purge_student(conn, student_id):
     conn.execute("DELETE FROM exam_attempts WHERE student_id=?", (student_id,))
     conn.execute("DELETE FROM ai_messages WHERE conversation_id IN (SELECT id FROM ai_conversations WHERE student_id=?)", (student_id,))
     conn.execute("DELETE FROM ai_conversations WHERE student_id=?", (student_id,))
+    # personal bell entries, and other students' chat alerts that carry this student's name (no foreign key)
+    links = ["/chat/%d" % r[0] for r in conn.execute(
+        "SELECT id FROM chat_conversations WHERE user_low=? OR user_high=?", (student_id, student_id))]
+    for link in links:
+        conn.execute("DELETE FROM push_outbox WHERE url=?", (link,))
+        conn.execute("DELETE FROM notifications WHERE link=? AND student_id IS NOT NULL", (link,))
+    conn.execute("DELETE FROM notifications WHERE student_id=?", (student_id,))
+    conn.execute("DELETE FROM push_outbox WHERE student_id=?", (student_id,))
+    conn.execute("DELETE FROM attendance_duplicates_archive WHERE student_id=?", (student_id,))
     for table in ("attendance", "login_history", "notification_reads", "push_subscriptions"):
         conn.execute(f"DELETE FROM {table} WHERE student_id=?", (student_id,))
     conn.execute("DELETE FROM students WHERE id=?", (student_id,))
@@ -349,7 +362,7 @@ def delete_student(student_id):
             conn.rollback()
             raise
         discard_student_media(media)
-        log_activity("teacher", "delete_student_permanent", f"{s['name']} <{s['email']}> impact={impact}")
+        log_activity("teacher", "delete_student_permanent", f"id={student_id} impact={impact}")
     flash(f"Student {s['name']} permanently deleted.", "success")
     return redirect(url_for("students_list"))
 

@@ -66,6 +66,8 @@ if os.environ.get("BACKEND_AUTO_MIGRATE", "1").strip().lower() not in ("0", "fal
 
 # 4) Cross-cutting guards + JSON API (/api/v1) + teacher question tools
 guards.register(app)
+from backend.services import push_service                                 # noqa: E402
+push_service.init_app(app)
 app.register_blueprint(public_api.bp)
 app.register_blueprint(student_api.bp)
 app.register_blueprint(teacher_api.bp)

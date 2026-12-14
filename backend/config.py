@@ -4,6 +4,7 @@
 Secrets come from the .env file (copy .env.example to .env). Nothing secret
 is hard-coded here.
 """
+import logging
 import os
 import re
 from pathlib import Path
@@ -37,22 +38,70 @@ EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
 PASS_PERCENTAGE = 40
 SITE_NAME = "Arnab Math Class"
 
-# --- Web Push (VAPID) config ---
-# These keys let the server send real push notifications to a student's phone/browser, even when the
-# site/app is closed. There is NO built-in default key pair: put your own VAPID_PUBLIC_KEY /
-# VAPID_PRIVATE_KEY in .env (generate once and keep them the same forever - changing them makes every
-# subscribed browser resubscribe). The private key stays on the server and is never sent to the browser.
-# When the keys are missing, push is switched off cleanly (see PUSH_ENABLED) instead of failing silently.
-VAPID_PUBLIC_KEY = os.environ.get(
-    "VAPID_PUBLIC_KEY",
-    ""
-)
-VAPID_PRIVATE_KEY = os.environ.get(
-    "VAPID_PRIVATE_KEY",
-    ""
-)
-VAPID_CLAIMS_EMAIL = os.environ.get("VAPID_CLAIMS_EMAIL", EMAIL_ADDRESS)
-PUSH_ENABLED = bool(VAPID_PUBLIC_KEY.strip() and VAPID_PRIVATE_KEY.strip() and VAPID_CLAIMS_EMAIL.strip())
+config_log = logging.getLogger(__name__)
+
+
+def _bool_env(name, default):
+    raw = os.environ.get(name, "").strip().lower()
+    if not raw:
+        return default
+    if raw in ("1", "true", "yes", "on"):
+        return True
+    if raw in ("0", "false", "no", "off"):
+        return False
+    config_log.warning("%s must be true or false; using %s", name, default)
+    return default
+
+
+def _int_env(name, default, low, high):
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        value = None
+    if value is None or not low <= value <= high:
+        config_log.warning("%s must be a whole number from %d to %d; using %d", name, low, high, default)
+        return default
+    return value
+
+
+def _icon_env():
+    path = os.environ.get("PUSH_NOTIFICATION_ICON", "").strip()
+    default = "/static/icons/icon-192.png"
+    if path and (not path.startswith("/static/") or ".." in path or "\\" in path):
+        config_log.warning("PUSH_NOTIFICATION_ICON must be a path under /static/; using the default")
+        return default
+    return path or default
+
+
+VAPID_PUBLIC_KEY = os.environ.get("VAPID_PUBLIC_KEY", "").strip()
+VAPID_PRIVATE_KEY = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
+VAPID_CLAIMS_EMAIL = (os.environ.get("VAPID_CLAIMS_EMAIL", "").strip() or EMAIL_ADDRESS.strip()).replace("mailto:", "")
+PUSH_ENABLED = bool(_bool_env("PUSH_ENABLED", True) and VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY and VAPID_CLAIMS_EMAIL)
+
+_MAX_TTL = 28 * 86400   # the longest retention browser push services accept
+CHAT_PUSH_TTL_SECONDS = _int_env("CHAT_PUSH_TTL_SECONDS", 259200, 60, _MAX_TTL)
+ANNOUNCEMENT_PUSH_TTL_SECONDS = _int_env("ANNOUNCEMENT_PUSH_TTL_SECONDS", 259200, 60, _MAX_TTL)
+PUSH_DEFAULT_TTL_SECONDS = _int_env("PUSH_DEFAULT_TTL_SECONDS", 259200, 60, _MAX_TTL)
+PUSH_RETRY_ENABLED = _bool_env("PUSH_RETRY_ENABLED", True)
+PUSH_RETRY_MAX_ATTEMPTS = _int_env("PUSH_RETRY_MAX_ATTEMPTS", 8, 1, 50)
+PUSH_RETRY_BASE_DELAY_SECONDS = _int_env("PUSH_RETRY_BASE_DELAY_SECONDS", 60, 1, 86400)
+PUSH_RETRY_MAX_DELAY_SECONDS = _int_env("PUSH_RETRY_MAX_DELAY_SECONDS", 3600, 1, 86400)
+PUSH_RETRY_BATCH_SIZE = _int_env("PUSH_RETRY_BATCH_SIZE", 50, 1, 500)
+PUSH_RETRY_POLL_INTERVAL_SECONDS = _int_env("PUSH_RETRY_POLL_INTERVAL_SECONDS", 30, 5, 3600)
+PUSH_SEND_TIMEOUT_SECONDS = _int_env("PUSH_SEND_TIMEOUT_SECONDS", 10, 1, 60)
+PUSH_INLINE_BUDGET_SECONDS = _int_env("PUSH_INLINE_BUDGET_SECONDS", 20, 1, 120)
+PUSH_JOB_RETENTION_SECONDS = _int_env("PUSH_JOB_RETENTION_SECONDS", 604800, 3600, 90 * 86400)
+PUSH_WORKER_MODE = os.environ.get("PUSH_WORKER_MODE", "inline").strip().lower() or "inline"
+if PUSH_WORKER_MODE not in ("inline", "external"):
+    config_log.warning("PUSH_WORKER_MODE must be inline or external; using inline")
+    PUSH_WORKER_MODE = "inline"
+CHAT_PUSH_SUPPRESS_WHEN_CHAT_ACTIVE = _bool_env("CHAT_PUSH_SUPPRESS_WHEN_CHAT_ACTIVE", True)
+CHAT_PUSH_INCLUDE_MESSAGE_PREVIEW = _bool_env("CHAT_PUSH_INCLUDE_MESSAGE_PREVIEW", False)
+PUSH_NOTIFICATION_ICON = _icon_env()
+ANNOUNCEMENT_DUPLICATE_WINDOW_SECONDS = _int_env("ANNOUNCEMENT_DUPLICATE_WINDOW_SECONDS", 60, 0, 3600)
 
 DEBUG_MODE = os.environ.get("FLASK_DEBUG", "0").strip().lower() in ("1", "true", "yes")
 # Redirect http -> https (localhost is always exempt). Set FORCE_HTTPS=0 to disable.

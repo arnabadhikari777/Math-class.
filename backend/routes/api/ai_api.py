@@ -18,6 +18,7 @@ from backend.db.connection import escape_like
 from backend.middleware.rate_limit import _bucket_ok
 from backend.utils.api_response import fail, ok, page_meta, paging, student_api
 from backend.services import doubt_service as ds
+from backend.ai import names
 from backend.services import student_service as svc
 
 bp = Blueprint("api_ai", __name__, url_prefix="/api/v1/ai")
@@ -265,7 +266,17 @@ def chat():
     turns = history + [{"role": "user", "text": text}]
 
     try:
-        answer, used = provider.ask(lambda name: _persona_prompt(system, name), turns, prefer=prefer)
+        student_name = context._clean_name(student["name"])
+        sent = [dict(t) for t in turns]        # filled per provider, because each has its own AI name
+
+        def prompt_for(provider_name):
+            label = provider.alias_of(provider_name)[1] or ""
+            for target, original in zip(sent, turns):
+                target["text"] = names.mask(original["text"], student_name, label)
+            return names.mask(_persona_prompt(system, provider_name), student_name, label) + "\n\n" + names.RULE
+
+        answer, used = provider.ask(prompt_for, sent, prefer=prefer)
+        answer = names.restore(answer, student_name, provider.alias_of(used)[1] or "")
     except provider.AIError as exc:
         return fail(exc.code, exc.message, exc.status)
 

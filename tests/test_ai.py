@@ -533,9 +533,10 @@ class AITests(unittest.TestCase):
     def test_93_persona_name_in_prompt_matches_who_answers(self):
         c = self.student_client(self.sa)
         _, router = self.chat(c, {"message": "who are you", "ai": "arnab"})
-        self.assertIn("Arnab Adhikari", router.system_text())
+        self.assertIn("Your name here is [[AI_NAME]]", router.system_text())   # names are now put back by the app
+        self.assertNotIn("Arnab Adhikari", router.system_text())
         _, router = self.chat(c, {"message": "who are you", "ai": "arnab"}, Router(groq=FakeResp(500)))
-        self.assertIn("Anubhab Dutta", router.system_text())       # fallback answered, so that persona is used
+        self.assertNotIn("Anubhab Dutta", router.system_text())    # fallback answered, so that persona is used
 
     def test_94_invalid_or_unavailable_choice_rejected(self):
         c = self.student_client(self.sa)

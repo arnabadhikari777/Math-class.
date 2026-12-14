@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 
 from werkzeug.utils import secure_filename
 
+from backend import config
 from backend.db.connection import escape_like, get_db
 from backend.middleware.rate_limit import _bucket_ok
 from backend.services import chat_files, image_service, image_store, settings_service
@@ -463,7 +464,8 @@ def _send(me, cid, client_uuid, body, reply_to_id=None, att=None):
     else:
         msg = "Sent you a message." if unread <= 1 else "Sent you %d new messages." % unread
     title = ("%s replied to your message" if replied_to_peer else "New message from %s") % sender_name
-    notify_student(peer_id, title, msg, "/chat/%d" % cid, push=not looking)
+    suppress = looking and config.CHAT_PUSH_SUPPRESS_WHEN_CHAT_ACTIVE
+    notify_student(peer_id, title, msg, "/chat/%d" % cid, push=not suppress, message_id=out["id"])
     return out, True
 
 
