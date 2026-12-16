@@ -40,7 +40,7 @@
             <span class="badge badge-danger">Hidden</span>
           {% endif %}
         </td>
-        <td class="text-muted">{{ a.created_at[:16].replace('T',' ') }}</td>
+        <td class="text-muted">{{ a.created_at|ist }}</td>
         <td class="flex gap-1">
           <form method="POST" action="{{ url_for('toggle_announcement', aid=a.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="btn btn-sm btn-outline">{{ 'Hide' if a.is_active else 'Show' }}</button>

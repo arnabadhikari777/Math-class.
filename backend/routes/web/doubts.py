@@ -208,20 +208,7 @@ def doubt_delete(doubt_id):
 
 
 # =============================================================== student: profile picture
-# (limits, validation and Cloudinary handling live in backend/services/profile_service.py; the permission is
-#  checked here on the server for every request - the page hiding the button is only a convenience)
-from backend.services import profile_service as ps  # noqa: E402
-
-
-def _profile_editing_blocked(sid):
-    """True (and a flash message) when this request must not change the profile."""
-    if _acting_student_blocked():
-        return True
-    with get_db() as conn:
-        if not ps.editing_enabled(conn, sid):
-            flash("Your teacher has turned off profile editing for your account.", "error")
-            return True
-    return False
+MAX_AVATAR_BYTES = 3 * 1024 * 1024
 
 
 @app.route("/profile/avatar", methods=["POST"])
@@ -229,19 +216,34 @@ def _profile_editing_blocked(sid):
 @rate_limit("avatar", 10, 3600)
 def avatar_upload():
     sid = session["student_id"]            # ONLY the logged-in student's own picture; no id is read from the form
-    if _profile_editing_blocked(sid):
+    if _acting_student_blocked():
         return redirect(url_for("student_profile"))
     f = request.files.get("avatar")
     if not f or not f.filename:
         flash("Please choose a picture first.", "error")
         return redirect(url_for("student_profile"))
-    data = f.read(ps.MAX_AVATAR_BYTES + 1)
+    data = f.read(MAX_AVATAR_BYTES + 1)
     try:
-        url = ps.save_avatar(sid, f.filename, data)
-    except (image_store.ImageStoreError, ps.ProfileError) as e:
+        if len(data) > MAX_AVATAR_BYTES:
+            raise image_store.ImageStoreError("The picture must be smaller than 3 MB.")
+        image_store.validate(f.filename, data)
+        img = image_store.upload(f.filename, data, "avatars")
+    except image_store.ImageStoreError as e:
         flash(str(e), "error")
         return redirect(url_for("student_profile"))
-    session["student_avatar"] = url
+    try:
+        with get_db() as conn:
+            old = conn.execute("SELECT profile_image_public_id AS p FROM students WHERE id=?", (sid,)).fetchone()
+            conn.execute("UPDATE students SET profile_image_url=?, profile_image_public_id=? WHERE id=?",
+                         (img["url"], img["public_id"], sid))
+            conn.commit()
+    except Exception:
+        ds.destroy_image_quietly(img["public_id"])
+        flash("The picture could not be saved. Please try again.", "error")
+        return redirect(url_for("student_profile"))
+    if old and old["p"] and old["p"] != img["public_id"]:
+        ds.destroy_image_quietly(old["p"])          # previous picture is removed only after the new one is saved
+    session["student_avatar"] = img["url"]
     flash("Profile picture updated.", "success")
     return redirect(url_for("student_profile"))
 
@@ -250,32 +252,16 @@ def avatar_upload():
 @student_login_required
 def avatar_remove():
     sid = session["student_id"]
-    if _profile_editing_blocked(sid):
-        return redirect(url_for("student_profile"))
-    ps.remove_avatar(sid)
-    session.pop("student_avatar", None)
-    flash("Profile picture removed.", "success")
-    return redirect(url_for("student_profile"))
-
-
-@app.route("/profile/edit", methods=["POST"])
-@student_login_required
-@rate_limit("profile_edit", 20, 3600)
-def profile_edit():
-    """Mobile number and bio only. A 'name' (or any other) field in the request is ignored on purpose."""
-    sid = session["student_id"]
-    if _profile_editing_blocked(sid):
-        return redirect(url_for("student_profile"))
-    try:
-        mobile = ps.clean_mobile(request.form.get("mobile"))
-        bio = ps.clean_bio(request.form.get("bio"))
-    except ps.ProfileError as e:
-        flash(str(e), "error")
+    if _acting_student_blocked():
         return redirect(url_for("student_profile"))
     with get_db() as conn:
-        ps.update_student_fields(conn, sid, mobile, bio)
+        old = conn.execute("SELECT profile_image_public_id AS p FROM students WHERE id=?", (sid,)).fetchone()
+        conn.execute("UPDATE students SET profile_image_url=NULL, profile_image_public_id=NULL WHERE id=?", (sid,))
         conn.commit()
-    flash("Profile updated.", "success")
+    if old and old["p"]:
+        ds.destroy_image_quietly(old["p"])
+    session.pop("student_avatar", None)
+    flash("Profile picture removed.", "success")
     return redirect(url_for("student_profile"))
 
 

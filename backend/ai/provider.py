@@ -108,7 +108,7 @@ def _choice_id(provider):
 def provider_name(provider):
     """Student-facing name of one real provider: AI_NAME_<PROVIDER> > built-in default > 'AI <n>'."""
     env_key = "AI_NAME_" + provider.upper().replace("-", "_")
-    name = _env(env_key) or _DEFAULT_NAMES.get(provider) or f"AI {_index(provider)}"
+    name = " ".join(_env(env_key).split()) or _DEFAULT_NAMES.get(provider) or f"AI {_index(provider)}"
     return name
 
 
@@ -119,7 +119,7 @@ def _choices_table():
     groups = {}
     for p in ordered:
         nm = provider_name(p)
-        groups.setdefault(" ".join(nm.split()).lower(), [nm, []])[1].append(p)
+        groups.setdefault(nm.lower(), [nm, []])[1].append(p)
     return [(_choice_id(provs[0]), nm, tuple(provs)) for nm, provs in groups.values()]
 
 

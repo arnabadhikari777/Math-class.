@@ -12,8 +12,10 @@ from datetime import datetime
 OPTIONS = ("A", "B", "C", "D")
 
 
+from backend.utils.timeutil import now_ist, now_ist_iso
+
 def _now():
-    return datetime.now().isoformat()
+    return now_ist_iso()
 
 
 def total_marks(conn, test_id):

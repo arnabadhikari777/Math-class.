@@ -41,13 +41,17 @@ def results_visible(test):
         return True
 
 
+from backend.utils.timeutil import now_ist, as_aware
+
+
 def money(x):
     """Marks rounded to 4 decimals (kills 0.30000000000000004) and never '-0.0'."""
     return round(float(x or 0), 4) + 0.0
 
 
 def _now():
-    return datetime.now()
+    """Aware 'now' in IST. Every stored attempt time is an aware IST ISO string; legacy naive rows are read through _parse."""
+    return now_ist()
 
 
 def timer_enforced():
@@ -56,8 +60,9 @@ def timer_enforced():
 
 
 def _parse(ts):
+    """Stored ISO string -> AWARE datetime (a legacy zone-less value was written by this server's own clock)."""
     try:
-        return datetime.fromisoformat(ts)
+        return as_aware(datetime.fromisoformat(ts))
     except (TypeError, ValueError):
         return None
 

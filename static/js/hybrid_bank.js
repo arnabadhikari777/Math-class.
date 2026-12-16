@@ -227,11 +227,16 @@
 
   /* ---------- sets ---------- */
   function info(title, lines) { $("info-title").textContent = title; var b = $("info-body"); while (b.firstChild) b.removeChild(b.firstChild); lines.forEach(function (l) { b.appendChild(el("p", { text: l })); }); $("hqb-info").showModal(); }
+  /* every date the teacher sees is Indian Standard Time (the server sends UTC or IST-aware values) */
+  function ist(v) {
+    var d = new Date(v); if (isNaN(d.getTime())) return "";
+    return d.toLocaleString("en-GB", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: true }).replace(/\b(am|pm)\b/, function (m) { return m.toUpperCase(); }) + " IST";
+  }
   function history() {
     var s = state.currentSet; if (!s) return;
     api("GET", "/question-sets/" + s.id).then(function (d) {
-      var lines = ["Created " + new Date(d.created_at).toLocaleString() + " from: " + (d.source_files.join(", ") || "manual entry"), "Processing job: " + (d.job_id || "—"), "Status: " + d.status];
-      (d.history || []).forEach(function (h) { lines.push(new Date(h.at).toLocaleString() + " — " + h.message); });
+      var lines = ["Created " + ist(d.created_at) + " from: " + (d.source_files.join(", ") || "manual entry"), "Processing job: " + (d.job_id || "—"), "Status: " + d.status];
+      (d.history || []).forEach(function (h) { lines.push(ist(h.at) + " — " + h.message); });
       info("History: " + d.name, lines);
     }).catch(fail);
   }

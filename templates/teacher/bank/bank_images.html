@@ -66,7 +66,7 @@
         <b>{{ im.category_name }}</b><br>
         {{ im.original_name or '' }}<br>
         {% if im.width %}{{ im.width }}×{{ im.height }}px{% endif %}{% if im.bytes %} · {{ (im.bytes / 1024)|round|int }} KB{% endif %}<br>
-        {{ im.created_at[:10] }}<br>
+        {{ im.created_at|ist(False) }}<br>
         Usage: {{ im.used_bank }} question(s), {{ im.used_tests }} test(s)
       </div>
       <form method="POST" action="{{ url_for('qbank.image_delete', image_id=im.id) }}" style="margin-top:6px"

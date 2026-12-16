@@ -1,0 +1,22 @@
+{
+  "name": "answer-verification-rust",
+  "version": "0.2.0",
+  "language": "rust",
+  "kind": "verification",
+  "description": "Rust half of answer verification (Phase 2): independent deterministic verification of calculations and equations (f64, recursive descent); everything it cannot establish is reported as not_checkable.",
+  "protocol_version": "2",
+  "operations": [
+    "system.ping",
+    "system.health",
+    "system.describe",
+    "system.shutdown",
+    "answer.verify"
+  ],
+  "command": [
+    "./target/release/hqm-answer-verification-rust"
+  ],
+  "env": {},
+  "env_passthrough": [],
+  "startup_timeout_ms": 5000,
+  "request_timeout_ms": 10000
+}

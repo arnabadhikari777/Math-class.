@@ -30,14 +30,12 @@ import backend.routes.web.student       # noqa: E402,F401
 import backend.routes.web.notifications # noqa: E402,F401
 import backend.routes.web.chat          # noqa: E402,F401
 import backend.routes.web.doubts        # noqa: E402,F401
-import backend.routes.web.settings      # noqa: E402,F401
 import backend.routes.web.pwa           # noqa: E402,F401
 
 # 3) Teacher panel pages
 import backend.routes.teacher.dashboard      # noqa: E402,F401
 import backend.routes.teacher.students       # noqa: E402,F401
 import backend.routes.teacher.notes          # noqa: E402,F401
-import backend.routes.teacher.media          # noqa: E402,F401
 import backend.routes.teacher.tests          # noqa: E402,F401
 import backend.routes.teacher.results        # noqa: E402,F401
 import backend.routes.teacher.cleanup        # noqa: E402,F401
@@ -66,8 +64,6 @@ if os.environ.get("BACKEND_AUTO_MIGRATE", "1").strip().lower() not in ("0", "fal
 
 # 4) Cross-cutting guards + JSON API (/api/v1) + teacher question tools
 guards.register(app)
-from backend.services import push_service                                 # noqa: E402
-push_service.init_app(app)
 app.register_blueprint(public_api.bp)
 app.register_blueprint(student_api.bp)
 app.register_blueprint(teacher_api.bp)
@@ -77,6 +73,3 @@ app.register_blueprint(question_bank.bp)
 app.register_blueprint(question_studio.bp)
 app.register_blueprint(hybrid.bp)
 app.jinja_env.globals["qimg"] = question_bank.question_image_url
-from backend.routes.teacher import ui_helpers  # noqa: E402  (read-only helpers for the Teacher templates)
-app.jinja_env.globals["draft_tests"] = ui_helpers.draft_tests
-app.jinja_env.globals["image_limits"] = ui_helpers.image_limits

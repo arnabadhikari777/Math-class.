@@ -11,6 +11,8 @@ from backend.middleware.auth import teacher_login_required
 from backend.services.activity_service import log_activity
 
 
+from backend.utils.timeutil import now_ist, now_ist_iso
+
 @app.route("/teacher/cleanup", methods=["GET"])
 @teacher_login_required
 def data_cleanup():
@@ -64,7 +66,7 @@ def cleanup_action():
         if action in ("delete_inactive_tests", "archive_inactive_tests"):
             # Never a hard delete from a bulk button: inactive tests are ARCHIVED, so every result,
             # answer and exam snapshot survives. Permanent delete is per test, with a typed confirmation.
-            now = datetime.now().isoformat()
+            now = now_ist_iso()
             n = conn.execute(
                 "UPDATE tests SET is_archived=1, archived_at=? WHERE is_active=0 AND is_archived=0", (now,)).rowcount
             conn.commit()
@@ -80,7 +82,7 @@ def cleanup_action():
             flash(f"Cleared {n} OTP code(s).", "success")
 
         elif action == "clear_old_logins":
-            cutoff = (datetime.now() - timedelta(days=90)).isoformat()
+            cutoff = (now_ist() - timedelta(days=90)).isoformat()
             n = conn.execute(
                 "SELECT COUNT(*) AS c FROM login_history WHERE login_time < ?", (cutoff,)
             ).fetchone()["c"]
@@ -90,7 +92,7 @@ def cleanup_action():
             flash(f"Cleared {n} login history row(s) older than 90 days.", "success")
 
         elif action == "clear_old_activity":
-            cutoff = (datetime.now() - timedelta(days=90)).isoformat()
+            cutoff = (now_ist() - timedelta(days=90)).isoformat()
             n = conn.execute(
                 "SELECT COUNT(*) AS c FROM activity_log WHERE created_at < ?", (cutoff,)
             ).fetchone()["c"]

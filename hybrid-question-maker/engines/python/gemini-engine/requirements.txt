@@ -1,0 +1,3 @@
+# The AI engine needs the Python standard library only: its HTTP client is urllib (src/gemini_engine/client.py, the one
+# module that touches the network). There are no provider SDKs on purpose - every provider (Gemini, OpenAI, Groq) is a small
+# adapter in src/gemini_engine/providers/ - so there is nothing to install at runtime.

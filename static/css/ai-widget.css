@@ -256,6 +256,84 @@ body:has(.aiw-panel.open) .aiw-fab::after {
     animation: aiw-panel-in 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
 }
 
+/* ---------- header ---------- */
+.aiw-head {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.7rem 0.9rem;
+    background: var(--aiw-flow);
+    background-size: 300% 300%;
+    animation: aiw-flow 10s ease infinite;
+    color: #fff;
+}
+.aiw-head::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: -60%;
+    width: 40%;
+    height: 100%;
+    background: linear-gradient(
+        100deg,
+        transparent,
+        rgba(255, 255, 255, 0.25),
+        transparent
+    );
+    transform: skewX(-20deg);
+    animation: aiw-shine 5.5s ease-in-out infinite;
+    pointer-events: none;
+}
+.aiw-head b {
+    flex: 1;
+    font-size: 0.98rem;
+    letter-spacing: 0.2px;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.18);
+}
+.aiw-head b::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 0.45rem;
+    border-radius: 50%;
+    background: #fff;
+    vertical-align: middle;
+    animation: aiw-live 1.9s ease-out infinite;
+}
+.aiw-head button {
+    position: relative;
+    z-index: 1;
+    background: rgba(255, 255, 255, 0.18);
+    border: none;
+    color: #fff;
+    border-radius: 8px;
+    padding: 0.3rem 0.55rem;
+    cursor: pointer;
+    font-size: 0.8rem;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    transition:
+        background 0.2s,
+        transform 0.2s;
+}
+.aiw-head button:hover {
+    background: rgba(255, 255, 255, 0.32);
+    transform: translateY(-1px);
+}
+.aiw-head button:active {
+    transform: scale(0.94);
+}
+
+.aiw-note {
+    font-size: 0.72rem;
+    color: var(--text-muted, #64748b);
+    padding: 0.4rem 0.9rem;
+    background: var(--bg-soft, #f8fafc);
+    border-bottom: 1px solid var(--border, #e2e8f0);
+}
 .aiw-test {
     display: none;
     font-size: 0.74rem;
@@ -277,6 +355,17 @@ body:has(.aiw-panel.open) .aiw-fab::after {
     flex-direction: column;
     gap: 0.55rem;
     -webkit-overflow-scrolling: touch;
+    background:
+        radial-gradient(
+            120% 60% at 100% 0%,
+            rgba(139, 92, 246, 0.08),
+            transparent 60%
+        ),
+        radial-gradient(
+            100% 50% at 0% 100%,
+            rgba(6, 182, 212, 0.07),
+            transparent 60%
+        );
     scrollbar-width: thin;
     scrollbar-color: rgba(139, 92, 246, 0.45) transparent;
 }
@@ -505,6 +594,151 @@ body:has(.aiw-panel.open) .aiw-fab::after {
 }
 
 /* ---------- input form ---------- */
+.aiw-form {
+    display: flex;
+    gap: 0.45rem;
+    padding: 0.6rem;
+    border-top: 1px solid var(--border, #e2e8f0);
+    background: var(--bg, #fff);
+}
+.aiw-form textarea {
+    flex: 1;
+    resize: none;
+    height: 44px;
+    max-height: 110px;
+    padding: 0.55rem 0.65rem;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong, #cbd5e1);
+    background: var(--bg, #fff);
+    color: var(--text, #0f172a);
+    font: inherit;
+    font-size: 0.92rem;
+    transition:
+        border-color 0.2s,
+        box-shadow 0.25s;
+}
+.aiw-form textarea:focus {
+    outline: none;
+    border-color: var(--aiw-g2);
+    box-shadow:
+        0 0 0 3px rgba(139, 92, 246, 0.22),
+        0 0 16px rgba(6, 182, 212, 0.15);
+}
+.aiw-form button {
+    border: none;
+    border-radius: 10px;
+    padding: 0 0.95rem;
+    background: var(--aiw-flow);
+    background-size: 250% 250%;
+    animation: aiw-flow 6s ease infinite;
+    color: #fff;
+    cursor: pointer;
+    font-weight: 600;
+    transition:
+        transform 0.2s,
+        box-shadow 0.2s,
+        filter 0.2s;
+}
+.aiw-form button:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(139, 92, 246, 0.4);
+    filter: brightness(1.07);
+}
+.aiw-form button:active:not(:disabled) {
+    transform: scale(0.95);
+}
+.aiw-form button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    animation: none;
+}
+
+@media (max-width: 520px) {
+    .aiw-panel {
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
+        max-height: 100dvh;
+        border-radius: 0;
+        border: none;
+        box-sizing: border-box;
+    }
+    .aiw-panel.open {
+        animation: aiw-panel-up 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+    }
+    .aiw-fab {
+        bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+        right: calc(1rem + env(safe-area-inset-right, 0px));
+    }
+    .aiw-panel.open ~ .aiw-fab,
+    body:has(.aiw-panel.open) .aiw-fab {
+        opacity: 0;
+        pointer-events: none;
+        visibility: hidden;
+    }
+}
+
+/* ---------- model picker ---------- */
+.aiw-pick {
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    padding: 0.45rem 0.9rem;
+    border-bottom: 1px solid var(--border, #e2e8f0);
+    background: var(--bg, #fff);
+}
+.aiw-pick-t {
+    font-size: 0.74rem;
+    color: var(--text-muted, #64748b);
+}
+.aiw-chip {
+    border: 1px solid var(--border-strong, #cbd5e1);
+    background: var(--bg, #fff);
+    color: var(--text, #0f172a);
+    border-radius: 999px;
+    padding: 0.22rem 0.7rem;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition:
+        transform 0.2s,
+        border-color 0.2s,
+        box-shadow 0.2s;
+}
+.aiw-chip:hover {
+    transform: translateY(-1px);
+    border-color: var(--aiw-g2);
+    box-shadow: 0 3px 10px rgba(139, 92, 246, 0.2);
+}
+.aiw-chip.on {
+    background: var(--aiw-flow);
+    background-size: 250% 250%;
+    animation: aiw-flow 6s linear infinite;
+    color: #fff;
+    border-color: transparent;
+    box-shadow: 0 3px 12px rgba(139, 92, 246, 0.35);
+}
+.aiw-form {
+    align-items: flex-end;
+}
+.aiw-form textarea {
+    box-sizing: border-box;
+    min-height: 44px !important;
+    height: 44px;
+}
+.aiw-form button {
+    height: 44px;
+}
+
+/* many AIs: chips wrap and scroll instead of pushing the chat out of view */
+.aiw-pick {
+    max-height: 6.6rem;
+    overflow-y: auto;
+}
+
 /* ---------- student's own chat history ---------- */
 .aiw-hist {
     flex: 1;
@@ -598,173 +832,155 @@ body:has(.aiw-panel.open) .aiw-fab::after {
 }
 
 
+/* =====================================================================
+   v2 - white theme, floating panel (no full-screen takeover)
+   The page behind stays visible and scrollable; only the message list
+   scrolls inside the panel; the input row stays at the bottom.
+   ===================================================================== */
+:root {
+    --aiw-accent: #2563eb;
+    --aiw-line: #e5e7eb;
+    /* the old multi-colour palette collapses to one solid blue */
+    --aiw-g1: #2563eb;
+    --aiw-g2: #2563eb;
+    --aiw-g3: #2563eb;
+    --aiw-g4: #1d4ed8;
+    --aiw-flow: #2563eb;
+    --aiw-solid: #2563eb;
+}
+.aiw-form button,
+.aiw-user,
+.aiw-chip.on {
+    animation: none !important;
+    box-shadow: none;
+}
+.aiw-head {
+    flex-wrap: nowrap;
+}
+.aiw-head b {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+.aiw-head button {
+    flex: none;
+    padding: 0.3rem 0.5rem;
+}
+body.aiw-open {
+    padding-bottom: var(--aiw-pad, 0);
+}
+.aiw-fab {
+    background: var(--aiw-accent);
+    animation: none;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.2);
+    right: calc(1rem + env(safe-area-inset-right, 0px));
+    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+}
+.aiw-fab::after {
+    display: none;
+}
+.aiw-fab:hover {
+    transform: scale(1.05);
+    filter: none;
+}
+.aiw-panel {
+    right: calc(1rem + env(safe-area-inset-right, 0px));
+    bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+    width: min(380px, calc(100vw - 2rem));
+    height: min(560px, calc(100dvh - 8rem));
+    max-height: min(560px, calc(100dvh - 8rem));
+    background: #fff;
+    border: 1px solid var(--aiw-line);
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+    overscroll-behavior: contain;
+}
+.aiw-panel.open {
+    animation: aiw-fade 0.18s ease both;
+}
+.aiw-head {
+    background: #fff;
+    color: #0f172a;
+    border-bottom: 1px solid var(--aiw-line);
+    animation: none;
+    cursor: default;
+}
+.aiw-head::after {
+    display: none;
+}
+.aiw-head b {
+    color: #0f172a;
+    text-shadow: none;
+    font-weight: 600;
+}
+.aiw-head b::before {
+    background: #16a34a;
+    animation: none;
+}
+.aiw-head button {
+    background: #f1f5f9;
+    color: #334155;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    min-width: 34px;
+    min-height: 34px;
+}
+.aiw-head button:hover {
+    background: #e2e8f0;
+    transform: none;
+}
+.aiw-log {
+    background: #fff;
+    overscroll-behavior: contain;
+    scrollbar-color: #cbd5e1 transparent;
+}
+/* minimized: only the title bar stays, docked at the bottom corner */
+.aiw-panel.min {
+    height: auto;
+    max-height: none;
+}
+.aiw-panel.min > *:not(.aiw-head) {
+    display: none !important;
+}
+.aiw-panel.min .aiw-head b {
+    cursor: pointer;
+}
+
+/* phones: a bottom sheet, not a full screen. The top of the page stays visible. */
+@media (max-width: 520px) {
+    .aiw-panel {
+        top: auto;
+        left: calc(0.5rem + env(safe-area-inset-left, 0px));
+        right: calc(0.5rem + env(safe-area-inset-right, 0px));
+        bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+        width: auto;
+        height: min(68dvh, 520px);
+        max-height: min(68dvh, 520px);
+        border-radius: 16px;
+        border: 1px solid var(--aiw-line);
+    }
+    .aiw-panel.min {
+        height: auto;
+        max-height: none;
+    }
+    .aiw-panel.open {
+        animation: aiw-fade 0.18s ease both;
+    }
+    .aiw-form textarea,
+    .aiw-form input {
+        font-size: 16px; /* stops iOS zooming the page when the input is focused */
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .aiw-panel.open {
+        animation: none;
+    }
+}
+
 /* saved-doubt bar + choices (the floating AI button itself is unchanged) */
 .aiw-doubt{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.3rem .75rem;font-size:12px;border-bottom:1px solid rgba(128,128,128,.2)}
 .aiw-doubt button{font:inherit;font-size:12px;background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;min-height:32px}
 .aiw-dc{display:grid;gap:2px;text-align:left;width:100%;margin:.3rem 0;padding:.55rem .7rem;border:1px solid rgba(128,128,128,.3);border-radius:10px;background:transparent;color:inherit;font:inherit;cursor:pointer;min-height:44px}
 .aiw-dc b{font-size:13px}.aiw-dc span{font-size:12px;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.aiw-dc small{opacity:.65}
 .aiw-go{text-align:center;font-weight:600;margin-top:.5rem}
-
-.aiw-math { cursor: pointer; }
-
-
-/* =====================================================================
-   v3 - clean mobile-first redesign (theme aware: light + dark)
-   Layout: [header: name + AI selector | history new minimise close]
-           [chat log - the only part that scrolls] [fixed input row]
-   ===================================================================== */
-.aiw-fab, .aiw-panel {
-    --aiw-accent: var(--primary, #2563eb);
-    --aiw-surface: var(--surface, var(--bg, #fff));
-    --aiw-soft: var(--bg-soft, #f1f5f9);
-    --aiw-line: var(--border, #e2e8f0);
-    --aiw-text: var(--text, #0f172a);
-    --aiw-muted: var(--text-muted, #64748b);
-}
-.aiw-fab {
-    background: var(--aiw-accent);
-    animation: none;
-    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.22);
-    right: calc(1rem + env(safe-area-inset-right, 0px));
-    bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
-}
-.aiw-fab::after { display: none; }
-body.aiw-open { padding-bottom: var(--aiw-pad, 0); }
-
-.aiw-panel {
-    right: calc(1rem + env(safe-area-inset-right, 0px));
-    bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
-    width: min(400px, calc(100vw - 2rem));
-    height: min(600px, calc(100dvh - 7rem));
-    max-height: min(600px, calc(100dvh - 7rem));
-    background: var(--aiw-surface);
-    color: var(--aiw-text);
-    border: 1px solid var(--aiw-line);
-    border-radius: 18px;
-    box-shadow: 0 14px 40px rgba(15, 23, 42, 0.22);
-    overscroll-behavior: contain;
-}
-.aiw-panel.open { animation: aiw-fade 0.18s ease both; }
-
-/* header: identity grows, the four buttons keep a fixed size, nothing is cut off */
-.aiw-head {
-    display: flex; align-items: center; gap: 0.4rem;
-    padding: 0.55rem 0.6rem 0.55rem 0.75rem;
-    background: var(--aiw-surface); color: var(--aiw-text);
-    border-bottom: 1px solid var(--aiw-line);
-    animation: none; cursor: default;
-}
-.aiw-id { display: flex; align-items: center; gap: 0.6rem; flex: 1 1 auto; min-width: 0; }
-.aiw-avatar {
-    flex: none; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
-    background: var(--aiw-accent); color: #fff; font-size: 0.95rem; position: relative;
-}
-.aiw-avatar::after {
-    content: ""; position: absolute; right: -1px; bottom: -1px; width: 11px; height: 11px; border-radius: 50%;
-    background: #16a34a; border: 2px solid var(--aiw-surface);
-}
-.aiw-titles { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
-.aiw-title { font-size: 1rem; font-weight: 700; white-space: nowrap; color: var(--aiw-text); }
-.aiw-sub { font-size: 0.74rem; color: var(--aiw-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.aiw-model {
-    appearance: none; -webkit-appearance: none; max-width: 100%; margin: 1px 0 0 -2px; padding: 0 1.1rem 0 2px;
-    border: 0; background: transparent; color: var(--aiw-accent); font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer;
-    text-overflow: ellipsis; min-height: 22px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%232563eb' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
-    background-repeat: no-repeat; background-position: right 3px center;
-}
-.aiw-model:focus-visible { outline: 2px solid var(--aiw-accent); outline-offset: 2px; border-radius: 4px; }
-.aiw-actions { display: flex; gap: 2px; flex: none; }
-.aiw-ib {
-    width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent;
-    color: var(--aiw-muted); font-size: 0.95rem; cursor: pointer; transition: background 0.15s, color 0.15s;
-    -webkit-tap-highlight-color: transparent;
-}
-.aiw-ib:hover { background: var(--aiw-soft); color: var(--aiw-text); }
-.aiw-ib:active { background: var(--aiw-line); }
-.aiw-ib:focus-visible { outline: 2px solid var(--aiw-accent); outline-offset: -2px; }
-.aiw-ib.danger:hover { color: var(--danger, #dc2626); }
-
-/* messages */
-.aiw-log { background: var(--aiw-surface); padding: 0.85rem 0.8rem; gap: 0.5rem; scroll-behavior: smooth; overscroll-behavior: contain; }
-.aiw-msg { max-width: 88%; padding: 0.55rem 0.8rem; border-radius: 18px; font-size: 0.93rem; line-height: 1.5; }
-.aiw-user { background: var(--aiw-accent); color: #fff; border-bottom-right-radius: 6px; box-shadow: none; }
-.aiw-bot { background: var(--aiw-soft); color: var(--aiw-text); border: 1px solid var(--aiw-line); border-bottom-left-radius: 6px; box-shadow: none; }
-.aiw-typing {
-    background: none; -webkit-text-fill-color: currentColor; color: var(--aiw-muted); animation: aiw-fade 1s ease infinite alternate;
-    font-weight: 500;
-}
-.aiw-test { background: var(--warning-soft, #fef3c7); color: var(--warning, #92400e); }
-
-/* history */
-.aiw-hist { display: none; flex-direction: column; flex: 1; min-height: 0; padding: 0.6rem; gap: 0.5rem; overflow: hidden; }
-.aiw-hsearch {
-    flex: none; width: 100%; box-sizing: border-box; min-height: 42px; padding: 0.5rem 0.8rem; border-radius: 12px;
-    border: 1px solid var(--aiw-line); background: var(--aiw-soft); color: var(--aiw-text); font: inherit; font-size: 0.92rem;
-}
-.aiw-hsearch:focus { outline: 2px solid var(--aiw-accent); outline-offset: 0; background: var(--aiw-surface); }
-.aiw-hlist { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
-.aiw-hrow { display: flex; align-items: stretch; gap: 2px; margin: 0 0 0.4rem; border: 1px solid var(--aiw-line); border-radius: 12px; background: var(--aiw-soft); }
-.aiw-hrow.on { border-color: var(--aiw-accent); }
-.aiw-hrow .aiw-hist-item { flex: 1; min-width: 0; margin: 0; border: 0; background: transparent; animation: none; transform: none; box-shadow: none; border-radius: 12px; }
-.aiw-hrow .aiw-hist-item:hover { transform: none; box-shadow: none; background: var(--aiw-line); }
-.aiw-rowbtn { align-self: center; width: 36px; height: 36px; font-size: 0.82rem; }
-.aiw-rename { flex: 1; width: 100%; box-sizing: border-box; font: inherit; font-size: 0.9rem; padding: 0.3rem 0.4rem; border-radius: 8px; border: 1px solid var(--aiw-accent); background: var(--aiw-surface); color: var(--aiw-text); }
-
-/* input row: always visible at the bottom */
-.aiw-form {
-    display: flex; align-items: flex-end; gap: 0.4rem; padding: 0.55rem 0.6rem calc(0.55rem + env(safe-area-inset-bottom, 0px));
-    border-top: 1px solid var(--aiw-line); background: var(--aiw-surface);
-}
-.aiw-form textarea {
-    flex: 1; min-width: 0; box-sizing: border-box; resize: none; height: 44px; min-height: 44px; max-height: 112px; padding: 0.6rem 0.85rem;
-    border-radius: 22px; border: 1px solid var(--aiw-line); background: var(--aiw-soft); color: var(--aiw-text); font: inherit; font-size: 0.95rem; line-height: 1.35;
-}
-.aiw-form textarea:focus { outline: none; border-color: var(--aiw-accent); background: var(--aiw-surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--aiw-accent) 22%, transparent); }
-.aiw-form button {
-    flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center;
-    font-size: 1rem; cursor: pointer; animation: none; box-shadow: none; transition: transform 0.12s, opacity 0.15s;
-}
-.aiw-form .aiw-send { background: var(--aiw-accent); color: #fff; }
-.aiw-form .aiw-mathbtn { background: var(--aiw-soft); color: var(--aiw-text); border: 1px solid var(--aiw-line); font-size: 1.05rem; font-weight: 600; }
-.aiw-form button:active:not(:disabled) { transform: scale(0.93); }
-.aiw-form button:disabled { opacity: 0.45; cursor: not-allowed; }
-.aiw-math { cursor: pointer; }
-
-/* minimised: just the title bar, docked at the bottom corner */
-.aiw-panel.min { height: auto; max-height: none; }
-.aiw-panel.min > *:not(.aiw-head) { display: none !important; }
-.aiw-panel.min .aiw-id { cursor: pointer; }
-
-/* phones: a sheet that always fits the part of the screen the keyboard leaves free */
-@media (max-width: 520px) {
-    .aiw-panel {
-        top: auto;
-        left: calc(0.4rem + env(safe-area-inset-left, 0px));
-        right: calc(0.4rem + env(safe-area-inset-right, 0px));
-        bottom: calc(0.4rem + var(--aiw-kb, 0px));
-        width: auto;
-        height: min(82dvh, calc(var(--aiw-vh, 100dvh) - 0.8rem));
-        max-height: min(82dvh, calc(var(--aiw-vh, 100dvh) - 0.8rem));
-        border-radius: 18px;
-    }
-    .aiw-panel.min { height: auto; max-height: none; }
-    .aiw-form textarea, .aiw-hsearch, .aiw-rename { font-size: 16px; } /* no zoom-in when focused on iOS */
-    .aiw-fab { bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
-    body:has(.aiw-panel.open) .aiw-fab { opacity: 0; pointer-events: none; visibility: hidden; }
-}
-@media (max-width: 340px) {
-    .aiw-ib { width: 34px; height: 34px; }
-    .aiw-avatar { width: 32px; height: 32px; }
-    .aiw-head { padding-left: 0.5rem; }
-}
-@media (prefers-reduced-motion: reduce) {
-    .aiw-log { scroll-behavior: auto; }
-    .aiw-panel.open { animation: none; }
-}
-
-.aiw-svg { display: block; flex: none; }
-.aiw-avatar .aiw-svg { width: 20px; height: 20px; }
-.aiw-rowbtn .aiw-svg { width: 17px; height: 17px; }
-.aiw-fab .aiw-svg { width: 26px; height: 26px; }
-.aiw-form textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

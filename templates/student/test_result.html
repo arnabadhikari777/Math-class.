@@ -6,7 +6,7 @@
   <div class="auth-badge" style="background:linear-gradient(135deg,#16a34a,#22c55e)"><i class="fa-solid fa-check" aria-hidden="true"></i></div>
   <h2>{{ test.title }}</h2>
   <p>Your examination has been submitted successfully. Results will be available after publication by your teacher.</p>
-  <p class="text-muted">Submitted {{ result.submitted_at[:16].replace('T',' ') }}</p>
+  <p class="text-muted">Submitted {{ result.submitted_at|ist }}</p>
   <a href="{{ url_for('student_dashboard') }}" class="btn btn-primary">Back to Dashboard</a>
 </div>
 {% else %}
@@ -22,7 +22,7 @@
       {% if passed %}<i class="fa-solid fa-circle-check" aria-hidden="true"></i> Passed{% else %}<i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Keep practising{% endif %}
     </span>
   </div>
-  <p class="text-muted">Pass mark {{ pass_pct }}% · Submitted {{ result.submitted_at[:16].replace('T',' ') }}</p>
+  <p class="text-muted">Pass mark {{ pass_pct }}% · Submitted {{ result.submitted_at|ist }}</p>
   <div class="flex gap-1 flex-wrap mt-2" style="justify-content:center">
     <a href="{{ url_for('test_leaderboard', test_id=test.id) }}" class="btn btn-primary"><i class="fa-solid fa-ranking-star" aria-hidden="true"></i> Leaderboard</a>
     <a href="{{ url_for('student_dashboard') }}" class="btn btn-outline">Back to Dashboard</a>

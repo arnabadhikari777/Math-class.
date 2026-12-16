@@ -1,0 +1,806 @@
+{
+  "description": "Shared test vectors: the Rust and the C++ verification engines must give exactly this verdict, method, matching options (and computed value where listed) for every case. Used by both engines' test-suites and by tests/conformance.",
+  "vectors": [
+    {
+      "name": "text arithmetic confirmed",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is 12 x 7?",
+        "options": {
+          "A": "74",
+          "B": "84",
+          "C": "94",
+          "D": "82"
+        },
+        "proposed_answer": "B",
+        "check": {
+          "kind": "value",
+          "expression": "12*7"
+        }
+      },
+      "expect": {
+        "verdict": "confirmed",
+        "method": "text_arithmetic",
+        "matching_options": [
+          "B"
+        ],
+        "computed": "84"
+      }
+    },
+    {
+      "name": "text arithmetic wrong proposed",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is 12 x 7?",
+        "options": {
+          "A": "74",
+          "B": "84",
+          "C": "94",
+          "D": "82"
+        },
+        "proposed_answer": "A",
+        "check": {
+          "kind": "value",
+          "expression": "12*7"
+        }
+      },
+      "expect": {
+        "verdict": "contradicted",
+        "method": "text_arithmetic",
+        "matching_options": [
+          "B"
+        ],
+        "computed": "84"
+      }
+    },
+    {
+      "name": "word problem value confirmed",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "A shop sells pens at 12 rupees each. What is the cost of 7 pens?",
+        "options": {
+          "A": "74",
+          "B": "84",
+          "C": "94",
+          "D": "82"
+        },
+        "proposed_answer": "B",
+        "check": {
+          "kind": "value",
+          "expression": "7*12"
+        }
+      },
+      "expect": {
+        "verdict": "confirmed",
+        "method": "arithmetic_value",
+        "matching_options": [
+          "B"
+        ],
+        "computed": "84"
+      }
+    },
+    {
+      "name": "word problem value wrong",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "A shop sells pens at 12 rupees each. What is the cost of 7 pens?",
+        "options": {
+          "A": "74",
+          "B": "84",
+          "C": "94",
+          "D": "82"
+        },
+        "proposed_answer": "C",
+        "check": {
+          "kind": "value",
+          "expression": "7*12"
+        }
+      },
+      "expect": {
+        "verdict": "contradicted",
+        "method": "arithmetic_value",
+        "matching_options": [
+          "B"
+        ],
+        "computed": "84"
+      }
+    },
+    {
+      "name": "check not grounded in the question",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "A shop sells pens at 12 rupees each. What is the cost of 7 pens?",
+        "options": {
+          "A": "74",
+          "B": "85",
+          "C": "94",
+          "D": "82"
+        },
+        "proposed_answer": "B",
+        "check": {
+          "kind": "value",
+          "expression": "5*17"
+        }
+      },
+      "expect": {
+        "verdict": "not_checkable",
+        "method": "none",
+        "matching_options": []
+      }
+    },
+    {
+      "name": "linear equation confirmed",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "Solve for x: 2x + 3 = 11",
+        "options": {
+          "A": "3",
+          "B": "4",
+          "C": "5",
+          "D": "6"
+        },
+        "proposed_answer": "B",
+        "check": {
+          "kind": "equation",
+          "equation": "2*x+3=11",
+          "variable": "x"
+        }
+      },
+      "expect": {
+        "verdict": "confirmed",
+        "method": "equation_substitution",
+        "matching_options": [
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "equation with two solutions",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "Find x if x^2 = 9",
+        "options": {
+          "A": "-3",
+          "B": "3",
+          "C": "9",
+          "D": "0"
+        },
+        "proposed_answer": "B",
+        "check": {
+          "kind": "equation",
+          "equation": "x^2=9",
+          "variable": "x"
+        }
+      },
+      "expect": {
+        "verdict": "contradicted",
+        "method": "equation_substitution",
+        "matching_options": [
+          "A",
+          "B"
+        ]
+      }
+    },
+    {
+      "name": "not numeric no check",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is the capital of France?",
+        "options": {
+          "A": "Paris",
+          "B": "Lyon",
+          "C": "Nice",
+          "D": "Lille"
+        },
+        "proposed_answer": "A"
+      },
+      "expect": {
+        "verdict": "not_checkable",
+        "method": "none",
+        "matching_options": []
+      }
+    },
+    {
+      "name": "percentage value",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is 20% of 150 rupees?",
+        "options": {
+          "A": "30",
+          "B": "20",
+          "C": "15",
+          "D": "40"
+        },
+        "proposed_answer": "A",
+        "check": {
+          "kind": "value",
+          "expression": "20/100*150"
+        }
+      },
+      "expect": {
+        "verdict": "confirmed",
+        "method": "arithmetic_value",
+        "matching_options": [
+          "A"
+        ],
+        "computed": "30"
+      }
+    },
+    {
+      "name": "units perimeter confirmed",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "A square has side 9 cm. What is its perimeter?",
+        "options": {
+          "A": "30 cm",
+          "B": "24 cm",
+          "C": "36 cm",
+          "D": "40 cm"
+        },
+        "proposed_answer": "C",
+        "check": {
+          "kind": "value",
+          "expression": "4*9"
+        }
+      },
+      "expect": {
+        "verdict": "confirmed",
+        "method": "arithmetic_value",
+        "matching_options": [
+          "C"
+        ],
+        "computed": "36"
+      }
+    },
+    {
+      "name": "units perimeter wrong value",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "A rectangle is 9 cm by 4 cm. What is its perimeter?",
+        "options": {
+          "A": "30 cm",
+          "B": "24 cm",
+          "C": "36 cm",
+          "D": "40 cm"
+        },
+        "proposed_answer": "A",
+        "check": {
+          "kind": "value",
+          "expression": "2*(9+4)"
+        }
+      },
+      "expect": {
+        "verdict": "contradicted",
+        "method": "arithmetic_value",
+        "matching_options": [],
+        "computed": "26"
+      }
+    },
+    {
+      "name": "different units",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "A square has side 9 cm. What is its perimeter?",
+        "options": {
+          "A": "30 cm",
+          "B": "24 m",
+          "C": "36 cm",
+          "D": "40 cm"
+        },
+        "proposed_answer": "C",
+        "check": {
+          "kind": "value",
+          "expression": "4*9"
+        }
+      },
+      "expect": {
+        "verdict": "not_checkable",
+        "method": "none",
+        "matching_options": []
+      }
+    },
+    {
+      "name": "currency prefix",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "A pen costs 9 rupees. What is the cost of 4 pens?",
+        "options": {
+          "A": "₹30",
+          "B": "₹24",
+          "C": "₹36",
+          "D": "₹40"
+        },
+        "proposed_answer": "C",
+        "check": {
+          "kind": "value",
+          "expression": "4*9"
+        }
+      },
+      "expect": {
+        "verdict": "confirmed",
+        "method": "arithmetic_value",
+        "matching_options": [
+          "C"
+        ],
+        "computed": "36"
+      }
+    },
+    {
+      "name": "duplicate options",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is 2 + 3?",
+        "options": {
+          "A": "5",
+          "B": "5",
+          "C": "6",
+          "D": "7"
+        },
+        "proposed_answer": "A"
+      },
+      "expect": {
+        "verdict": "contradicted",
+        "method": "none",
+        "matching_options": []
+      }
+    },
+    {
+      "name": "division by zero",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is 5 / 0 ?",
+        "options": {
+          "A": "1",
+          "B": "2",
+          "C": "3",
+          "D": "4"
+        },
+        "proposed_answer": "A"
+      },
+      "expect": {
+        "verdict": "not_checkable",
+        "method": "none",
+        "matching_options": []
+      }
+    },
+    {
+      "name": "implicit multiplication refused",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "Solve for x: 2x + 3 = 11",
+        "options": {
+          "A": "3",
+          "B": "4",
+          "C": "5",
+          "D": "6"
+        },
+        "proposed_answer": "B",
+        "check": {
+          "kind": "equation",
+          "equation": "2x+3=11",
+          "variable": "x"
+        }
+      },
+      "expect": {
+        "verdict": "not_checkable",
+        "method": "none",
+        "matching_options": []
+      }
+    },
+    {
+      "name": "unary minus and power",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is -2^2 + 10?",
+        "options": {
+          "A": "6",
+          "B": "14",
+          "C": "-14",
+          "D": "0"
+        },
+        "proposed_answer": "A"
+      },
+      "expect": {
+        "verdict": "confirmed",
+        "method": "text_arithmetic",
+        "matching_options": [
+          "A"
+        ],
+        "computed": "6"
+      }
+    },
+    {
+      "name": "decimal rounding",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "Calculate 0.1 + 0.2",
+        "options": {
+          "A": "0.3",
+          "B": "0.30000001",
+          "C": "0.4",
+          "D": "0.2"
+        },
+        "proposed_answer": "A"
+      },
+      "expect": {
+        "verdict": "confirmed",
+        "method": "text_arithmetic",
+        "matching_options": [
+          "A"
+        ],
+        "computed": "0.3"
+      }
+    },
+    {
+      "name": "division",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is 7 / 2?",
+        "options": {
+          "A": "3",
+          "B": "3.5",
+          "C": "4",
+          "D": "2.5"
+        },
+        "proposed_answer": "B"
+      },
+      "expect": {
+        "verdict": "confirmed",
+        "method": "text_arithmetic",
+        "matching_options": [
+          "B"
+        ],
+        "computed": "3.5"
+      }
+    },
+    {
+      "name": "function in text",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "Evaluate sqrt(144) + 3",
+        "options": {
+          "A": "15",
+          "B": "12",
+          "C": "14",
+          "D": "16"
+        },
+        "proposed_answer": "A"
+      },
+      "expect": {
+        "verdict": "confirmed",
+        "method": "text_arithmetic",
+        "matching_options": [
+          "A"
+        ],
+        "computed": "15"
+      }
+    },
+    {
+      "name": "unicode operators",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is 8 × 9 − 12?",
+        "options": {
+          "A": "60",
+          "B": "62",
+          "C": "72",
+          "D": "58"
+        },
+        "proposed_answer": "A"
+      },
+      "expect": {
+        "verdict": "confirmed",
+        "method": "text_arithmetic",
+        "matching_options": [
+          "A"
+        ],
+        "computed": "60"
+      }
+    },
+    {
+      "name": "text arithmetic beats the AI check",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is 6 + 7?",
+        "options": {
+          "A": "13",
+          "B": "42",
+          "C": "12",
+          "D": "14"
+        },
+        "proposed_answer": "B",
+        "check": {
+          "kind": "value",
+          "expression": "6*7"
+        }
+      },
+      "expect": {
+        "verdict": "contradicted",
+        "method": "text_arithmetic",
+        "matching_options": [
+          "A"
+        ],
+        "computed": "13"
+      }
+    },
+    {
+      "name": "too large",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is 10^20 + 1?",
+        "options": {
+          "A": "1",
+          "B": "2",
+          "C": "3",
+          "D": "4"
+        },
+        "proposed_answer": "A"
+      },
+      "expect": {
+        "verdict": "not_checkable",
+        "method": "none",
+        "matching_options": []
+      }
+    },
+    {
+      "name": "trailing equals question mark",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "Calculate 15 + 27 = ?",
+        "options": {
+          "A": "42",
+          "B": "43",
+          "C": "41",
+          "D": "52"
+        },
+        "proposed_answer": "A"
+      },
+      "expect": {
+        "verdict": "confirmed",
+        "method": "text_arithmetic",
+        "matching_options": [
+          "A"
+        ],
+        "computed": "42"
+      }
+    },
+    {
+      "name": "operator precedence",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "Find the value of 3 + 4 * 5.",
+        "options": {
+          "A": "35",
+          "B": "23",
+          "C": "27",
+          "D": "60"
+        },
+        "proposed_answer": "B"
+      },
+      "expect": {
+        "verdict": "confirmed",
+        "method": "text_arithmetic",
+        "matching_options": [
+          "B"
+        ],
+        "computed": "23"
+      }
+    },
+    {
+      "name": "equation without the variable",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "The sum of 2 and 3 is 5. Which number is it?",
+        "options": {
+          "A": "2",
+          "B": "3",
+          "C": "5",
+          "D": "7"
+        },
+        "proposed_answer": "C",
+        "check": {
+          "kind": "equation",
+          "equation": "2+3=5",
+          "variable": "x"
+        }
+      },
+      "expect": {
+        "verdict": "not_checkable",
+        "method": "none",
+        "matching_options": []
+      }
+    },
+    {
+      "name": "equation with word options",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "Solve for x: 2x + 3 = 11",
+        "options": {
+          "A": "three",
+          "B": "four",
+          "C": "five",
+          "D": "six"
+        },
+        "proposed_answer": "B",
+        "check": {
+          "kind": "equation",
+          "equation": "2*x+3=11",
+          "variable": "x"
+        }
+      },
+      "expect": {
+        "verdict": "not_checkable",
+        "method": "none",
+        "matching_options": []
+      }
+    },
+    {
+      "name": "fraction options",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is 1/2 + 1/4?",
+        "options": {
+          "A": "3/4",
+          "B": "1/4",
+          "C": "2/3",
+          "D": "1"
+        },
+        "proposed_answer": "A"
+      },
+      "expect": {
+        "verdict": "confirmed",
+        "method": "text_arithmetic",
+        "matching_options": [
+          "A"
+        ],
+        "computed": "0.75"
+      }
+    },
+    {
+      "name": "negative result",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is 3 - 8?",
+        "options": {
+          "A": "5",
+          "B": "-5",
+          "C": "-11",
+          "D": "11"
+        },
+        "proposed_answer": "B"
+      },
+      "expect": {
+        "verdict": "confirmed",
+        "method": "text_arithmetic",
+        "matching_options": [
+          "B"
+        ],
+        "computed": "-5"
+      }
+    },
+    {
+      "name": "two options equal in value",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is 1/2 + 0?",
+        "options": {
+          "A": "0.5",
+          "B": "1/2",
+          "C": "1",
+          "D": "2"
+        },
+        "proposed_answer": "A"
+      },
+      "expect": {
+        "verdict": "contradicted",
+        "method": "text_arithmetic",
+        "matching_options": [
+          "A",
+          "B"
+        ],
+        "computed": "0.5"
+      }
+    },
+    {
+      "name": "non-ASCII digit in an option is reported whole and the question stays not checkable",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is 6 x 9?",
+        "options": {
+          "A": "45",
+          "B": "54",
+          "C": "१50",
+          "D": "64"
+        },
+        "proposed_answer": "B"
+      },
+      "expect": {
+        "verdict": "not_checkable",
+        "method": "none",
+        "matching_options": []
+      }
+    },
+    {
+      "name": "degree sign is not a number",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is 6 x 9?",
+        "options": {
+          "A": "45",
+          "B": "54",
+          "C": "°50",
+          "D": "64"
+        },
+        "proposed_answer": "B"
+      },
+      "expect": {
+        "verdict": "not_checkable",
+        "method": "none",
+        "matching_options": []
+      }
+    },
+    {
+      "name": "rupee sign is a currency symbol and the answer is checked",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is 6 x 9?",
+        "options": {
+          "A": "₹45",
+          "B": "₹54",
+          "C": "₹63",
+          "D": "₹64"
+        },
+        "proposed_answer": "B"
+      },
+      "expect": {
+        "verdict": "confirmed",
+        "method": "text_arithmetic",
+        "matching_options": [
+          "B"
+        ],
+        "computed": "54"
+      }
+    },
+    {
+      "name": "Unicode minus sign is a minus",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is 2 - 5?",
+        "options": {
+          "A": "−5",
+          "B": "−3",
+          "C": "−1",
+          "D": "−7"
+        },
+        "proposed_answer": "B"
+      },
+      "expect": {
+        "verdict": "confirmed",
+        "method": "text_arithmetic",
+        "matching_options": [
+          "B"
+        ],
+        "computed": "-3"
+      }
+    },
+    {
+      "name": "emoji in an option is an unsupported character, never invalid output",
+      "params": {
+        "contract": "answer-verify/1",
+        "question_text": "What is 6 x 9?",
+        "options": {
+          "A": "45",
+          "B": "54",
+          "C": "😀50",
+          "D": "64"
+        },
+        "proposed_answer": "B"
+      },
+      "expect": {
+        "verdict": "not_checkable",
+        "method": "none",
+        "matching_options": []
+      }
+    }
+  ]
+}

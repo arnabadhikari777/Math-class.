@@ -12,6 +12,8 @@ from backend.db.connection import get_db
 from backend.middleware.auth import student_login_required
 
 
+from backend.utils.timeutil import now_ist, now_ist_iso
+
 @app.route("/api/notifications")
 @student_login_required
 def api_notifications():
@@ -65,7 +67,7 @@ def api_mark_notifications_read():
                 f"""INSERT OR IGNORE INTO notification_reads (notification_id, student_id, read_at)
                     SELECT n.id, ?, ? FROM notifications n
                     WHERE n.id IN ({marks}) AND {notification_service.VISIBLE_SQL}""",
-                [sid, datetime.now().isoformat()] + wanted + [class_name, sid, sid])
+                [sid, now_ist_iso()] + wanted + [class_name, sid, sid])
             marked = cur.rowcount or 0
         else:
             conn.execute("BEGIN IMMEDIATE") if not conn.in_transaction else None
@@ -117,7 +119,7 @@ def api_push_subscribe():
         ok, err = push_validation.validate_keys(p256dh, auth)
     if not ok:
         return jsonify({"ok": False, "error": err or "Invalid subscription."}), 400
-    now = datetime.now().isoformat()
+    now = now_ist_iso()
     with get_db() as conn:
         student = conn.execute("SELECT class_name FROM students WHERE id=?", (sid,)).fetchone()
         class_name = student["class_name"] if student else ""

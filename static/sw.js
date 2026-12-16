@@ -1,4 +1,4 @@
-const CACHE_NAME = 'math-class-v12';
+const CACHE_NAME = 'math-class-v10';
 
 // Only truly static, non-login-dependent assets are safe to precache.
 // '/' and '/download' were removed on purpose: those pages render
@@ -8,16 +8,12 @@ const CACHE_NAME = 'math-class-v12';
 const PRECACHE = [
   '/static/manifest.json',
   '/static/icons/icon-192.png',
-  '/static/icons/icon-512.png',
-  '/static/icons/icon-192-maskable.png',
-  '/static/icons/icon-512-maskable.png',
-  '/static/icons/icon-180.png'
+  '/static/icons/icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    // one missing file must not stop the worker (and with it, push) from installing
-    caches.open(CACHE_NAME).then((cache) => Promise.all(PRECACHE.map((u) => cache.add(u).catch(() => {})))).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE)).then(() => self.skipWaiting())
   );
 });
 
@@ -33,40 +29,34 @@ self.addEventListener('activate', (event) => {
 // Fired by the browser when the server sends a push message (via VAPID),
 // even if this site/app isn't open. Shows a system notification on the
 // student's phone/laptop.
-// Only same-origin pages may be opened from a notification.
-function safePath(value) {
-  try {
-    const u = new URL(String(value || '/'), self.location.origin);
-    return u.origin === self.location.origin ? u.pathname + u.search + u.hash : '/';
-  } catch (e) { return '/'; }
-}
-
 self.addEventListener('push', (event) => {
-  const data = { title: 'Arnab Math Class', body: 'You have a new update.', url: '/' };
+  let data = { title: 'Arnab Math Class', body: 'You have a new update.', url: '/' };
   try {
-    const sent = event.data ? event.data.json() : null;
-    if (sent && typeof sent === 'object') Object.assign(data, sent);
-  } catch (e) { /* malformed payload: show the safe fallback */ }
-  const icon = String(data.icon || '').startsWith('/static/') ? data.icon : '/static/icons/icon-192.png';
+    if (event.data) data = Object.assign(data, event.data.json());
+  } catch (e) {
+    if (event.data) data.body = event.data.text();
+  }
   const options = {
-    body: String(data.body || ''),
-    icon: icon,
+    body: data.body,
+    icon: '/static/icons/icon-192.png',
     badge: '/static/icons/icon-192.png',
-    data: { url: safePath(data.url) },
+    data: { url: data.url || '/' },
     vibrate: [100, 50, 100]
   };
-  if (data.tag) options.tag = String(data.tag);   // the same event twice replaces itself
-  event.waitUntil(self.registration.showNotification(String(data.title || 'Arnab Math Class'), options));
+  event.waitUntil(self.registration.showNotification(data.title, options));
 });
 
+// Tapping the notification opens the relevant page (or focuses an
+// already-open tab instead of opening a duplicate one).
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = safePath(event.notification.data && event.notification.data.url);
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
       for (const client of windowClients) {
-        if (new URL(client.url).origin === self.location.origin && 'focus' in client) {
-          return client.focus().then((c) => c.navigate(targetUrl)).catch(() => clients.openWindow(targetUrl));
+        if (client.url.includes(self.location.origin) && 'focus' in client) {
+          client.navigate(targetUrl);
+          return client.focus();
         }
       }
       if (clients.openWindow) return clients.openWindow(targetUrl);

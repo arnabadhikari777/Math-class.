@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hqm.invalid/contracts/engine-response.schema.json",
+  "title": "Engine response (engine -> Go). Exactly one JSON object per line on the engine's stdout.",
+  "description": "request_id is null only when the request line could not be parsed at all (invalid_json). Success: ok=true, data is an object, error is null. Failure: ok=false, data is null, error is an error object.",
+  "type": "object",
+  "required": ["protocol_version", "request_id", "engine", "ok", "status", "data", "error"],
+  "properties": {
+    "protocol_version": {"const": "2"},
+    "request_id": {"type": ["string", "null"], "pattern": "^[A-Za-z0-9._-]{8,64}$"},
+    "engine": {
+      "type": "object",
+      "required": ["name", "version", "language"],
+      "properties": {
+        "name": {"type": "string", "pattern": "^[a-z][a-z0-9-]{1,40}$"},
+        "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([-+][A-Za-z0-9.]+)?$"},
+        "language": {"enum": ["python", "rust", "cpp", "java"]}
+      },
+      "additionalProperties": false
+    },
+    "ok": {"type": "boolean"},
+    "status": {"enum": ["succeeded", "failed"]},
+    "data": {"type": ["object", "null"]},
+    "error": {"oneOf": [{"type": "null"}, {"$ref": "error.schema.json"}]}
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {"properties": {"ok": {"const": true}}, "required": ["ok"]},
+      "then": {"properties": {"status": {"const": "succeeded"}, "data": {"type": "object"}, "error": {"type": "null"}}},
+      "else": {"properties": {"status": {"const": "failed"}, "data": {"type": "null"}, "error": {"type": "object"}}}
+    }
+  ]
+}

@@ -17,6 +17,8 @@ from backend.utils.question_hash import content_hash
 ORDER_SQL = "COALESCE(sort_order, id), id"
 
 
+from backend.utils.timeutil import now_ist, now_ist_iso
+
 class PublishedTestError(Exception):
     """Raised when something tries to change the questions of a test that is not a draft."""
 
@@ -25,7 +27,7 @@ PUBLISHED_MESSAGE = ("This test is published. Unpublish it before adding or chan
 
 
 def _now():
-    return datetime.now().isoformat()
+    return now_ist_iso()
 
 
 def ordered_questions(conn, test_id):

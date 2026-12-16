@@ -17,6 +17,8 @@ from backend.services.notification_service import create_notification
 from backend.utils.validators import allowed_file
 
 
+from backend.utils.timeutil import now_ist, now_ist_iso
+
 @app.route("/teacher/notes/upload", methods=["GET", "POST"])
 @teacher_login_required
 def upload_note():
@@ -56,7 +58,7 @@ def upload_note():
                     """INSERT INTO notes (title, subject, class_name, filename, uploaded_at,
                                           original_filename, file_sha256, file_size)
                        VALUES (?,?,?,?,?,?,?,?)""",
-                    (title, subject, class_name, filename, datetime.now().isoformat(), original, digest, len(data))
+                    (title, subject, class_name, filename, now_ist_iso(), original, digest, len(data))
                 )
                 conn.commit()
         except Exception:

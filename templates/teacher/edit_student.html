@@ -20,10 +20,7 @@
     <input type="text" name="roll" value="{{ student.roll or '' }}" placeholder="Optional">
 
     <label>Mobile</label>
-    <input type="tel" name="mobile" value="{{ student.mobile or '' }}" placeholder="10-digit number (optional)" inputmode="numeric" maxlength="20">
-
-    <label>Bio</label>
-    <textarea name="bio" rows="3" maxlength="300" placeholder="Optional, up to 300 characters">{{ student.bio or '' }}</textarea>
+    <input type="text" name="mobile" value="{{ student.mobile or '' }}" placeholder="Optional">
 
     <label>Email (read-only)</label>
     <input type="email" value="{{ student.email }}" disabled style="opacity:0.7;">
@@ -35,45 +32,6 @@
       <button type="submit" class="btn btn-primary">Save Changes</button>
       <a href="{{ url_for('students_list') }}" class="btn btn-outline">Cancel</a>
     </div>
-  </form>
-</div>
-
-<div class="card" style="max-width:520px;margin-top:1rem;">
-  <h3>Student's own profile editing</h3>
-  <p class="helper-text">When on, the student can change their mobile number, bio and picture. When off, the server refuses those changes. Names can only ever be changed here.</p>
-  <p><strong>Status:</strong> {% if student.profile_edit_enabled is none or student.profile_edit_enabled == 1 %}Editing Enabled{% else %}Editing Disabled{% endif %}</p>
-  <form method="POST" action="{{ url_for('set_profile_permission', student_id=student.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    {% if student.profile_edit_enabled is none or student.profile_edit_enabled == 1 %}
-    <input type="hidden" name="enabled" value="0"><button type="submit" class="btn btn-outline">Disable editing</button>
-    {% else %}
-    <input type="hidden" name="enabled" value="1"><button type="submit" class="btn btn-primary">Enable editing</button>
-    {% endif %}
-  </form>
-</div>
-
-<div class="card" style="max-width:520px;margin-top:1rem;">
-  <h3>Profile picture</h3>
-  {% if student.profile_image_url %}<p><img src="{{ student.profile_image_url|cdn_thumb(160) }}" alt="" width="80" height="80" style="border-radius:50%;object-fit:cover"></p>{% endif %}
-  <form method="POST" action="{{ url_for('teacher_set_avatar', student_id=student.id) }}" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp" required>
-    <p class="helper-text">JPG, PNG or WEBP, up to 10 MB.</p>
-    <button type="submit" class="btn btn-primary btn-sm">Upload picture</button>
-  </form>
-  {% if student.profile_image_url %}
-  <form method="POST" action="{{ url_for('teacher_remove_avatar', student_id=student.id) }}" style="margin-top:.5rem"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="btn btn-outline btn-sm">Remove picture</button></form>
-  {% endif %}
-</div>
-
-<div class="card" style="max-width:520px;margin-top:1rem;">
-  <h3>Reset password</h3>
-  <p class="helper-text">No OTP needed. The student is logged out on every device and must use the new password. Existing passwords can never be viewed.</p>
-  <form method="POST" action="{{ url_for('teacher_reset_student_password', student_id=student.id) }}" autocomplete="off"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>New password</label>
-    <input type="password" name="new_password" minlength="8" maxlength="128" required autocomplete="new-password">
-    <label>Confirm new password</label>
-    <input type="password" name="confirm_password" minlength="8" maxlength="128" required autocomplete="new-password">
-    <p class="helper-text">At least 8 characters with letters and numbers.</p>
-    <button type="submit" class="btn btn-primary">Reset password</button>
   </form>
 </div>
 {% endblock %}

@@ -16,6 +16,8 @@ from backend.services.pdf_service import PdfFontError, build_student_result_pdf
 from backend.utils.helpers import percentage
 
 
+from backend.utils.timeutil import now_ist, now_ist_iso
+
 @app.route("/teacher/tests/<int:test_id>/results")
 @teacher_login_required
 def test_results_view(test_id):
@@ -60,7 +62,7 @@ def release_results(test_id):
             flash("Results are hidden from students again.", "success")
         else:
             conn.execute("UPDATE tests SET results_released_at=COALESCE(results_released_at, ?) WHERE id=?",
-                         (datetime.now().isoformat(), test_id))
+                         (now_ist_iso(), test_id))
             conn.commit()
             log_activity("teacher", "release_results", f"id={test_id}")
             flash("Results released. Students can now see their marks.", "success")

@@ -1,0 +1,54 @@
+{
+  "name": "gemini-engine",
+  "version": "0.3.0",
+  "language": "python",
+  "kind": "ai",
+  "description": "AI generation engine (name kept for compatibility): one MCQ per request via Gemini, OpenAI or Groq, with per-provider key rotation, configurable fallback and one strict validator.",
+  "protocol_version": "2",
+  "operations": [
+    "system.ping",
+    "system.health",
+    "system.describe",
+    "system.shutdown",
+    "question.generate"
+  ],
+  "command": [
+    "python3",
+    "-m",
+    "gemini_engine"
+  ],
+  "env": {
+    "PYTHONPATH": "src",
+    "PYTHONDONTWRITEBYTECODE": "1",
+    "PYTHONUNBUFFERED": "1"
+  },
+  "env_passthrough": [
+    "GEMINI_API_KEY*",
+    "OPENAI_API_KEY*",
+    "GROQ_API_KEY*",
+    "AI_DEFAULT_PROVIDER",
+    "AI_FALLBACK_PROVIDERS",
+    "AI_PROVIDER_FALLBACK_ENABLED",
+    "AI_PROVIDER_TIMEOUT_SECONDS",
+    "AI_PROVIDER_MAX_RETRIES",
+    "AI_MAX_KEY_SLOTS",
+    "AI_KEY_PERMISSION_COOLDOWN_SECONDS",
+    "AI_MAX_OUTPUT_TOKENS",
+    "AI_TEMPERATURE",
+    "AI_GEMINI_DEFAULT_MODEL",
+    "AI_GEMINI_THINKING_LEVEL",
+    "AI_GEMINI_STRUCTURED",
+    "AI_GEMINI_BASE_URL",
+    "AI_OPENAI_DEFAULT_MODEL",
+    "AI_OPENAI_STRUCTURED",
+    "AI_OPENAI_REASONING_EFFORT",
+    "AI_OPENAI_BASE_URL",
+    "AI_GROQ_DEFAULT_MODEL",
+    "AI_GROQ_STRUCTURED",
+    "AI_GROQ_REASONING_EFFORT",
+    "AI_GROQ_BASE_URL",
+    "HYBRID_ENV"
+  ],
+  "startup_timeout_ms": 10000,
+  "request_timeout_ms": 120000
+}

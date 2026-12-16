@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hqm.invalid/contracts/answer-verify-response.schema.json",
+  "title": "data of operation answer.verify (verification engine -> Go)",
+  "description": "verdict: confirmed = the method established that the proposed option is the ONLY option satisfying the relation; contradicted = the method established that it is not (or that several/no options satisfy it); not_checkable = the engine cannot independently decide (no usable relation, non-numeric options, ...). An engine never answers 'verified' for something it did not compute.",
+  "type": "object",
+  "required": ["verdict", "method", "matching_options", "evidence"],
+  "properties": {
+    "verdict": {"enum": ["confirmed", "contradicted", "not_checkable"]},
+    "method": {"enum": ["none", "arithmetic_value", "equation_substitution", "text_arithmetic"]},
+    "computed": {"type": "string", "maxLength": 80},
+    "matching_options": {"type": "array", "maxItems": 4, "items": {"enum": ["A", "B", "C", "D"]}},
+    "evidence": {"type": "array", "maxItems": 12, "items": {"type": "string", "maxLength": 300}}
+  },
+  "additionalProperties": false
+}

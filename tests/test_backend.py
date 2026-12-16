@@ -220,9 +220,7 @@ class BackendTests(unittest.TestCase):
                                    "008_exam_system", "009_drop_legacy_attempts", "010_support_tables",
                                    "011_publish_marking", "012_autosave", "013_sessions", "014_workspace", "015_chat",
                                    "016_username", "017_notification_dismissals", "018_doubts",
-                                   "019_doubts_schema_check", "020_profile_permissions",
-                                   "021_ai_chat_management", "022_student_settings",
-                                   "023_chat_features", "024_push_outbox"})
+                                   "019_doubts_schema_check"})
 
     def test_12_backup_created_before_migrating(self):
         folder = os.path.join(self.proj, "backups")
@@ -501,7 +499,7 @@ class BackendTests(unittest.TestCase):
         r = self.app.test_client().get("/sw.js")
         self.assertEqual(r.headers["Cache-Control"], "no-cache")
         js = r.get_data(as_text=True)
-        self.assertIn("math-class-v11", js)
+        self.assertIn("math-class-v10", js)
         self.assertIn("startsWith('/static/')", js)
         self.assertNotIn("caches.match(event.request))\n  );\n});", js.split("addEventListener('fetch'")[1][-60:])
         fetch_part = js.split("addEventListener('fetch'")[1]

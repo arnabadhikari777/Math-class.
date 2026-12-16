@@ -11,6 +11,8 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
 
 
+from backend.utils.timeutil import now_ist, now_ist_iso
+
 class ValidationError(ValueError):
     pass
 
@@ -22,7 +24,7 @@ def parse_date(value):
         d = datetime.strptime(value, "%Y-%m-%d").date()
     except ValueError:
         raise ValidationError("date is not a real calendar date")
-    if d > date.today():
+    if d > now_ist().date():
         raise ValidationError("attendance cannot be marked for a future date")
     return d.isoformat()
 
@@ -67,7 +69,7 @@ def mark(conn, day, records):
     missing = sorted(ids - found)
     if missing:
         raise ValidationError(f"unknown or unverified student id(s): {missing[:10]}")
-    now = datetime.now().isoformat()
+    now = now_ist_iso()
     # ONE atomic statement per row (no UPDATE-then-INSERT race); UNIQUE(student_id, date) is enforced by the DB.
     for sid, status, note in clean:
         conn.execute(

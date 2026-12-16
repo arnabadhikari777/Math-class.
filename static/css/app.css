@@ -3056,7 +3056,3 @@ body.kb-open .dbt-actions { bottom: 8px; }
 @keyframes dbt-sk { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .dbt-skel { animation: none; } }
 .dbt-chat .dbt-msg { overflow-wrap: anywhere; }
-
-/* Student setting "Larger text" */
-html[data-font="large"] { font-size: 112.5%; }
-html[data-font="large"] body { font-size: 17px; }

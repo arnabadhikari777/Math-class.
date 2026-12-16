@@ -9,7 +9,7 @@
     <tbody>
       {% for l in logs %}
       <tr>
-        <td class="text-muted">{{ l.created_at[:19].replace('T',' ') }}</td>
+        <td class="text-muted">{{ l.created_at|ist }}</td>
         <td>{{ l.actor }}</td>
         <td>{{ l.action }}</td>
         <td>{{ l.detail or '' }}</td>

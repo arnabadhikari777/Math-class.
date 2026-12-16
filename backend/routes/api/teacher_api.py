@@ -14,6 +14,8 @@ from backend.services import teacher_service as svc
 bp = Blueprint("api_teacher", __name__, url_prefix="/api/v1/teacher")
 
 
+from backend.utils.timeutil import now_ist, now_ist_iso
+
 @bp.get("/overview")
 @teacher_api
 def overview():
@@ -52,7 +54,7 @@ def test_results(test_id):
 @teacher_api
 def attendance_roster():
     try:
-        day = att.parse_date(request.args.get("date") or datetime.now().strftime("%Y-%m-%d"))
+        day = att.parse_date(request.args.get("date") or now_ist().strftime("%Y-%m-%d"))
     except att.ValidationError as exc:
         return fail("invalid_param", str(exc))
     with get_db() as conn:
@@ -72,7 +74,7 @@ def attendance_mark():
             count = att.mark(conn, day, body.get("records"))
             conn.execute(
                 "INSERT INTO activity_log (actor, action, detail, created_at) VALUES (?,?,?,?)",
-                ("teacher", "attendance", f"{day}: {count} record(s)", datetime.now().isoformat()))
+                ("teacher", "attendance", f"{day}: {count} record(s)", now_ist_iso()))
             conn.commit()
     except att.ValidationError as exc:
         return fail("invalid_param", str(exc))

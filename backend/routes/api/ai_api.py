@@ -5,7 +5,6 @@ Identity ALWAYS comes from the Math Class session. The browser sends only the
 message text, an optional conversation id and an optional test id; the test id
 is checked against the database and never trusted for results or answers.
 """
-import re
 import time
 from datetime import datetime
 
@@ -13,12 +12,9 @@ from flask import Blueprint, request, session
 
 from backend.ai import context, provider
 from backend.db import get_db
-from backend.services import settings_service
-from backend.db.connection import escape_like
 from backend.middleware.rate_limit import _bucket_ok
 from backend.utils.api_response import fail, ok, page_meta, paging, student_api
 from backend.services import doubt_service as ds
-from backend.ai import names
 from backend.services import student_service as svc
 
 bp = Blueprint("api_ai", __name__, url_prefix="/api/v1/ai")
@@ -26,7 +22,7 @@ bp = Blueprint("api_ai", __name__, url_prefix="/api/v1/ai")
 MAX_MESSAGE_CHARS = 2000
 MAX_BODY_BYTES = 20000
 MAX_MESSAGES_PER_CONVERSATION = 200
-MAX_TITLE_CHARS = 80
+HISTORY_TURNS = 20
 
 
 def _now():
@@ -69,8 +65,8 @@ def _persona_prompt(base, provider_name):
 
 
 def _own_conversation(conn, cid, sid):
-    """None unless the conversation exists, belongs to this student and was not deleted by them."""
-    return conn.execute("SELECT * FROM ai_conversations WHERE id=? AND student_id=? AND deleted_at IS NULL",
+    """None unless the conversation exists AND belongs to this student."""
+    return conn.execute("SELECT * FROM ai_conversations WHERE id=? AND student_id=?",
                         (cid, sid)).fetchone()
 
 
@@ -79,11 +75,8 @@ def _own_conversation(conn, cid, sid):
 def status():
     with get_db() as conn:
         locked = context.active_test(conn, session["student_id"])
-    with get_db() as conn:
-        prefs = settings_service.get(conn, session["student_id"])
     return ok({"enabled": provider.is_enabled(),
                "choices": provider.student_choices(),
-               "default_choice": prefs["ai_default_choice"],
                "test_mode": bool(locked) or False,
                "viewing_as_teacher": bool(session.get("impersonating"))})
 
@@ -91,68 +84,15 @@ def status():
 @bp.get("/conversations")
 @student_api
 def conversations():
-    """The student's own chats, newest first. ``?q=`` searches titles AND message text (own chats only)."""
     page, per_page, offset = paging(20, 50)
     sid = session["student_id"]
-    q = " ".join(request.args.get("q", "").split())[:80]
-    where, params = "student_id=? AND deleted_at IS NULL", [sid]
-    if q:
-        like = "%" + escape_like(q) + "%"
-        where += (" AND (title LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM ai_messages m "
-                  "WHERE m.conversation_id=ai_conversations.id AND m.content LIKE ? ESCAPE '\\'))")
-        params += [like, like]
     with get_db() as conn:
-        total = conn.execute("SELECT COUNT(*) FROM ai_conversations WHERE " + where, params).fetchone()[0]
+        total = conn.execute("SELECT COUNT(*) FROM ai_conversations WHERE student_id=?", (sid,)).fetchone()[0]
         rows = conn.execute(
-            "SELECT id, title, test_id, doubt_id, created_at, updated_at FROM ai_conversations WHERE " + where +
-            " ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?", params + [per_page, offset]).fetchall()
+            "SELECT id, title, test_id, created_at, updated_at FROM ai_conversations "
+            "WHERE student_id=? ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?",
+            (sid, per_page, offset)).fetchall()
     return ok([dict(r) for r in rows], page_meta(page, per_page, total))
-
-
-def _clean_title(raw):
-    text = re.sub(r"[\x00-\x1f\x7f]", " ", str(raw or ""))
-    return " ".join(text.split())[:MAX_TITLE_CHARS]
-
-
-@bp.post("/conversations/<int:cid>/rename")
-@student_api
-def rename_conversation(cid):
-    sid = session["student_id"]
-    if session.get("impersonating"):
-        return fail("forbidden", "Not available while viewing as a student.", 403)
-    body = request.get_json(silent=True)
-    title = _clean_title(body.get("title") if isinstance(body, dict) else "")
-    if not title:
-        return fail("invalid_param", "Please type a name for the chat.")
-    if not _limit_ok(f"airen:{sid}", 60, 3600):
-        return fail("rate_limited", "Too many changes. Please wait a little.", 429)
-    with get_db() as conn:
-        if _own_conversation(conn, cid, sid) is None:
-            return fail("not_found", "Conversation not found.", 404)
-        conn.execute("UPDATE ai_conversations SET title=? WHERE id=? AND student_id=?", (title, cid, sid))
-        conn.commit()
-    return ok({"id": cid, "title": title})
-
-
-@bp.post("/conversations/<int:cid>/delete")
-@bp.delete("/conversations/<int:cid>")
-@student_api
-def delete_conversation(cid):
-    """Hides the chat from the student (soft delete): the rows stay, the AI no longer recalls it."""
-    sid = session["student_id"]
-    if session.get("impersonating"):
-        return fail("forbidden", "Not available while viewing as a student.", 403)
-    if not _limit_ok(f"aidel:{sid}", 60, 3600):
-        return fail("rate_limited", "Too many changes. Please wait a little.", 429)
-    with get_db() as conn:
-        conv = _own_conversation(conn, cid, sid)
-        if conv is None:
-            return fail("not_found", "Conversation not found.", 404)
-        if conv["doubt_id"]:
-            return fail("belongs_to_doubt", "This chat belongs to a saved doubt. Delete the doubt to remove it.", 409)
-        conn.execute("UPDATE ai_conversations SET deleted_at=? WHERE id=? AND student_id=?", (_now(), cid, sid))
-        conn.commit()
-    return ok({"id": cid, "deleted": True})
 
 
 @bp.get("/conversations/<int:cid>/messages")
@@ -211,9 +151,6 @@ def chat():
         student = svc.get_student(conn, sid)
         if student is None or student["is_blocked"]:
             return fail("forbidden", "Account not available.", 403)
-        prefs = settings_service.get(conn, sid)
-        if prefer is None and prefs["ai_default_choice"] in {c["id"] for c in provider.student_choices()}:
-            prefer = prefs["ai_default_choice"]            # the student's saved default AI (a normal choice, not forced)
         conv = None
         doubt = None
         # ---- which saved doubt (if any) is this message about?  Always the student's OWN doubts. ----
@@ -253,30 +190,19 @@ def chat():
             if t is not None and _visible(t["class_name"], student["class_name"]):
                 test_ref = t["id"]  # reference only; correctness data still comes from results
         locked = context.active_test(conn, sid)
-        system = context.build_system_prompt(conn, student, locked, query=text, conversation_id=cid,
-                                            include_doubts=doubt is None, prefs=prefs)
+        system = context.build_system_prompt(conn, student, locked)
         if doubt is not None:
             system += ds.prompt_block(doubt)
         history = []
         if conv is not None:
-            # history is read from OUR database, never from a provider: every AI sees the same conversation
-            history, digest = context.conversation_history(conn, cid)
-            if digest:
-                system += "\n\n" + digest
+            rows = conn.execute(
+                "SELECT role, content FROM ai_messages WHERE conversation_id=? ORDER BY id DESC LIMIT ?",
+                (cid, HISTORY_TURNS)).fetchall()
+            history = [{"role": r["role"], "text": r["content"]} for r in reversed(rows)]
     turns = history + [{"role": "user", "text": text}]
 
     try:
-        student_name = context._clean_name(student["name"])
-        sent = [dict(t) for t in turns]        # filled per provider, because each has its own AI name
-
-        def prompt_for(provider_name):
-            label = provider.alias_of(provider_name)[1] or ""
-            for target, original in zip(sent, turns):
-                target["text"] = names.mask(original["text"], student_name, label)
-            return names.mask(_persona_prompt(system, provider_name), student_name, label) + "\n\n" + names.RULE
-
-        answer, used = provider.ask(prompt_for, sent, prefer=prefer)
-        answer = names.restore(answer, student_name, provider.alias_of(used)[1] or "")
+        answer, used = provider.ask(lambda name: _persona_prompt(system, name), turns, prefer=prefer)
     except provider.AIError as exc:
         return fail(exc.code, exc.message, exc.status)
 

@@ -2,7 +2,6 @@
 """Login, logout, registration, OTP verification and password reset (students + teacher)."""
 
 import hashlib
-import sqlite3
 from datetime import datetime
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -19,7 +18,7 @@ from backend.services.otp_service import create_and_send_otp, verify_otp_code
 from backend.services.teacher_auth_service import check_teacher_credentials
 from backend.utils.validators import normalize_mobile, validate_password_strength
 from backend.utils.timeutil import now_ist_iso
-from backend.utils.usernames import assign_username, check_custom
+from backend.utils.usernames import assign_username
 
 
 @app.route("/register", methods=["GET", "POST"])
@@ -55,43 +54,29 @@ def register():
         if pw_err:
             flash(pw_err, "error")
             return redirect(url_for("register"))
-        username, uname_err = check_custom(request.form.get("username", ""))
-        if uname_err:
-            flash(uname_err, "error")
-            return redirect(url_for("register"))
         with get_db() as conn:
             existing = conn.execute("SELECT * FROM students WHERE email=?", (email,)).fetchone()
             if existing and existing["is_verified"] == 1:
                 flash("An account with this email already exists. Please log in.", "error")
                 return redirect(url_for("login"))
             password_hash = generate_password_hash(password)
-            try:
-                if existing and existing["is_verified"] == 0:
-                    conn.execute(
-                        """UPDATE students SET name=?, class_name=?, roll=?, mobile=?, password_hash=?
-                           WHERE email=?""",
-                        (name, class_name, roll, mobile, password_hash, email)
-                    )
-                else:
-                    cur = conn.execute(
-                        """INSERT INTO students
-                           (name, class_name, roll, email, mobile, password_hash, is_verified, registered_at)
-                           VALUES (?,?,?,?,?,?,0,?)""",
-                        (name, class_name, roll, email, mobile, password_hash, datetime.now().isoformat())
-                    )
-                    student_id = cur.lastrowid
-                if existing:
-                    student_id = existing["id"]
-                if username:     # the student chose it: never swap in a different one
-                    conn.execute("UPDATE students SET username=? WHERE id=?", (username, student_id))
-                else:
-                    assign_username(conn, student_id, name)    # no-op when it already has one
-                conn.commit()
-            except sqlite3.IntegrityError as exc:
-                conn.rollback()
-                flash("That username is already taken. Please choose another." if "username" in str(exc).lower()
-                      else "Could not create the account. Please try again.", "error")
-                return redirect(url_for("register"))
+            if existing and existing["is_verified"] == 0:
+                conn.execute(
+                    """UPDATE students SET name=?, class_name=?, roll=?, mobile=?, password_hash=?
+                       WHERE email=?""",
+                    (name, class_name, roll, mobile, password_hash, email)
+                )
+            else:
+                cur = conn.execute(
+                    """INSERT INTO students
+                       (name, class_name, roll, email, mobile, password_hash, is_verified, registered_at)
+                       VALUES (?,?,?,?,?,?,0,?)""",
+                    (name, class_name, roll, email, mobile, password_hash, now_ist_iso())
+                )
+                assign_username(conn, cur.lastrowid, name)
+            if existing:
+                assign_username(conn, existing["id"], name)    # no-op when it already has one
+            conn.commit()
         session["pending_email"] = email
         ok, msg, _ = create_and_send_otp(email, purpose="registration")
         flash(msg, "success" if ok else "error")

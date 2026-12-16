@@ -6,7 +6,7 @@
   <p class="helper-text">
     Test: <strong>{{ test.title }}</strong> · Class: {{ student.class_name }} ·
     Roll: {{ student.roll or '-' }} · Score: <strong>{{ result.score|marks }} / {{ result.total_marks|marks }}</strong>
-    ({{ pct }}%) · Submitted: {{ result.submitted_at[:16].replace('T',' ') }}
+    ({{ pct }}%) · Submitted: {{ result.submitted_at|ist }}
   </p>
   {% if bd %}
   <p style="margin:.6rem 0 0"><span style="color:var(--success)"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span> Correct <strong>{{ bd.correct }}</strong> · <span style="color:var(--danger)"><i class="fa-solid fa-circle-xmark" aria-hidden="true"></i></span> Incorrect <strong>{{ bd.wrong }}</strong> · <span style="color:var(--text-muted)"><i class="fa-solid fa-circle-minus" aria-hidden="true"></i></span> Unanswered <strong>{{ bd.unanswered }}</strong>

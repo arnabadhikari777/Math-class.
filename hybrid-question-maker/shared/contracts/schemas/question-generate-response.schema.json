@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hqm.invalid/contracts/question-generate-response.schema.json",
+  "title": "data of operation question.generate (Python AI engine -> Go): ONE normalised contract for every provider",
+  "description": "Exactly four options and exactly one proposed correct option. The proposed answer is the AI's claim, not a verified fact. Whatever provider wrote the question (Gemini, OpenAI, Groq, ...), this is the only shape that leaves the engine: no provider-specific field can pass.",
+  "type": "object",
+  "required": [
+    "question",
+    "model",
+    "provider",
+    "attempts",
+    "context",
+    "generated_at"
+  ],
+  "properties": {
+    "question": {
+      "type": "object",
+      "required": [
+        "question_text",
+        "options",
+        "correct_option",
+        "explanation",
+        "check"
+      ],
+      "properties": {
+        "question_text": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 1500
+        },
+        "options": {
+          "type": "object",
+          "required": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ],
+          "properties": {
+            "A": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "B": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "C": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            },
+            "D": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 400
+            }
+          },
+          "additionalProperties": false
+        },
+        "correct_option": {
+          "enum": [
+            "A",
+            "B",
+            "C",
+            "D"
+          ]
+        },
+        "explanation": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "check": {
+          "$ref": "verification-check.schema.json"
+        }
+      },
+      "additionalProperties": false
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "provider": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{1,31}$",
+      "description": "which provider wrote the question (a registered provider adapter)"
+    },
+    "key_slot": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9999
+    },
+    "attempts": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+    },
+    "context": {
+      "type": "object",
+      "description": "the selection the question was written for, echoed from the request (never from the AI text); Go verifies it equals what it asked for",
+      "required": [
+        "class_name",
+        "subject",
+        "chapter",
+        "difficulty"
+      ],
+      "properties": {
+        "class_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "chapter": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "difficulty": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        }
+      },
+      "additionalProperties": false
+    },
+    "generated_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+      "description": "UTC"
+    },
+    "fallback": {
+      "type": "object",
+      "required": [
+        "used",
+        "default_provider",
+        "skipped"
+      ],
+      "properties": {
+        "used": {
+          "type": "boolean"
+        },
+        "default_provider": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{1,31}$"
+        },
+        "skipped": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "required": [
+              "provider",
+              "problem"
+            ],
+            "properties": {
+              "provider": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]{1,31}$"
+              },
+              "problem": {
+                "type": "string",
+                "pattern": "^[a-z_]{1,40}$"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

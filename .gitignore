@@ -14,8 +14,6 @@ database.db
 backups/
 uploads/notes/*
 !uploads/notes/.gitkeep
-uploads/chat/*
-!uploads/chat/.gitkeep
 
 # ============ Python ============
 __pycache__/

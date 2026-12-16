@@ -12,8 +12,10 @@ log = logging.getLogger(__name__)
 MAX_ATTEMPTS = 8
 
 
+from backend.utils.timeutil import now_ist, now_ist_iso
+
 def enqueue(conn, kind, ref, reason=""):
-    now = datetime.now().isoformat()
+    now = now_ist_iso()
     conn.execute(
         """INSERT INTO deletion_queue (kind, ref, reason, status, attempts, created_at, updated_at)
            VALUES (?,?,?,'pending',0,?,?)
@@ -28,7 +30,7 @@ def run_pending(conn, handlers, limit=100):
     stats = {"done": 0, "failed": 0, "pending": 0}
     rows = conn.execute("SELECT * FROM deletion_queue WHERE status='pending' ORDER BY id LIMIT ?", (limit,)).fetchall()
     for r in rows:
-        now = datetime.now().isoformat()
+        now = now_ist_iso()
         try:
             handlers[r["kind"]](r["ref"])
             conn.execute("UPDATE deletion_queue SET status='done', attempts=attempts+1, last_error=NULL, "

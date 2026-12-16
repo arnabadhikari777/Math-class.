@@ -16,11 +16,13 @@ log = logging.getLogger(__name__)
 MAX_MINUTES = 60
 
 
+from backend.utils.timeutil import now_ist, now_ist_iso
+
 def start(student_id, ip):
     with get_db() as conn:
         cur = conn.execute(
             "INSERT INTO impersonation_log (student_id, teacher_label, started_at, ip_address) VALUES (?,?,?,?)",
-            (student_id, "teacher", datetime.now().isoformat(), ip))
+            (student_id, "teacher", now_ist_iso(), ip))
         conn.commit()
         return cur.lastrowid
 
@@ -31,7 +33,7 @@ def end(log_id, reason):
     try:
         with get_db() as conn:
             conn.execute("UPDATE impersonation_log SET ended_at=?, end_reason=? WHERE id=? AND ended_at IS NULL",
-                         (datetime.now().isoformat(), reason, log_id))
+                         (now_ist_iso(), reason, log_id))
             conn.commit()
     except Exception:
         log.exception("could not close impersonation_log %s", log_id)

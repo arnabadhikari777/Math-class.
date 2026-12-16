@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hqm.invalid/contracts/question-generate-request.schema.json",
+  "title": "params of operation question.generate (Go -> Python Gemini engine)",
+  "description": "Go builds the complete instruction. The engine generates exactly ONE MCQ per request. The teacher never writes any part of this.",
+  "type": "object",
+  "required": ["contract", "instruction", "context"],
+  "properties": {
+    "contract": {"const": "question-generate/1"},
+    "instruction": {
+      "type": "object",
+      "required": ["system", "user"],
+      "properties": {
+        "system": {"type": "string", "minLength": 20, "maxLength": 12000},
+        "user": {"type": "string", "minLength": 10, "maxLength": 12000}
+      },
+      "additionalProperties": false
+    },
+    "context": {
+      "type": "object",
+      "required": ["class_name", "subject", "chapter", "difficulty"],
+      "properties": {
+        "class_name": {"type": "string", "minLength": 1, "maxLength": 120},
+        "subject": {"type": "string", "minLength": 1, "maxLength": 120},
+        "chapter": {"type": "string", "minLength": 1, "maxLength": 120},
+        "topic": {"type": "string", "maxLength": 120},
+        "difficulty": {"type": "integer", "minimum": 1, "maximum": 10}
+      },
+      "additionalProperties": false
+    },
+    "avoid_texts": {"type": "array", "maxItems": 40, "items": {"type": "string", "maxLength": 600}}
+  },
+  "additionalProperties": false
+}

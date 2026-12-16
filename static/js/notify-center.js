@@ -125,13 +125,9 @@
         if (!iso) return "";
         var d = new Date(String(iso).replace(" ", "T"));
         if (isNaN(d.getTime())) return "";
-        return d.toLocaleString("en-GB", {
-            day: "numeric",
-            month: "short",
-            hour: "numeric",
-            minute: "2-digit",
-            hour12: true
-        });
+        var o = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true };
+        if (/(Z|[+-]\d\d:?\d\d)$/i.test(String(iso).trim())) o.timeZone = "Asia/Kolkata"; /* Indian Standard Time */
+        return d.toLocaleString("en-GB", o);
     }
 
     /* ───────────── building the queue ───────────── */

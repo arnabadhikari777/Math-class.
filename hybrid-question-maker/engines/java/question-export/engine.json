@@ -1,0 +1,14 @@
+{
+  "name": "question-export",
+  "version": "0.1.0",
+  "language": "java",
+  "kind": "utility",
+  "description": "Question-data formatting and export utilities (Phase 1: lifecycle and health only; no export logic yet). A utility engine - never a controller.",
+  "protocol_version": "2",
+  "operations": ["system.ping", "system.health", "system.describe", "system.shutdown"],
+  "command": ["java", "-Xmx64m", "-Xss512k", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-cp", "build/classes", "hqm.questionexport.Main"],
+  "env": {},
+  "env_passthrough": [],
+  "startup_timeout_ms": 20000,
+  "request_timeout_ms": 10000
+}

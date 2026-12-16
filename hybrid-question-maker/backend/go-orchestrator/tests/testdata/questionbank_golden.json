@@ -1,0 +1,3956 @@
+[
+ {
+  "input": {
+   "question_text": "What is 2 + 3?",
+   "options": [
+    "4",
+    "5",
+    "6",
+    "7"
+   ],
+   "correct_option": "B"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "What is 2 + 3?",
+   "options": {
+    "A": "4",
+    "B": "5",
+    "C": "6",
+    "D": "7"
+   },
+   "extra_options": [],
+   "correct_option": "B",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "14c3ed767a3aa18aa1ddcf9ce1b6102d633d44bcaea5f2425597db99aae9a23f",
+   "text_key": "1d812d84ad4ee730e9bda550585bf16ce2c892dd1b09a690126364e83e4ac3ec",
+   "option_set_key": "14c3ed767a3aa18aa1ddcf9ce1b6102d633d44bcaea5f2425597db99aae9a23f"
+  }
+ },
+ {
+  "input": {
+   "question_text": "What is 2 + 3?",
+   "options": {
+    "A": "4",
+    "B": "5",
+    "C": "6",
+    "D": "7"
+   },
+   "answer": "b"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "What is 2 + 3?",
+   "options": {
+    "A": "4",
+    "B": "5",
+    "C": "6",
+    "D": "7"
+   },
+   "extra_options": [],
+   "correct_option": "B",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "14c3ed767a3aa18aa1ddcf9ce1b6102d633d44bcaea5f2425597db99aae9a23f",
+   "text_key": "1d812d84ad4ee730e9bda550585bf16ce2c892dd1b09a690126364e83e4ac3ec",
+   "option_set_key": "14c3ed767a3aa18aa1ddcf9ce1b6102d633d44bcaea5f2425597db99aae9a23f"
+  }
+ },
+ {
+  "input": {
+   "question_text": "  Solve   x+1=2\n\n\nfind x ",
+   "options": [
+    "(A) 0",
+    "B) 1",
+    "C. 2",
+    "d: 3"
+   ],
+   "correct_option": "(B)"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Solve x+1=2\n\nfind x",
+   "options": {
+    "A": "0",
+    "B": "1",
+    "C": "2",
+    "D": "3"
+   },
+   "extra_options": [],
+   "correct_option": "B",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [
+    "option_label_removed:1",
+    "option_label_removed:2",
+    "option_label_removed:3",
+    "option_label_removed:4"
+   ],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "866a9f5cc2cfea1033eb9391c3fddb7b624b1715593b36ad8de079377d2b4038",
+   "text_key": "556037ed14657481a808f44a1727c91262418ab9348383ea8576104f436eb6dd",
+   "option_set_key": "866a9f5cc2cfea1033eb9391c3fddb7b624b1715593b36ad8de079377d2b4038"
+  }
+ },
+ {
+  "input": {
+   "question_text": "৫ + ৩ = কত?",
+   "options": [
+    "৭",
+    "৮",
+    "৯",
+    "১০"
+   ],
+   "correct_option": "খ"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "৫ + ৩ = কত?",
+   "options": {
+    "A": "৭",
+    "B": "৮",
+    "C": "৯",
+    "D": "১০"
+   },
+   "extra_options": [],
+   "correct_option": "B",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "bn",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "048179969f4062f1b5ad7a344e86a7f83e18fc5b6ce349ec6e312f6df5b5943c",
+   "text_key": "7421e85f8a7aadff090f7de8c03c9244a58b9418191e4cf2d9054f96ae1bdd9d",
+   "option_set_key": "5e56a3c0197aae5e49e5acbd6cd2909a265344c4cdd0443c6cda61d945ac9fb0"
+  }
+ },
+ {
+  "input": {
+   "question_text": "৫ + ৩ = কত?",
+   "options": [
+    "ক) ৭",
+    "খ) ৮",
+    "গ) ৯",
+    "ঘ) ১০"
+   ],
+   "correct_option": "২"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "৫ + ৩ = কত?",
+   "options": {
+    "A": "৭",
+    "B": "৮",
+    "C": "৯",
+    "D": "১০"
+   },
+   "extra_options": [],
+   "correct_option": "B",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "bn",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [
+    "option_label_removed:1",
+    "option_label_removed:2",
+    "option_label_removed:3",
+    "option_label_removed:4"
+   ],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "048179969f4062f1b5ad7a344e86a7f83e18fc5b6ce349ec6e312f6df5b5943c",
+   "text_key": "7421e85f8a7aadff090f7de8c03c9244a58b9418191e4cf2d9054f96ae1bdd9d",
+   "option_set_key": "5e56a3c0197aae5e49e5acbd6cd2909a265344c4cdd0443c6cda61d945ac9fb0"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Pick the number 4 from the list",
+   "options": [
+    "1",
+    "2",
+    "3",
+    "4"
+   ],
+   "correct_option": "4"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Pick the number 4 from the list",
+   "options": {
+    "A": "1",
+    "B": "2",
+    "C": "3",
+    "D": "4"
+   },
+   "extra_options": [],
+   "correct_option": "D",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "bce557b3118e3ef53403bfb3e47b4ad870a94cc71d36633c6a3157dd857b60a6",
+   "text_key": "7af1f50d913f974768a4a12a3bd01a5b964d4920abedbe96ed7a9dd87cb149f2",
+   "option_set_key": "bce557b3118e3ef53403bfb3e47b4ad870a94cc71d36633c6a3157dd857b60a6"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Pick the number 3 from the list",
+   "options": [
+    "4",
+    "3",
+    "2",
+    "1"
+   ],
+   "correct_option": "3"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Pick the number 3 from the list",
+   "options": {
+    "A": "4",
+    "B": "3",
+    "C": "2",
+    "D": "1"
+   },
+   "extra_options": [],
+   "correct_option": null,
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "none",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "no_source_answer",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "needs_review",
+   "validation_issues": [
+    {
+     "severity": "warning",
+     "code": "ambiguous_answer_reference",
+     "message": "The answer '3' could mean option C or the option with that text (B); please choose"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "153b1786031050854e5fd0bf10783ae4009079bf3fdfc863dc4c04dc03c4c188",
+   "text_key": "bd0ed57c43ae13a97cb10487cbcfad85933c0341fedf7116ffecbad39ced7d2d",
+   "option_set_key": "1bd753f03607dd7fdb76a343effbedb4e990bbb1d985aae748864436ba1c6a89"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Which is prime?",
+   "options": [
+    "4",
+    "6",
+    "7",
+    "8"
+   ],
+   "correct_option": "7"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Which is prime?",
+   "options": {
+    "A": "4",
+    "B": "6",
+    "C": "7",
+    "D": "8"
+   },
+   "extra_options": [],
+   "correct_option": "C",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "needs_review",
+   "validation_issues": [
+    {
+     "severity": "warning",
+     "code": "answer_matched_by_text",
+     "message": "The answer was given as text and matched option C; please confirm"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "557db12287407045a7435e376e8a3d5ca06ff8b45b926fc73bc0ed1fcb4ab315",
+   "text_key": "4fc7d98d71a26520f1a975a12416a158d4696672ae554faffcebc1ff1d3f829f",
+   "option_set_key": "557db12287407045a7435e376e8a3d5ca06ff8b45b926fc73bc0ed1fcb4ab315"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Which is prime?",
+   "options": [
+    "4",
+    "6",
+    "7",
+    "8"
+   ]
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Which is prime?",
+   "options": {
+    "A": "4",
+    "B": "6",
+    "C": "7",
+    "D": "8"
+   },
+   "extra_options": [],
+   "correct_option": null,
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "none",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "no_source_answer",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "needs_review",
+   "validation_issues": [
+    {
+     "severity": "warning",
+     "code": "missing_answer",
+     "message": "No correct answer was identified; the teacher must choose one"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "557db12287407045a7435e376e8a3d5ca06ff8b45b926fc73bc0ed1fcb4ab315",
+   "text_key": "4fc7d98d71a26520f1a975a12416a158d4696672ae554faffcebc1ff1d3f829f",
+   "option_set_key": "557db12287407045a7435e376e8a3d5ca06ff8b45b926fc73bc0ed1fcb4ab315"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Which is prime?",
+   "options": [
+    "4",
+    "6",
+    "7",
+    "8"
+   ],
+   "correct_option": ""
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Which is prime?",
+   "options": {
+    "A": "4",
+    "B": "6",
+    "C": "7",
+    "D": "8"
+   },
+   "extra_options": [],
+   "correct_option": null,
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "none",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "no_source_answer",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "needs_review",
+   "validation_issues": [
+    {
+     "severity": "warning",
+     "code": "missing_answer",
+     "message": "No correct answer was identified; the teacher must choose one"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "557db12287407045a7435e376e8a3d5ca06ff8b45b926fc73bc0ed1fcb4ab315",
+   "text_key": "4fc7d98d71a26520f1a975a12416a158d4696672ae554faffcebc1ff1d3f829f",
+   "option_set_key": "557db12287407045a7435e376e8a3d5ca06ff8b45b926fc73bc0ed1fcb4ab315"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Which is prime?",
+   "options": [
+    "4",
+    "6",
+    "7",
+    "9"
+   ],
+   "correct_option": "zzz"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Which is prime?",
+   "options": {
+    "A": "4",
+    "B": "6",
+    "C": "7",
+    "D": "9"
+   },
+   "extra_options": [],
+   "correct_option": null,
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "none",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "no_source_answer",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "invalid",
+   "validation_issues": [
+    {
+     "severity": "error",
+     "code": "invalid_answer_reference",
+     "message": "The correct answer does not point to option A, B, C or D"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "dd6893eabfd09d7b8024ade8cdca003152c80889d2d815c6991be6d71dffc01d",
+   "text_key": "4fc7d98d71a26520f1a975a12416a158d4696672ae554faffcebc1ff1d3f829f",
+   "option_set_key": "dd6893eabfd09d7b8024ade8cdca003152c80889d2d815c6991be6d71dffc01d"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Hi",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "A"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Hi",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "invalid",
+   "validation_issues": [
+    {
+     "severity": "error",
+     "code": "question_too_short",
+     "message": "The question text is too short to be meaningful"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "936ef6c368985348a14ed123a60ac99e51f2e3a2c4294292b3fe9bcb6ddd3b63",
+   "text_key": "8f434346648f6b96df89dda901c5176b10a6d83961dd3c1ac88b59b2dc327aa4",
+   "option_set_key": "936ef6c368985348a14ed123a60ac99e51f2e3a2c4294292b3fe9bcb6ddd3b63"
+  }
+ },
+ {
+  "input": {
+   "question_text": "",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "A"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "invalid",
+   "validation_issues": [
+    {
+     "severity": "error",
+     "code": "missing_question_text",
+     "message": "The question text is empty"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "b026df20182498b2cf1352e2e1dfb30c830343d99c3313d134d3d7e9f796aa4a",
+   "text_key": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+   "option_set_key": "b026df20182498b2cf1352e2e1dfb30c830343d99c3313d134d3d7e9f796aa4a"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Q with only two options",
+   "options": [
+    "x",
+    "y"
+   ],
+   "correct_option": "C"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Q with only two options",
+   "options": {
+    "A": "x",
+    "B": "y",
+    "C": "",
+    "D": ""
+   },
+   "extra_options": [],
+   "correct_option": "C",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "invalid",
+   "validation_issues": [
+    {
+     "severity": "error",
+     "code": "missing_option_c",
+     "message": "Option C is empty or missing"
+    },
+    {
+     "severity": "error",
+     "code": "missing_option_d",
+     "message": "Option D is empty or missing"
+    },
+    {
+     "severity": "error",
+     "code": "answer_points_to_empty_option",
+     "message": "The correct answer is C, but that option is empty"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "d90a8caa30249b430ef41b690afeb977618b62e85ad7a7ab58bc5ec8355f2e34",
+   "text_key": "cc6073ca19e68f6c486dc86e7170bda70d1fe0c3ebb25b9579b1b63c7bf9fea1",
+   "option_set_key": "ca6faacfdce4457ab09bd919ad2e34160a109ff782d9dc641958075f46ebeb12"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Five options here",
+   "options": [
+    "a1",
+    "b1",
+    "c1",
+    "d1",
+    "e1"
+   ],
+   "correct_option": "A"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Five options here",
+   "options": {
+    "A": "a1",
+    "B": "b1",
+    "C": "c1",
+    "D": "d1"
+   },
+   "extra_options": [
+    "e1"
+   ],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "invalid",
+   "validation_issues": [
+    {
+     "severity": "error",
+     "code": "too_many_options",
+     "message": "More than four options were produced; Math Class tests need exactly four"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "2e17e1733e180671b7aed8f4eec9467d8196a267aa273e5a9300175ca43d5ab0",
+   "text_key": "562b684587518bbf65767efcd060b0771cb9942796a75a83a056cc4af1c8c555",
+   "option_set_key": "2e17e1733e180671b7aed8f4eec9467d8196a267aa273e5a9300175ca43d5ab0"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Dup options",
+   "options": [
+    "same",
+    "same",
+    "c",
+    "d"
+   ],
+   "correct_option": 0
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Dup options",
+   "options": {
+    "A": "same",
+    "B": "same",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "needs_review",
+   "validation_issues": [
+    {
+     "severity": "warning",
+     "code": "duplicate_options",
+     "message": "Options A and B are the same"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "41f5dcc50b6d62435907f7a5b87867c5d569b6c0af99d84577e6d58fb2f50e91",
+   "text_key": "14e663fa33e5e6fd86eb53362939a80ec45168e71270694e57d0a0839cf2ebaf",
+   "option_set_key": "4e6e0e0afcfb91a54bb336e6f2f2e80bcdb77c55c3ddc6c29e4f55595050e176"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Numeric answer index",
+   "options": [
+    "p",
+    "q",
+    "r",
+    "s"
+   ],
+   "correct_option": 2
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Numeric answer index",
+   "options": {
+    "A": "p",
+    "B": "q",
+    "C": "r",
+    "D": "s"
+   },
+   "extra_options": [],
+   "correct_option": "C",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "f7dc846f2dafe9e616a1ad4ea11a1b8b9de5e988269e1b03b7395c4ac00c1281",
+   "text_key": "ba4d1f4246ef5615ce710ec860b9f261b8c4f106b8320f91954ab1981d4bafab",
+   "option_set_key": "f7dc846f2dafe9e616a1ad4ea11a1b8b9de5e988269e1b03b7395c4ac00c1281"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Numeric answer too big",
+   "options": [
+    "p",
+    "q",
+    "r",
+    "s"
+   ],
+   "correct_option": 7
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Numeric answer too big",
+   "options": {
+    "A": "p",
+    "B": "q",
+    "C": "r",
+    "D": "s"
+   },
+   "extra_options": [],
+   "correct_option": null,
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "none",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "no_source_answer",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "invalid",
+   "validation_issues": [
+    {
+     "severity": "error",
+     "code": "invalid_answer_reference",
+     "message": "The correct answer does not point to option A, B, C or D"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "15cba9034428246400dedcc9c18b5af6742212428e20e1f91ce2c2a8ac6566ba",
+   "text_key": "824978910b1b0ff0a1136ba4d1575a09468b712ba6a4fa20b263902391b8f2e7",
+   "option_set_key": "15cba9034428246400dedcc9c18b5af6742212428e20e1f91ce2c2a8ac6566ba"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Bool answer",
+   "options": [
+    "p",
+    "q",
+    "r",
+    "s"
+   ],
+   "correct_option": true
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Bool answer",
+   "options": {
+    "A": "p",
+    "B": "q",
+    "C": "r",
+    "D": "s"
+   },
+   "extra_options": [],
+   "correct_option": null,
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "none",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "no_source_answer",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "invalid",
+   "validation_issues": [
+    {
+     "severity": "error",
+     "code": "invalid_answer_reference",
+     "message": "The correct answer does not point to option A, B, C or D"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "3720b5debc2f7f06f99c40cefac445275eea8b3760dd54d4adf8504677bcc1f7",
+   "text_key": "6d15bf43bf0bbc2873f609a95804245a260c15fb8f991a76a766bda2ab5a885d",
+   "option_set_key": "3720b5debc2f7f06f99c40cefac445275eea8b3760dd54d4adf8504677bcc1f7"
+  }
+ },
+ {
+  "input": {
+   "question_text": "In the figure shown below, find angle x",
+   "options": [
+    "10",
+    "20",
+    "30",
+    "40"
+   ],
+   "correct_option": "A"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "In the figure shown below, find angle x",
+   "options": {
+    "A": "10",
+    "B": "20",
+    "C": "30",
+    "D": "40"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "needs_review",
+   "validation_issues": [
+    {
+     "severity": "warning",
+     "code": "possible_missing_image_flag",
+     "message": "The wording refers to a figure or graph but the question is not marked as needing an image"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "4b868d0bcb1813dbf1802743c433afee2411056ed814217305c51821eafbb9f4",
+   "text_key": "596925ac98d4b9fed111c7976c769a28e442439f062ae81f082f0370fabbcf94",
+   "option_set_key": "4b868d0bcb1813dbf1802743c433afee2411056ed814217305c51821eafbb9f4"
+  }
+ },
+ {
+  "input": {
+   "question_text": "নিচের চিত্রে কোণ x কত?",
+   "options": [
+    "১০",
+    "২০",
+    "৩০",
+    "৪০"
+   ],
+   "correct_option": "A",
+   "requires_image": true
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "নিচের চিত্রে কোণ x কত?",
+   "options": {
+    "A": "১০",
+    "B": "২০",
+    "C": "৩০",
+    "D": "৪০"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "bn",
+   "requires_image": true,
+   "image_requirement_note": "Image Required",
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "image_required",
+     "message": "Image Required"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "7d494049c74f5d4efd112df53a85856592c075ce6a8a3a93c9703510be5679c7",
+   "text_key": "cbf27df10c5c375b605ceb4354f542a5eb045c68bf215bce3a40d0d1872a5088",
+   "option_set_key": "7d494049c74f5d4efd112df53a85856592c075ce6a8a3a93c9703510be5679c7"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Unclear [?] text here ok",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "A"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Unclear [?] text here ok",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "needs_review",
+   "validation_issues": [
+    {
+     "severity": "warning",
+     "code": "uncertain_source_text",
+     "message": "Part of the text is marked unclear or contains broken characters"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "74b6adabbdc5ea546ed534b5ad4bccbcc9a2a19ea2d11e2f772feee6bc766a21",
+   "text_key": "96ad59c1089e554f46f945f965fbaa8b7b37cffab67ae73019d34bdd1855b67c",
+   "option_set_key": "74b6adabbdc5ea546ed534b5ad4bccbcc9a2a19ea2d11e2f772feee6bc766a21"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Low confidence question",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "A",
+   "confidence": 0.3
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Low confidence question",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": 0.3,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "needs_review",
+   "validation_issues": [
+    {
+     "severity": "warning",
+     "code": "low_confidence",
+     "message": "Extraction/generation confidence is low (0.30)"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "3c89202b0058f4a62f839ad90f18202193f906727a9705c32270ca61a2407dbf",
+   "text_key": "45eee4e7e1e66049be0b924daee681b8d645ac8b0c35069fd254782716d1098a",
+   "option_set_key": "3c89202b0058f4a62f839ad90f18202193f906727a9705c32270ca61a2407dbf"
+  }
+ },
+ {
+  "input": {
+   "question_text": "High confidence question",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "A",
+   "confidence": 0.95
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "High confidence question",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": 0.95,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "583991c6dbaef01225cd7a99031030e73635650c35da2b3647a5ebfa74abe7f3",
+   "text_key": "c210891ddf553a486e4ae36beb740d9b640f37f3dfa252377bc7ca78887e3448",
+   "option_set_key": "583991c6dbaef01225cd7a99031030e73635650c35da2b3647a5ebfa74abe7f3"
+  }
+ },
+ {
+  "input": {
+   "question_text": "OCR flagged question",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "A",
+   "flags": [
+    "ocr_source",
+    "basic_reading",
+    "suspicious_ocr:degree_sign",
+    "needs_image_review"
+   ]
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "OCR flagged question",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [
+    "ocr_source",
+    "basic_reading",
+    "suspicious_ocr:degree_sign",
+    "needs_image_review"
+   ],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "needs_review",
+   "validation_issues": [
+    {
+     "severity": "warning",
+     "code": "ocr_source",
+     "message": "The text was read from an image by OCR: check numbers, symbols (degree, root, fractions) and Bengali letters"
+    },
+    {
+     "severity": "warning",
+     "code": "basic_reading",
+     "message": "Basic text reading was used (advanced AI was unavailable): the answer, topic and difficulty were not worked out"
+    },
+    {
+     "severity": "warning",
+     "code": "suspicious_ocr",
+     "message": "OCR may have misread a symbol (degree sign); compare with the original page"
+    },
+    {
+     "severity": "info",
+     "code": "needs_image_review",
+     "message": "The figure was not seen by the AI: attach the image and check the question against it"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "cb45591c84f8ccc260fdc440df6f6480391454c9854c34fc5dd01a2ab8030be5",
+   "text_key": "2f2315d9a89704348ea1dea04a8465ea533041f85f109d45084bbbf6cd25f3d3",
+   "option_set_key": "cb45591c84f8ccc260fdc440df6f6480391454c9854c34fc5dd01a2ab8030be5"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Needs review flag",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "A",
+   "needs_review": true
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Needs review flag",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "needs_review",
+   "validation_issues": [
+    {
+     "severity": "warning",
+     "code": "marked_uncertain",
+     "message": "An earlier stage marked this question for review"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "c37e3545ef70750e45b7ceffbacd8fb2a84f88d36ef535f16953b58609faabd8",
+   "text_key": "456a94a54b3eb2e0f4968a55233d3d41f763aaf9b097042be05facd7de21e5d8",
+   "option_set_key": "c37e3545ef70750e45b7ceffbacd8fb2a84f88d36ef535f16953b58609faabd8"
+  }
+ },
+ {
+  "input": {
+   "question_text": "AI answered",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "A",
+   "answer_source": "ai"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "AI answered",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "ai",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "verification_uncertain",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "needs_review",
+   "validation_issues": [
+    {
+     "severity": "warning",
+     "code": "verification_uncertain",
+     "message": "The answer was worked out by the AI and could not be independently verified; please check it"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "a240d4c3a07392f636ce4466b55abdc7fdf833a09e6fe525615cf38099ef55a9",
+   "text_key": "cc57392e7f515051ca244dc49e7d41189e8317bc53adac4ae4b86c573420f37a",
+   "option_set_key": "a240d4c3a07392f636ce4466b55abdc7fdf833a09e6fe525615cf38099ef55a9"
+  }
+ },
+ {
+  "input": {
+   "question_text": "AI verified",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "A",
+   "answer_source": "ai",
+   "answer_verified": true,
+   "verification_method": "sympy_equation",
+   "verification_confidence": 0.9
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "AI verified",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": true,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "ai",
+   "answer_match_status": "none",
+   "verification_method": "sympy_equation",
+   "verification_confidence": 0.9,
+   "verification_issues": [],
+   "answer_status": "independently_verified",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "ad9b2424d478746870f9c6830910d4ca6b56788962aac3fe117b9555611baa00",
+   "text_key": "fe4444f6a81798fe5ef5ce06741393336136637f6a288aff92b13c4281a5d172",
+   "option_set_key": "ad9b2424d478746870f9c6830910d4ca6b56788962aac3fe117b9555611baa00"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Source answer matched",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "A",
+   "answer_source": "source_inline",
+   "source_answer": " A ",
+   "source_answer_found": true
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Source answer matched",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": "A",
+   "source_answer_found": true,
+   "answer_source": "source_inline",
+   "answer_match_status": "matched",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "source_matched",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "answer_from_source",
+     "message": "The answer comes from the source document and matches an option"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "d2e93fcb06a795601a6d6570f297272e4066eb800faf507c957d9595af17df34",
+   "text_key": "0517cfdefba29877875404769c9a1b931417bfe980a7e8a79d1a2116963998bd",
+   "option_set_key": "d2e93fcb06a795601a6d6570f297272e4066eb800faf507c957d9595af17df34"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Source answer not matched",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "answer_source": "source_key",
+   "source_answer": "Z"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Source answer not matched",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": null,
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": "Z",
+   "source_answer_found": true,
+   "answer_source": "source_key",
+   "answer_match_status": "not_matched",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "source_not_matched",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "needs_review",
+   "validation_issues": [
+    {
+     "severity": "warning",
+     "code": "missing_answer",
+     "message": "No correct answer was identified; the teacher must choose one"
+    },
+    {
+     "severity": "warning",
+     "code": "source_answer_not_matched",
+     "message": "The answer printed in the source could not be matched to one of the options; please choose the correct option"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "795ee3074c9b07eafc5bd41a6538ecc02fd4dfb5f1b5d5d4375ea3d38433bba2",
+   "text_key": "8573ff53f4e7af7e1275be96ef8a78c1a28fb2b1096a7ae6548e4e1afb7b5d49",
+   "option_set_key": "795ee3074c9b07eafc5bd41a6538ecc02fd4dfb5f1b5d5d4375ea3d38433bba2"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Mismatch",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "A",
+   "answer_source": "ai",
+   "answer_match_status": "mismatch"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Mismatch",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "ai",
+   "answer_match_status": "mismatch",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_mismatch",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "needs_review",
+   "validation_issues": [
+    {
+     "severity": "warning",
+     "code": "answer_mismatch",
+     "message": "An independent check gives a different answer than the one in use; please check which is right"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "65f53bf7e01256199f1751a2ec2e2a39e52ed34044c351fc14807e5f2660024e",
+   "text_key": "5acbfff1b086e0f920c5857527976199018afe0cbf16e28d42c7eb9c683508e5",
+   "option_set_key": "65f53bf7e01256199f1751a2ec2e2a39e52ed34044c351fc14807e5f2660024e"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Teacher confirmed",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "C",
+   "answer_source": "teacher",
+   "teacher_reviewed": true,
+   "flags": [
+    "ocr_source"
+   ],
+   "confidence": 0.2
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Teacher confirmed",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "C",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": 0.2,
+   "flags": [
+    "ocr_source"
+   ],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "teacher",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "teacher_confirmed",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": true,
+   "normalizations": [],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "low_confidence",
+     "message": "Extraction/generation confidence is low (0.20) (accepted by the teacher)"
+    },
+    {
+     "severity": "info",
+     "code": "ocr_source",
+     "message": "The text was read from an image by OCR: check numbers, symbols (degree, root, fractions) and Bengali letters (accepted by the teacher)"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "99d8e2cbf74517fd00f7a47f0db9930dc517e2fa879d92adef290836886983c5",
+   "text_key": "d7efc5f4651c75c1eeb9e0ea18b60c2533722dda27228109fdc454fe7306ee11",
+   "option_set_key": "99d8e2cbf74517fd00f7a47f0db9930dc517e2fa879d92adef290836886983c5"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Reviewed waives warnings",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "flags": [
+    "ocr_source"
+   ],
+   "teacher_reviewed": true
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Reviewed waives warnings",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": null,
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [
+    "ocr_source"
+   ],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "none",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "no_source_answer",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": true,
+   "normalizations": [],
+   "validation_status": "needs_review",
+   "validation_issues": [
+    {
+     "severity": "warning",
+     "code": "missing_answer",
+     "message": "No correct answer was identified; the teacher must choose one"
+    },
+    {
+     "severity": "info",
+     "code": "ocr_source",
+     "message": "The text was read from an image by OCR: check numbers, symbols (degree, root, fractions) and Bengali letters (accepted by the teacher)"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "6928f4c6e7156c44135982956aacc64a97ff633c27e58936b4a842fa83c72558",
+   "text_key": "a3452c51dd51fe1ee3603430f5e963fb70725064f44a38d9e30a756244e730d1",
+   "option_set_key": "6928f4c6e7156c44135982956aacc64a97ff633c27e58936b4a842fa83c72558"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Language mismatch bn",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "A",
+   "language": "bn"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Language mismatch bn",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "bn",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "needs_review",
+   "validation_issues": [
+    {
+     "severity": "warning",
+     "code": "language_mismatch",
+     "message": "Declared language 'bn' differs from the script found in the text ('en')"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "421716488e8076377892be80f4a3ad2ff2aa8c63587c502f7e9fd6c1692bfcff",
+   "text_key": "4f0c4107663a3c4984df85acfa8f34fc8b73d414b3069934db0739402ec5a0e9",
+   "option_set_key": "421716488e8076377892be80f4a3ad2ff2aa8c63587c502f7e9fd6c1692bfcff"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Language ok",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "A",
+   "language": "en",
+   "difficulty": "HARD",
+   "subject": " Maths ",
+   "topic": "Algebra",
+   "explanation": "because  x"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Language ok",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "because x",
+   "subject": "Maths",
+   "topic": "Algebra",
+   "difficulty": "hard",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "8958d254c644cae287f93d08bc4a5c853c879b06f66a93c602a74b1787af92aa",
+   "text_key": "36a3e01e977f05efe0f79fe3987508097d01fe9f64e8cbf6608f43a3cdb27bf7",
+   "option_set_key": "8958d254c644cae287f93d08bc4a5c853c879b06f66a93c602a74b1787af92aa"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Odd difficulty",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "A",
+   "difficulty": "extreme"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Odd difficulty",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "unknown_difficulty",
+     "message": "Unrecognised difficulty 'extreme'"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "8f4b8ac80a0f3594794586783a4aedaabdde2848806fbd6902a56fce82478143",
+   "text_key": "90ab9a8bc9aa056457a38f7dd935e0b2ac0ca5589eef6623a3bd1cc728e7ed5a",
+   "option_set_key": "8f4b8ac80a0f3594794586783a4aedaabdde2848806fbd6902a56fce82478143"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Source info",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "A",
+   "source": {
+    "file_name": " paper.pdf ",
+    "page_number": 3,
+    "region": {
+     "x": 1
+    }
+   },
+   "source_number": 5,
+   "chunk_index": 2,
+   "ocr_confidence": 0.77,
+   "origin": "extracted"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Source info",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": "paper.pdf",
+    "page_number": 3,
+    "region": {
+     "x": 1
+    }
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": "extracted",
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": 0.77,
+   "source_number": 5,
+   "chunk_index": 2,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "valid",
+   "validation_issues": [],
+   "content_key": "fc34158af1f4256bbe06046e67fc56e47b6c61486e249c36f6d424749ae8c04c",
+   "text_key": "c9226fb25f20e1f5c677b87f1a52c96436ee99b115b4391b879ac8d5b053c1f6",
+   "option_set_key": "fc34158af1f4256bbe06046e67fc56e47b6c61486e249c36f6d424749ae8c04c"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Source flat info",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "A",
+   "source_page": 0,
+   "source_file": "x.pdf",
+   "source_kind": "Manual"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Source flat info",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": "x.pdf",
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": "manual",
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "28d113b503d02c5152a5b6f455fcb2661a37a39a2c2aedfb8713e08b31e3c833",
+   "text_key": "0e096e0e6b99ae649cc59181a59514ff32d9a99c1f82d411cead8284732008c7",
+   "option_set_key": "28d113b503d02c5152a5b6f455fcb2661a37a39a2c2aedfb8713e08b31e3c833"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Teacher image",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "A",
+   "teacher_image": {
+    "id": "i1"
+   },
+   "source_figure_refs": [
+    {
+     "ref_id": "r1",
+     "file_name": "f",
+     "page_number": 1
+    },
+    "junk"
+   ]
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Teacher image",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": {
+    "id": "i1"
+   },
+   "source_figure_refs": [
+    {
+     "ref_id": "r1",
+     "file_name": "f",
+     "page_number": 1
+    }
+   ],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "f825bf0697f03e79aeb4599e397bfaf21aa998afa21eb5c87a564e73f1ae5b3f",
+   "text_key": "1b79775d8864d4fdbdb21bbcaed8640a8afe37686ac2b265175c7a64678d64af",
+   "option_set_key": "f825bf0697f03e79aeb4599e397bfaf21aa998afa21eb5c87a564e73f1ae5b3f"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Verification issues",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "correct_option": "A",
+   "verification_issues": [
+    "  one  ",
+    "",
+    5
+   ],
+   "verification_confidence": 2
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Verification issues",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [
+    "one"
+   ],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "21089779249fecb083641751baa8b1ece149b72e26f22784b0f01dfc867c4a84",
+   "text_key": "c9c095efb378d45cb6326a83b7e386f4e0062b8204ca8ed5ec11e75414bd1226",
+   "option_set_key": "21089779249fecb083641751baa8b1ece149b72e26f22784b0f01dfc867c4a84"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Unicode  é ǆ ﬁ test",
+   "options": [
+    "Ａ１",
+    "ǆ",
+    "ß",
+    "ﬁ"
+   ],
+   "correct_option": "ss"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Unicode é ǆ ﬁ test",
+   "options": {
+    "A": "Ａ１",
+    "B": "ǆ",
+    "C": "ß",
+    "D": "ﬁ"
+   },
+   "extra_options": [],
+   "correct_option": "C",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "needs_review",
+   "validation_issues": [
+    {
+     "severity": "warning",
+     "code": "answer_matched_by_text",
+     "message": "The answer was given as text and matched option C; please confirm"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "966ce42b06ed38ab22656468ca62a721e90ee775fddfbef126ef40af0d6687f9",
+   "text_key": "7b6e356f454c1b338a2ee6ab24d6fcf6c539fe4a47f3dfdc56aa5f72ff1b1763",
+   "option_set_key": "158df5568a4d1f55daee573430f1c602ee1cd2dc96ddc5b638c915990776374f"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Option dict lowercase",
+   "options": {
+    "a": "x1",
+    "b": "y1",
+    "c": "z1",
+    "d": "w1",
+    "e": "extra"
+   },
+   "answer": "a"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Option dict lowercase",
+   "options": {
+    "A": "x1",
+    "B": "y1",
+    "C": "z1",
+    "D": "w1"
+   },
+   "extra_options": [
+    "extra"
+   ],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "invalid",
+   "validation_issues": [
+    {
+     "severity": "error",
+     "code": "too_many_options",
+     "message": "More than four options were produced; Math Class tests need exactly four"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "fcc46b21fe0926837c888a847cc5245fc0683319f20e93f466e9778c419a2f03",
+   "text_key": "e099861abba2c2175bf52356004efc779d0f45a33e82b63958fc2945b4f8e2f6",
+   "option_set_key": "a64c51c31ed340b7974c4e4bddecf15391d84f63acb33443b8c0132c4e78ab58"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Option objects",
+   "options": [
+    {
+     "text": "x1"
+    },
+    {
+     "value": "y1"
+    },
+    {
+     "label": "A"
+    },
+    "w1"
+   ],
+   "answer": "A"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Option objects",
+   "options": {
+    "A": "x1",
+    "B": "y1",
+    "C": "",
+    "D": "w1"
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "invalid",
+   "validation_issues": [
+    {
+     "severity": "error",
+     "code": "missing_option_c",
+     "message": "Option C is empty or missing"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "06ae9f99e29fc2fc429ab3c2fa6de5babf465f80ba6c904feac83e2374a50eae",
+   "text_key": "5445e7f034e35441ddfc9b5e5ae7f90754413159f435e2734245f6bb47271479",
+   "option_set_key": "64a006d2069044e9a35de674d83aeac6d75c6c6822bcc59d417a6ea3952380d6"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Options wrong type",
+   "options": "abcd",
+   "answer": "A"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Options wrong type",
+   "options": {
+    "A": "",
+    "B": "",
+    "C": "",
+    "D": ""
+   },
+   "extra_options": [],
+   "correct_option": "A",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "invalid",
+   "validation_issues": [
+    {
+     "severity": "error",
+     "code": "options_not_a_list",
+     "message": "options must be a list of four option texts"
+    },
+    {
+     "severity": "error",
+     "code": "missing_option_a",
+     "message": "Option A is empty or missing"
+    },
+    {
+     "severity": "error",
+     "code": "missing_option_b",
+     "message": "Option B is empty or missing"
+    },
+    {
+     "severity": "error",
+     "code": "missing_option_c",
+     "message": "Option C is empty or missing"
+    },
+    {
+     "severity": "error",
+     "code": "missing_option_d",
+     "message": "Option D is empty or missing"
+    },
+    {
+     "severity": "error",
+     "code": "answer_points_to_empty_option",
+     "message": "The correct answer is A, but that option is empty"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "7c98691795eb94b940ae28ce7be625152b08572bfec386644bcf8b1d4f2a5512",
+   "text_key": "1cb3b3a91ef0e39466b904d763cdbdde1545eb6a0bb6c88978e74e0039e3f9a3",
+   "option_set_key": "7c98691795eb94b940ae28ce7be625152b08572bfec386644bcf8b1d4f2a5512"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Option label only",
+   "options": [
+    "A)",
+    "B. ",
+    "(C) real",
+    "D"
+   ],
+   "answer": "C"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Option label only",
+   "options": {
+    "A": "A)",
+    "B": "B.",
+    "C": "real",
+    "D": "D"
+   },
+   "extra_options": [],
+   "correct_option": "C",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [
+    "option_label_removed:3"
+   ],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "e008d290ffcbdea2a3b8f52bdc929e4d38f23f944e12b7f40515f5116308f0b7",
+   "text_key": "a94285c6d06e193ebe83e36cdb6882d2f19606551ba85e57117fa3fa42120bd9",
+   "option_set_key": "3d2440281b8540dd114f822771a3f4b3bb0804fe8ef33be58b6c353eb0507616"
+  }
+ },
+ {
+  "input": {
+   "text": "Alt keys question",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "answer": "Option C",
+   "solution": "sol"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Alt keys question",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "C",
+   "explanation": "sol",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "f2877dc5f40c4937f39d478bbc934caaf080adae4a20c7996fc51d188c37ffa3",
+   "text_key": "9bdf70165bbec8fcb5981daa0c2423b21ab5f24b300807625cc64b961f85f381",
+   "option_set_key": "f2877dc5f40c4937f39d478bbc934caaf080adae4a20c7996fc51d188c37ffa3"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Answer words",
+   "options": [
+    "a",
+    "b",
+    "c",
+    "d"
+   ],
+   "answer": "Answer: (d)."
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Answer words",
+   "options": {
+    "A": "a",
+    "B": "b",
+    "C": "c",
+    "D": "d"
+   },
+   "extra_options": [],
+   "correct_option": "D",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "valid",
+   "validation_issues": [
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "dd0e7a970311900687a7370eaffc3e431535f1235c3b59b9818099ed06435c8c",
+   "text_key": "6c1387bd4a296cdb4093e23063ec1e3a2394900c329fe94def7b441cfe98dae0",
+   "option_set_key": "dd0e7a970311900687a7370eaffc3e431535f1235c3b59b9818099ed06435c8c"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Answer text match",
+   "options": [
+    "alpha",
+    "beta",
+    "gamma",
+    "delta"
+   ],
+   "answer": "Gamma"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Answer text match",
+   "options": {
+    "A": "alpha",
+    "B": "beta",
+    "C": "gamma",
+    "D": "delta"
+   },
+   "extra_options": [],
+   "correct_option": "C",
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "unknown",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "answer_set",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "needs_review",
+   "validation_issues": [
+    {
+     "severity": "warning",
+     "code": "answer_matched_by_text",
+     "message": "The answer was given as text and matched option C; please confirm"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "4e7d79da1b5768eb7d2d4ba41fa45a008ccdd4432058faf3f81afd9abb3bc5fe",
+   "text_key": "c9d0876df671087eac61ae956adc84f72578f9df53c8dd0d6b5972457158c912",
+   "option_set_key": "6e8afdf21bdf567881d69de18091bc96f7029d407f11bed393464a69529c80e9"
+  }
+ },
+ {
+  "input": {
+   "question_text": "Answer text match 2",
+   "options": [
+    "alpha",
+    "beta",
+    "gamma",
+    "gamma "
+   ],
+   "answer": "gamma"
+  },
+  "expected": {
+   "index": 0,
+   "question_text": "Answer text match 2",
+   "options": {
+    "A": "alpha",
+    "B": "beta",
+    "C": "gamma",
+    "D": "gamma"
+   },
+   "extra_options": [],
+   "correct_option": null,
+   "explanation": "",
+   "subject": null,
+   "topic": null,
+   "difficulty": "unknown",
+   "language": "en",
+   "requires_image": false,
+   "image_requirement_note": null,
+   "teacher_image": null,
+   "source_figure_refs": [],
+   "source": {
+    "file_name": null,
+    "page_number": null,
+    "region": null
+   },
+   "confidence": null,
+   "flags": [],
+   "answer_verified": false,
+   "source_answer": null,
+   "source_answer_found": false,
+   "answer_source": "none",
+   "answer_match_status": "none",
+   "verification_method": "none",
+   "verification_confidence": null,
+   "verification_issues": [],
+   "answer_status": "no_source_answer",
+   "origin": null,
+   "ai_provider": null,
+   "ai_model": null,
+   "ai_level": null,
+   "original_text": null,
+   "source_solution": null,
+   "extraction_method": null,
+   "metadata_source": null,
+   "ocr_confidence": null,
+   "source_number": null,
+   "chunk_index": null,
+   "teacher_reviewed": false,
+   "normalizations": [],
+   "validation_status": "invalid",
+   "validation_issues": [
+    {
+     "severity": "warning",
+     "code": "duplicate_options",
+     "message": "Options C and D are the same"
+    },
+    {
+     "severity": "error",
+     "code": "invalid_answer_reference",
+     "message": "The correct answer does not point to option A, B, C or D"
+    },
+    {
+     "severity": "info",
+     "code": "missing_source_page",
+     "message": "No source page number is recorded"
+    }
+   ],
+   "content_key": "cd557e22683e198d34fecd6e1e6bddc7929c2e1a597b28850a255dcd8f0b5294",
+   "text_key": "222b2bfd7761ade2affacb6c1f90b3249b0bfcea4764a4b184cc1a66a6187866",
+   "option_set_key": "cd557e22683e198d34fecd6e1e6bddc7929c2e1a597b28850a255dcd8f0b5294"
+  }
+ },
+ {
+  "input": "not an object",
+  "expected": {
+   "index": 0,
+   "validation_status": "invalid",
+   "validation_issues": [
+    {
+     "severity": "error",
+     "code": "not_an_object",
+     "message": "question entry is not an object"
+    }
+   ],
+   "question_text": "",
+   "options": {
+    "A": "",
+    "B": "",
+    "C": "",
+    "D": ""
+   },
+   "correct_option": null
+  }
+ },
+ {
+  "input": [
+   1,
+   2
+  ],
+  "expected": {
+   "index": 0,
+   "validation_status": "invalid",
+   "validation_issues": [
+    {
+     "severity": "error",
+     "code": "not_an_object",
+     "message": "question entry is not an object"
+    }
+   ],
+   "question_text": "",
+   "options": {
+    "A": "",
+    "B": "",
+    "C": "",
+    "D": ""
+   },
+   "correct_option": null
+  }
+ }
+]

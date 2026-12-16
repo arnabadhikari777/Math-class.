@@ -17,7 +17,7 @@
       <span class="badge {{ 'badge-info' if r.status=='new' else ('badge-success' if r.status=='replied' else 'badge-danger') }}">{{ r.status }}</span>
       <div class="text-muted" style="font-size:.85rem">
         {{ r.email or '' }} {% if r.mobile %}· {{ r.mobile }}{% endif %}
-        · {{ r.created_at[:16].replace('T',' ') }}
+        · {{ r.created_at|ist }}
       </div>
     </div>
   </div>

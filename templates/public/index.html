@@ -28,7 +28,7 @@
   <div class="announce">
     <strong>{{ a.title }}</strong>
     <div class="text-muted" style="font-size:.9rem;white-space:pre-wrap">{{ a.content }}</div>
-    <div class="text-muted" style="font-size:.78rem;margin-top:.3rem">{{ a.created_at[:16].replace('T',' ') }}</div>
+    <div class="text-muted" style="font-size:.78rem;margin-top:.3rem">{{ a.created_at|ist }}</div>
   </div>
   {% endfor %}
 </div>

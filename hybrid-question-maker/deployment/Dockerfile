@@ -1,69 +1,71 @@
-# syntax=docker/dockerfile:1
-# Hybrid Question Maker - backend image for Render (Go orchestrator + Python engines + C++ engines).
-# Build context: hybrid-question-maker/   (render.yaml sets dockerContext / dockerfilePath accordingly)
-#   docker build -f deployment/Dockerfile -t hqm-backend .
-# Base: Ubuntu 24.04 - the versions the engines were developed against (OpenCV 4.6, Tesseract 5.3, Go 1.22, Python 3.12).
+# Hybrid Question Maker 2.0 - backend image: the Go orchestrator plus its four engines (Python, Rust, C++, Java).
+# Build context: the hybrid-question-maker/ folder (see /render.yaml: dockerContext).
+#
+#   stage go     -> /out/hqm-orchestrator           (static binary)
+#   stage rust   -> hqm-answer-verification-rust
+#   stage cpp    -> hqm_answer_verification_cpp
+#   stage java   -> build/classes
+#   runtime      -> python3 + a headless JRE; everything laid out exactly where the engine.json manifests expect it
+#
+# The Assembly module is NOT part of the image (not linked into anything in Phase 1).
 
-# ---------------------------------------------------------------- build stage
-FROM ubuntu:24.04 AS build
-ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates git golang-go cmake g++ make pkg-config \
-      libopencv-dev libtesseract-dev libleptonica-dev \
-    && rm -rf /var/lib/apt/lists/*
+# ---------------------------------------------------------------- Go orchestrator
+FROM golang:1.22-bookworm AS go
 WORKDIR /src
+COPY backend/go-orchestrator/go.mod backend/go-orchestrator/go.sum ./
+RUN go mod download
+COPY backend/go-orchestrator/ ./
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/hqm-orchestrator ./cmd/hqm-orchestrator
 
-# C++ engines (OpenCV, Tesseract C++ API + Leptonica)
-COPY engines/cpp ./engines/cpp
-RUN set -eux; for e in image-processing ocr-engine; do \
-      cmake -S engines/cpp/$e -B engines/cpp/$e/build -DCMAKE_BUILD_TYPE=Release; \
-      cmake --build engines/cpp/$e/build --parallel "$(nproc)" --target "$(echo $e | tr - _)"; \
-    done
+# ---------------------------------------------------------------- Rust engine
+FROM rust:1.82-slim-bookworm AS rust
+WORKDIR /src
+COPY engines/rust/answer-verification/ ./
+RUN cargo build --release --locked
 
-# Go orchestrator (official MongoDB Go driver).
-# `go mod tidy` ALWAYS runs here: it downloads the modules and (re)writes go.mod/go.sum with hashes verified against
-# sum.golang.org. A committed go.sum is therefore optional - and a stale or wrong one can no longer break the build.
-# GOTOOLCHAIN=local: never download another Go toolchain during the build (Ubuntu 24.04 ships Go 1.22).
-COPY engines/go ./engines/go
-WORKDIR /src/engines/go/backend-orchestrator
-ENV GOTOOLCHAIN=local
-RUN set -eux; go mod tidy; \
-    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/orchestrator ./cmd/orchestrator
+# ---------------------------------------------------------------- C++ engine
+FROM debian:bookworm-slim AS cpp
+RUN apt-get update && apt-get install -y --no-install-recommends g++ cmake make && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY engines/cpp/answer-verification/ ./
+# the shared verification test vectors (ctest runs them; CMake looks for them at ../../../shared from the source directory)
+COPY shared/contracts/verification-vectors.json /shared/contracts/verification-vectors.json
+RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel && ctest --test-dir build --output-on-failure
 
-# ---------------------------------------------------------------- runtime stage
-FROM ubuntu:24.04 AS runtime
-ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates python3 python3-venv \
-      libopencv-core406t64 libopencv-imgproc406t64 libopencv-imgcodecs406t64 libopencv-photo406t64 \
-      libtesseract5 liblept5 libgomp1 \
-      tesseract-ocr-eng tesseract-ocr-ben tesseract-ocr-osd \
-    && rm -rf /var/lib/apt/lists/*
+# ---------------------------------------------------------------- Java engine
+FROM eclipse-temurin:17-jdk-jammy AS java
+WORKDIR /src
+COPY engines/java/question-export/ ./
+RUN ./build.sh
 
-# Python engines in an isolated virtualenv (pinned requirements per engine)
-COPY engines/python /app/engines/python
-RUN set -eux; python3 -m venv /opt/venv; \
-    /opt/venv/bin/pip install --no-cache-dir --upgrade pip; \
-    for r in /app/engines/python/*/requirements.txt; do /opt/venv/bin/pip install --no-cache-dir -r "$r"; done
-
-# C++ engine binaries keep the relative path the manifests expect (./build/<binary>)
-COPY --from=build /src/engines/cpp/image-processing/engine.json /app/engines/cpp/image-processing/engine.json
-COPY --from=build /src/engines/cpp/image-processing/build/image_processing /app/engines/cpp/image-processing/build/image_processing
-COPY --from=build /src/engines/cpp/ocr-engine/engine.json /app/engines/cpp/ocr-engine/engine.json
-COPY --from=build /src/engines/cpp/ocr-engine/build/ocr_engine /app/engines/cpp/ocr-engine/build/ocr_engine
-COPY --from=build /out/orchestrator /app/bin/orchestrator
-COPY shared/contracts /app/shared/contracts
-COPY deployment/verify-install.sh /app/deployment/verify-install.sh
-
-# The build FAILS here if a compiler-built binary, OCR language, Python dependency or native library is missing.
-ENV PATH=/opt/venv/bin:$PATH HYBRID_ENGINES_DIR=/app/engines HYBRID_WORK_DIR=/data/work HYBRID_ENV=production PORT=8080
-RUN chmod +x /app/deployment/verify-install.sh && /app/deployment/verify-install.sh
-
-RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin hqm \
-    && mkdir -p /data/work && chown -R hqm:hqm /data
-USER hqm
+# ---------------------------------------------------------------- runtime
+FROM python:3.12-slim-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends openjdk-17-jre-headless ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --create-home hqm
 WORKDIR /app
+
+COPY --from=go   /out/hqm-orchestrator                                   /app/backend/hqm-orchestrator
+COPY shared/contracts/                                                   /app/shared/contracts/
+
+COPY engines/python/gemini-engine/engine.json                            /app/engines/python/gemini-engine/engine.json
+COPY engines/python/gemini-engine/src/                                   /app/engines/python/gemini-engine/src/
+
+COPY engines/rust/answer-verification/engine.json                        /app/engines/rust/answer-verification/engine.json
+COPY --from=rust /src/target/release/hqm-answer-verification-rust       /app/engines/rust/answer-verification/target/release/hqm-answer-verification-rust
+
+COPY engines/cpp/answer-verification/engine.json                         /app/engines/cpp/answer-verification/engine.json
+COPY --from=cpp  /src/build/hqm_answer_verification_cpp                  /app/engines/cpp/answer-verification/build/hqm_answer_verification_cpp
+
+COPY engines/java/question-export/engine.json                            /app/engines/java/question-export/engine.json
+COPY --from=java /src/build/classes/                                     /app/engines/java/question-export/build/classes/
+
+ENV HYBRID_ENV=production \
+    HYBRID_ENGINES_DIR=/app/engines \
+    PYTHONDONTWRITEBYTECODE=1
+USER hqm
 EXPOSE 8080
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD python3 -c "import os,urllib.request;urllib.request.urlopen('http://127.0.0.1:%s/api/v1/health' % os.environ.get('PORT','8080'), timeout=3)" || exit 1
-CMD ["/app/bin/orchestrator", "serve"]
+# Liveness only (the Render health check uses /api/v1/health too); readiness is /api/v1/health/ready
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+  CMD python3 -c "import os,urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('PORT','8080')+'/api/v1/health',timeout=4).status==200 else 1)"
+CMD ["/app/backend/hqm-orchestrator", "serve"]

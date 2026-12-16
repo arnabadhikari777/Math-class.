@@ -192,7 +192,7 @@
     if (av) av.addEventListener("change", function () {
         var f = av.files && av.files[0];
         if (!f) return;
-        if (f.size > 10 * 1024 * 1024) { toast("error", "The picture must be smaller than 10 MB."); av.value = ""; return; }
+        if (f.size > 3 * 1024 * 1024) { toast("error", "The picture must be smaller than 3 MB."); av.value = ""; return; }
         av.form.submit();
     });
 

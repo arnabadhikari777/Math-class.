@@ -13,6 +13,8 @@ from backend.services.activity_service import log_activity
 from backend.utils.validators import normalize_mobile
 
 
+from backend.utils.timeutil import now_ist, now_ist_iso
+
 @app.route("/")
 def index():
     # Persistent login: send returning users straight to their dashboard
@@ -62,7 +64,7 @@ def contact():
                 """INSERT INTO contact_requests
                    (name, email, mobile, subject, message, student_id, status, created_at)
                    VALUES (?,?,?,?,?,?,'new',?)""",
-                (name, email, mobile, subject, message, sid, datetime.now().isoformat())
+                (name, email, mobile, subject, message, sid, now_ist_iso())
             )
             conn.commit()
         log_activity("public", "contact_request", f"from {name}")

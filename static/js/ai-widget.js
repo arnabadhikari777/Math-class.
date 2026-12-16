@@ -34,52 +34,11 @@
         } catch (e) {}
     }
 
-    // The widget's own buttons use inline SVG, so they still show when the icon font could not be downloaded
-    // (slow or blocked mobile data). Anything not listed here falls back to the Font Awesome class.
-    var SVG_NS = "http://www.w3.org/2000/svg";
-    var SVG = {
-        robot: ["M7 8h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3z", "M12 8V5", "M2 13v3", "M22 13v3"],
-        "clock-rotate-left": ["M3 12a9 9 0 1 0 3-6.7", "M3 4v5h5", "M12 7v5l3 2"],
-        plus: ["M12 5v14", "M5 12h14"],
-        minus: ["M5 12h14"],
-        xmark: ["M6 6l12 12", "M18 6L6 18"],
-        "arrow-left": ["M19 12H5", "M11 6l-6 6 6 6"],
-        "chevron-up": ["M6 15l6-6 6 6"],
-        pen: ["M4 20h4L19 9l-4-4L4 16v4z"],
-        trash: ["M5 7h14", "M10 11v6", "M14 11v6", "M6 7l1 13h10l1-13", "M9 7V4h6v3"],
-        "paper-plane": ["M22 2L11 13", "M22 2l-7 20-4-9-9-4 20-7z"],
-        "comment-dots": ["M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z", "M8.5 12h.01", "M12 12h.01", "M15.5 12h.01"]
-    };
     function icon(name) {
-        var paths = SVG[name];
-        if (!paths) {
-            var i = document.createElement("i");
-            i.className = "fa-solid fa-" + name;
-            i.setAttribute("aria-hidden", "true");
-            return i;
-        }
-        var svg = document.createElementNS(SVG_NS, "svg");
-        svg.setAttribute("viewBox", "0 0 24 24");
-        svg.setAttribute("width", "20");
-        svg.setAttribute("height", "20");
-        svg.setAttribute("fill", "none");
-        svg.setAttribute("stroke", "currentColor");
-        svg.setAttribute("stroke-width", name === "comment-dots" ? "2.4" : "2");
-        svg.setAttribute("stroke-linecap", "round");
-        svg.setAttribute("stroke-linejoin", "round");
-        svg.setAttribute("aria-hidden", "true");
-        svg.setAttribute("focusable", "false");
-        svg.setAttribute("class", "aiw-svg");
-        paths.forEach(function (d) {
-            var path = document.createElementNS(SVG_NS, "path");
-            path.setAttribute("d", d);
-            svg.appendChild(path);
-        });
-        return svg;
-    }
-    function setIcon(btn, name) {
-        while (btn.firstChild) btn.removeChild(btn.firstChild);
-        btn.appendChild(icon(name));
+        var i = document.createElement("i");
+        i.className = "fa-solid fa-" + name;
+        i.setAttribute("aria-hidden", "true");
+        return i;
     }
 
     function el(tag, cls, text) {
@@ -382,38 +341,28 @@
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", "AI assistant");
     var head = el("div", "aiw-head");
-    var ident = el("div", "aiw-id");
-    var avatar = el("span", "aiw-avatar");
-    avatar.appendChild(icon("robot"));
-    var titles = el("div", "aiw-titles");
-    var titleEl = el("strong", "aiw-title", "AI Assistant");
-    var modelSel = el("select", "aiw-model");
-    modelSel.setAttribute("aria-label", "Choose which AI answers");
-    var subtitle = el("span", "aiw-sub", "Maths helper");
-    titles.appendChild(titleEl);
-    titles.appendChild(modelSel);
-    titles.appendChild(subtitle);
-    ident.appendChild(avatar);
-    ident.appendChild(titles);
-    var actions = el("div", "aiw-actions");
-    function ibtn(name, label) {
-        var b = el("button", "aiw-ib");
-        b.type = "button";
-        b.title = label;
-        b.setAttribute("aria-label", label);
-        b.appendChild(icon(name));
-        return b;
-    }
-    var histBtn = ibtn("clock-rotate-left", "Chat history");
-    var newBtn = ibtn("plus", "New chat");
-    var minBtn = ibtn("minus", "Minimize");
-    var closeBtn = ibtn("xmark", "Close");
-    actions.appendChild(histBtn);
-    actions.appendChild(newBtn);
-    actions.appendChild(minBtn);
-    actions.appendChild(closeBtn);
-    head.appendChild(ident);
-    head.appendChild(actions);
+    head.appendChild(el("b", null, "AI Assistant"));
+    var histBtn = el("button", null, "History");
+    histBtn.type = "button";
+    var newBtn = el("button", null, "New chat");
+    newBtn.type = "button";
+    var minBtn = el("button", "aiw-min");
+    minBtn.appendChild(icon("minus"));
+    minBtn.type = "button";
+    minBtn.setAttribute("aria-label", "Minimize");
+    var closeBtn = el("button", null);
+    closeBtn.appendChild(icon("xmark"));
+    closeBtn.type = "button";
+    closeBtn.setAttribute("aria-label", "Close");
+    head.appendChild(histBtn);
+    head.appendChild(newBtn);
+    head.appendChild(minBtn);
+    head.appendChild(closeBtn);
+    var note = el(
+        "div",
+        "aiw-note",
+        "Your teacher can review these chats. Don\u2019t share passwords or private details."
+    );
     var testBar = el(
         "div",
         "aiw-test",
@@ -425,6 +374,8 @@
     doubtBtn.type = "button";
     doubtBar.appendChild(doubtLbl);
     doubtBar.appendChild(doubtBtn);
+    var picker = el("div", "aiw-pick");
+    picker.style.display = "none";
     var offBar = el(
         "div",
         "aiw-test",
@@ -434,47 +385,20 @@
     log.setAttribute("aria-live", "polite");
     var hist = el("div", "aiw-hist");
     hist.style.display = "none";
-    var histSearch = el("input", "aiw-hsearch");
-    histSearch.type = "search";
-    histSearch.placeholder = "Search my chats";
-    histSearch.maxLength = 80;
-    histSearch.setAttribute("aria-label", "Search my chats");
-    var histList = el("div", "aiw-hlist");
-    var histSeq = 0;
-    hist.appendChild(histSearch);
-    hist.appendChild(histList);
     var form = el("form", "aiw-form");
     var input = el("textarea");
     input.rows = 1;
     input.maxLength = 2000;
-    input.placeholder = "Ask a question…";
+    input.placeholder = "Ask a maths question…";
     input.setAttribute("aria-label", "Message");
-    input.setAttribute("enterkeyhint", "send");
-    var send = el("button", "aiw-send");
+    var send = el("button", null, "Send");
     send.type = "submit";
-    send.setAttribute("aria-label", "Send message");
-    send.appendChild(icon("paper-plane"));
-    var mathBtn = el("button", "aiw-mathbtn", "\u03a3");
-    mathBtn.type = "button";
-    mathBtn.title = "Maths symbols and equations (Alt+M)";
-    mathBtn.setAttribute("aria-label", "Open the equation editor");
     form.appendChild(input);
-    form.appendChild(mathBtn);
     form.appendChild(send);
-    mathBtn.addEventListener("mousedown", function (e) {
-        e.preventDefault();
-    });
-    mathBtn.addEventListener("click", function () {
-        if (window.AMCMath) window.AMCMath.openFor(input);
-    });
-    input.addEventListener("keydown", function (e) {
-        if (e.altKey && !e.ctrlKey && (e.key === "m" || e.key === "M" || e.code === "KeyM")) {
-            e.preventDefault();
-            if (window.AMCMath) window.AMCMath.openFor(input);
-        }
-    });
     panel.appendChild(head);
+    panel.appendChild(picker);
     panel.appendChild(doubtBar);
+    panel.appendChild(note);
     panel.appendChild(testBar);
     panel.appendChild(offBar);
     panel.appendChild(log);
@@ -486,31 +410,6 @@
     function scrollDown() {
         log.scrollTop = log.scrollHeight;
     }
-    function growInput() {
-        input.style.height = "auto";
-        input.style.height = Math.min(input.scrollHeight, 112) + "px";
-    }
-    input.addEventListener("input", growInput);
-    // tap any equation in the conversation to edit it and add the result to your message
-    log.addEventListener("click", function (e) {
-        var m = e.target.closest ? e.target.closest(".aiw-math") : null;
-        if (!m || !window.AMCMath || !window.AMCMathLib) return;
-        var tex = m.getAttribute("data-tex");
-        if (!tex) return;
-        window.AMCMath.open({
-            tex: tex,
-            display: m.classList.contains("aiw-math-d"),
-            title: "Use this equation",
-            insertLabel: "Add to message",
-            onInsert: function (t, d) {
-                var w = window.AMCMathLib.wrapEquation(t, d);
-                var pos = input.selectionStart == null ? input.value.length : input.selectionStart;
-                input.value = (input.value.slice(0, pos) + w + input.value.slice(input.selectionEnd || pos)).slice(0, input.maxLength);
-                input.focus();
-                input.dispatchEvent(new Event("input", { bubbles: true }));
-            }
-        });
-    });
     // ---- typewriter: reveals an already-rendered message grapheme by grapheme ----
     var activeTw = null;
     function finishTyping() {
@@ -687,29 +586,31 @@
         return "";
     }
     function renderPicker() {
-        modelSel.textContent = "";
+        picker.textContent = "";
         if (choices.length < 2) {
-            modelSel.style.display = "none";
-            subtitle.style.display = "";
-            subtitle.textContent = choices.length ? choices[0].label : "Maths helper";
+            picker.style.display = "none";
             return;
         }
-        subtitle.style.display = "none";
-        modelSel.style.display = "";
+        picker.style.display = "flex";
+        picker.appendChild(el("span", "aiw-pick-t", "Answer by:"));
         choices.forEach(function (c) {
-            var o = el("option", null, c.label);
-            o.value = c.id;
-            modelSel.appendChild(o);
+            var b = el(
+                "button",
+                "aiw-chip" + (c.id === chosen ? " on" : ""),
+                c.label
+            );
+            b.type = "button";
+            b.setAttribute("aria-pressed", c.id === chosen ? "true" : "false");
+            b.addEventListener("click", function () {
+                chosen = c.id;
+                try {
+                    sessionStorage.setItem(AI_KEY, chosen);
+                } catch (e) {}
+                renderPicker();
+            });
+            picker.appendChild(b);
         });
-        modelSel.value = chosen;
     }
-    modelSel.addEventListener("change", function () {
-        chosen = modelSel.value;
-        try {
-            sessionStorage.setItem(AI_KEY, chosen);
-        } catch (e) {}
-    });
-    var defaultChoice = null;
     function setChoices(list) {
         choices = list || [];
         var saved = null;
@@ -724,9 +625,7 @@
                 ? chosen
                 : ids.indexOf(saved) !== -1
                   ? saved
-                  : ids.indexOf(defaultChoice) !== -1
-                    ? defaultChoice
-                    : ids[0] || null;
+                  : ids[0] || null;
         renderPicker();
     }
     function clearErr() {
@@ -822,14 +721,13 @@
         input.disabled = v || busy;
         input.placeholder = v
             ? "AI is not available right now"
-            : "Ask a question…";
+            : "Ask a maths question…";
     }
     function refreshStatus() {
         api("/status")
             .then(function (res) {
                 if (res.status !== 200 || !res.body || !res.body.ok) return;
                 testBar.classList.toggle("on", !!res.body.data.test_mode);
-                defaultChoice = res.body.data.default_choice || null;
                 setChoices(res.body.data.choices);
                 setOff(
                     !res.body.data.enabled || !!res.body.data.viewing_as_teacher
@@ -943,7 +841,6 @@
         if (!isRetry) {
             addMsg("user", text);
             input.value = "";
-            growInput();
         }
         setBusy(true);
         var typing = el("div", "aiw-typing", "Thinking…");
@@ -1021,12 +918,10 @@
     var histOpen = false;
     function showHistory(v) {
         histOpen = v;
-        hist.style.display = v ? "flex" : "none";
+        hist.style.display = v ? "block" : "none";
         log.style.display = v ? "none" : "";
         form.style.display = v ? "none" : "";
-        setIcon(histBtn, v ? "arrow-left" : "clock-rotate-left");
-        histBtn.setAttribute("aria-label", v ? "Back to chat" : "Chat history");
-        histBtn.title = v ? "Back to chat" : "Chat history";
+        histBtn.textContent = v ? "Back" : "History";
     }
     function openConversation(id) {
         api("/conversations/" + encodeURIComponent(id) + "/messages")
@@ -1042,167 +937,104 @@
                     showHistory(false);
                     scrollDown();
                 } else {
-                    histMsg("Could not open that chat. Please try again.");
+                    hist.appendChild(
+                        el(
+                            "div",
+                            "aiw-hist-empty",
+                            "Could not open that chat. Please try again."
+                        )
+                    );
                 }
             })
             .catch(function () {
-                histMsg("No connection. Check your internet.");
+                hist.appendChild(
+                    el(
+                        "div",
+                        "aiw-hist-empty",
+                        "No connection. Check your internet."
+                    )
+                );
             });
-    }
-    function histMsg(text) {
-        var n = el("div", "aiw-hist-empty", text);
-        histList.appendChild(n);
-        return n;
-    }
-    function askConfirm(opts) {
-        return window.AMC && window.AMC.confirm
-            ? window.AMC.confirm(opts)
-            : Promise.resolve(window.confirm(opts.message));
-    }
-    function notify(kind, text) {
-        if (window.AMC && window.AMC.toast) window.AMC.toast(kind, text);
-        else histMsg(text);
-    }
-    function startNewChat() {
-        finishTyping();
-        conversationId = null;
-        storeSet(null);
-        setDoubt(null);
-        log.textContent = "";
-        greet();
-    }
-    function renameChat(c, row, titleEl) {
-        var field = el("input", "aiw-rename");
-        field.type = "text";
-        field.maxLength = 80;
-        field.value = c.title || "";
-        field.setAttribute("aria-label", "Chat name");
-        titleEl.replaceWith(field);
-        field.focus();
-        field.select();
-        var done = false;
-        function finish(save) {
-            if (done) return;
-            done = true;
-            var name = field.value.replace(/\s+/g, " ").trim();
-            if (!save || !name || name === c.title) {
-                field.replaceWith(titleEl);
-                return;
-            }
-            api("/conversations/" + c.id + "/rename", { method: "POST", body: JSON.stringify({ title: name }) }).then(function (res) {
-                if (res.status === 200 && res.body && res.body.ok) {
-                    c.title = res.body.data.title;
-                    titleEl.textContent = c.title;
-                } else notify("error", errText(res));
-                field.replaceWith(titleEl);
-            });
-        }
-        field.addEventListener("keydown", function (e) {
-            if (e.key === "Enter") {
-                e.preventDefault();
-                finish(true);
-            } else if (e.key === "Escape") {
-                e.stopPropagation();
-                finish(false);
-            }
-        });
-        field.addEventListener("blur", function () {
-            finish(true);
-        });
-    }
-    function deleteChat(c, row) {
-        askConfirm({
-            title: "Delete this chat?",
-            message: "It will be removed from your history and the AI will no longer use it.",
-            confirmText: "Delete",
-            danger: true
-        }).then(function (yes) {
-            if (!yes) return;
-            api("/conversations/" + c.id + "/delete", { method: "POST", body: "{}" }).then(function (res) {
-                if (res.status === 200 && res.body && res.body.ok) {
-                    row.remove();
-                    if (c.id === conversationId) startNewChat();
-                    if (!histList.querySelector(".aiw-hrow")) histMsg("No chats yet. Ask your first question!");
-                } else notify("error", errText(res));
-            });
-        });
-    }
-    function histRow(c) {
-        var row = el("div", "aiw-hrow" + (c.id === conversationId ? " on" : ""));
-        var main = el("button", "aiw-hist-item");
-        main.type = "button";
-        var title = el("span", "aiw-hist-title", c.title || "(untitled)");
-        main.appendChild(title);
-        main.appendChild(el("small", null, (c.updated_at || c.created_at || "").slice(0, 16)));
-        main.addEventListener("click", function () {
-            if (!busy) openConversation(c.id);
-        });
-        var rn = ibtn("pen", "Rename chat");
-        rn.classList.add("aiw-rowbtn");
-        rn.addEventListener("click", function () {
-            renameChat(c, row, row.querySelector(".aiw-hist-title") || title);
-        });
-        row.appendChild(main);
-        row.appendChild(rn);
-        if (!c.doubt_id) {
-            var dl = ibtn("trash", "Delete chat");
-            dl.classList.add("aiw-rowbtn", "danger");
-            dl.addEventListener("click", function () {
-                deleteChat(c, row);
-            });
-            row.appendChild(dl);
-        }
-        return row;
     }
     function loadHistoryList(page) {
-        if (page === 1) histList.textContent = "";
-        var old = histList.querySelector(".aiw-hist-more");
+        if (page === 1) {
+            hist.textContent = "";
+            hist.appendChild(el("div", "aiw-hist-t", "My previous chats"));
+        }
+        var old = hist.querySelector(".aiw-hist-more");
         if (old) old.remove();
-        var q = histSearch.value.trim();
-        var seq = ++histSeq;
-        api("/conversations?page=" + page + "&per_page=20" + (q ? "&q=" + encodeURIComponent(q) : ""))
+        api("/conversations?page=" + page + "&per_page=20")
             .then(function (res) {
-                if (seq !== histSeq) return;
                 if (!(res.status === 200 && res.body && res.body.ok)) {
-                    histMsg("Could not load your chats.");
+                    hist.appendChild(
+                        el(
+                            "div",
+                            "aiw-hist-empty",
+                            "Could not load your chats."
+                        )
+                    );
                     return;
                 }
                 var list = res.body.data || [],
                     meta = res.body.meta || {};
                 if (page === 1 && !list.length) {
-                    histMsg(q ? "No chats match \u201c" + q + "\u201d." : "No chats yet. Ask your first question!");
+                    hist.appendChild(
+                        el(
+                            "div",
+                            "aiw-hist-empty",
+                            "No chats yet. Ask your first question!"
+                        )
+                    );
                     return;
                 }
                 list.forEach(function (c) {
-                    histList.appendChild(histRow(c));
+                    var b = el("button", "aiw-hist-item");
+                    b.type = "button";
+                    b.appendChild(
+                        el("span", "aiw-hist-title", c.title || "(untitled)")
+                    );
+                    b.appendChild(
+                        el(
+                            "small",
+                            null,
+                            (c.updated_at || c.created_at || "").slice(0, 16)
+                        )
+                    );
+                    if (c.id === conversationId) b.classList.add("on");
+                    b.addEventListener("click", function () {
+                        if (!busy) openConversation(c.id);
+                    });
+                    hist.appendChild(b);
                 });
                 if (meta.page && meta.pages && meta.page < meta.pages) {
-                    var more = el("button", "aiw-hist-more", "Show older chats");
+                    var more = el(
+                        "button",
+                        "aiw-hist-more",
+                        "Show older chats"
+                    );
                     more.type = "button";
                     more.addEventListener("click", function () {
                         loadHistoryList(meta.page + 1);
                     });
-                    histList.appendChild(more);
+                    hist.appendChild(more);
                 }
             })
             .catch(function () {
-                if (seq === histSeq) histMsg("No connection. Check your internet.");
+                hist.appendChild(
+                    el(
+                        "div",
+                        "aiw-hist-empty",
+                        "No connection. Check your internet."
+                    )
+                );
             });
     }
-    var searchTimer = null;
-    histSearch.addEventListener("input", function () {
-        clearTimeout(searchTimer);
-        searchTimer = setTimeout(function () {
-            loadHistoryList(1);
-        }, 250);
-    });
     histBtn.addEventListener("click", function () {
         if (histOpen) {
             showHistory(false);
             return;
         }
         showHistory(true);
-        histSearch.value = "";
         loadHistoryList(1);
     });
 
@@ -1226,7 +1058,7 @@
     function setMinimized(on) {
         panel.classList.toggle("min", !!on);
         minBtn.setAttribute("aria-label", on ? "Restore" : "Minimize");
-        setIcon(minBtn, on ? "chevron-up" : "minus");
+        minBtn.firstChild.className = "fa-solid fa-" + (on ? "chevron-up" : "minus");
         reserveSpace();
         if (!on) {
             log.scrollTop = log.scrollHeight;
@@ -1234,7 +1066,6 @@
         }
     }
     function open() {
-        syncViewport();
         panel.classList.add("open");
         setMinimized(false);
         fab.setAttribute("aria-expanded", "true");
@@ -1261,25 +1092,11 @@
     });
     head.addEventListener("click", function (e) {
         // tapping the bar of a minimized chat restores it
-        if (panel.classList.contains("min") && e.target.closest && e.target.closest(".aiw-id")) {
+        if (panel.classList.contains("min") && e.target === head.querySelector("b")) {
             setMinimized(false);
         }
     });
-    // soft keyboard: keep the whole panel (and the input) inside the part of the screen that is still visible
-    function syncViewport() {
-        var vv = window.visualViewport;
-        if (!vv) return;
-        var kb = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-        panel.style.setProperty("--aiw-kb", Math.round(kb) + "px");
-        panel.style.setProperty("--aiw-vh", Math.round(vv.height) + "px");
-        if (panel.classList.contains("open") && kb > 0) scrollDown();
-    }
-    if (window.visualViewport) {
-        window.visualViewport.addEventListener("resize", syncViewport);
-        window.visualViewport.addEventListener("scroll", syncViewport);
-    }
     window.addEventListener("resize", function () {
-        syncViewport();
         if (panel.classList.contains("open")) reserveSpace();
     });
     fab.addEventListener("click", function () {
@@ -1288,9 +1105,13 @@
     closeBtn.addEventListener("click", close);
     newBtn.addEventListener("click", function () {
         if (busy) return;
-        startNewChat();
+        finishTyping();
+        conversationId = null;
+        storeSet(null);
+        setDoubt(null);
+        log.textContent = "";
+        greet();
         showHistory(false);
-        input.focus();
     });
     form.addEventListener("submit", function (e) {
         e.preventDefault();

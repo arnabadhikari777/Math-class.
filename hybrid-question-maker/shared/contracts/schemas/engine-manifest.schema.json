@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hqm.invalid/contracts/engine-manifest.schema.json",
+  "title": "engine.json - how the Go Engine Manager finds, starts and talks to one engine",
+  "type": "object",
+  "required": [
+    "name",
+    "version",
+    "language",
+    "kind",
+    "protocol_version",
+    "operations",
+    "command"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{1,40}$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([-+][A-Za-z0-9.]+)?$"
+    },
+    "language": {
+      "enum": [
+        "python",
+        "rust",
+        "cpp",
+        "java"
+      ]
+    },
+    "kind": {
+      "enum": [
+        "ai",
+        "verification",
+        "utility"
+      ]
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "protocol_version": {
+      "const": "2"
+    },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
+      }
+    },
+    "command": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 300
+      }
+    },
+    "env": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "env_passthrough": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "pattern": "^([A-Z][A-Z0-9_]{1,63}|[A-Z][A-Z0-9_]{7,62}\\*)$"
+      }
+    },
+    "startup_timeout_ms": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 120000
+    },
+    "request_timeout_ms": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 600000,
+      "description": "Upper bound for one request. Phase 1 engines handle one request at a time (the Go Engine Manager serialises calls)."
+    }
+  },
+  "additionalProperties": false
+}

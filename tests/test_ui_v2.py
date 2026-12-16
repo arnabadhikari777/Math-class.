@@ -136,7 +136,7 @@ class UiV2(AppCase):
 
     def test_teacher_sidebar_groups_and_links(self):
         html = self.teacher().get("/teacher/dashboard").get_data(as_text=True)
-        for text in ("Main", "Communication", "Advanced", "Tests &amp; Questions", "My Questions", "Image Library", "Notices", "Inbox",
+        for text in ("Main", "Communication", "Advanced", "My Questions", "Test Workspace", "Image Library", "Notices", "Inbox",
                      "Activity Log", "Data Cleanup", "Export students"):
             self.assertIn(text, html)
 
@@ -156,9 +156,7 @@ class UiV2(AppCase):
     def test_studio_pages_share_the_same_tabs(self):
         for url in ("/teacher/bank/questions", "/teacher/studio/library"):
             html = self.teacher().get(url).get_data(as_text=True)
-            # Redesign: one "Tests & Questions" switcher (Tests | My Questions | Image Library) on every list page.
-            # "Tests" replaced the duplicate "Test Workspace" entry, which opened the very same page.
-            for tab in ("My Questions", "Image Library", 'aria-label="Tests and questions"', ">Tests</span>"):
+            for tab in ("My Questions", "Test Workspace", "Image Library"):
                 self.assertIn(tab, html, url)
 
     # ------------------------------------------------------------ exam + math
@@ -184,12 +182,10 @@ class UiV2(AppCase):
         js = open(os.path.join(self.proj, "static", "js", "ai-widget.js"), encoding="utf-8").read()
         css = open(os.path.join(self.proj, "static", "css", "ai-widget.css"), encoding="utf-8").read()
         self.assertNotIn("body.style.overflow", js)
-        self.assertIn('"Minimize"', js)                  # the minimise control exists (icon button with an accessible name)
-        self.assertIn(".aiw-panel.min", css)
+        self.assertIn("aiw-min", js)
         self.assertIn("aiw-open", js)
-        self.assertIn("82dvh", css)                      # phone layout is a bottom sheet that follows the keyboard, not 100dvh
-        self.assertIn("--aiw-vh", css)
-        self.assertNotRegex(css.split("v3 - clean")[1], r"height:\s*100dvh")
+        self.assertIn("68dvh", css)                      # phone layout is a bottom sheet, not 100dvh
+        self.assertNotRegex(css.split("v2 - white theme")[1], r"height:\s*100dvh")
 
     def test_widget_present_for_students_only(self):
         self.assertIn("ai-widget.js", self.student().get("/dashboard").get_data(as_text=True))

@@ -34,7 +34,7 @@
           {% set p = ((r.score / r.total_marks * 100) if r.total_marks else 0) | round(1) %}
           <span class="badge {{ 'badge-success' if p >= 40 else 'badge-danger' }}">{{ p }}%</span>
         </td>
-        <td class="text-muted">{{ r.submitted_at[:16].replace('T',' ') }}</td>
+        <td class="text-muted">{{ r.submitted_at|ist }}</td>
       </tr>
       {% endfor %}
     </tbody>

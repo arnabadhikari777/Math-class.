@@ -1,0 +1,22 @@
+{
+  "name": "answer-verification-cpp",
+  "version": "0.2.0",
+  "language": "cpp",
+  "kind": "verification",
+  "description": "C++ half of answer verification (Phase 2): independent deterministic verification (long double, precedence climbing) of calculations and equations; everything it cannot establish is reported as not_checkable.",
+  "protocol_version": "2",
+  "operations": [
+    "system.ping",
+    "system.health",
+    "system.describe",
+    "system.shutdown",
+    "answer.verify"
+  ],
+  "command": [
+    "./build/hqm_answer_verification_cpp"
+  ],
+  "env": {},
+  "env_passthrough": [],
+  "startup_timeout_ms": 5000,
+  "request_timeout_ms": 10000
+}

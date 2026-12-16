@@ -10,9 +10,6 @@
   <form method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label>Full Name *</label>
     <input type="text" name="name" required>
-    <label for="regUser">Username (optional)</label>
-    <input id="regUser" type="text" name="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9_.]{1,28}[A-Za-z0-9]" title="3-30 characters: letters, numbers, dot or underscore" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="rahul_math">
-    <p class="text-muted" style="font-size:.8rem;margin-top:4px">Leave blank and we will make one from your name. Capital and small letters count as the same.</p>
     <label>Class *</label>
     <select name="class_name" required>
       <option value="" disabled selected>SELECT YOUR CLASS</option>

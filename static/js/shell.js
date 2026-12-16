@@ -252,6 +252,8 @@
 
         /* list */
         var ICONS = { test: "fa-file-pen", notice: "fa-bullhorn", note: "fa-book-open", chat: "fa-comments", info: "fa-circle-info", result: "fa-chart-simple" };
+        /* Indian Standard Time: a value with a zone (Z or +hh:mm) is shown in Asia/Kolkata; an old value without one is shown as stored. */
+        function hasZone(s) { return /(Z|[+-]\d\d:?\d\d)$/i.test(String(s).trim()); }
         function formatNotifTime(iso) {
             if (!iso) return "";
             var d = new Date(String(iso).replace(" ", "T"));
@@ -265,13 +267,9 @@
             if (hours < 24) return hours + " hr" + (hours > 1 ? "s" : "") + " ago";
             var days = Math.floor(hours / 24);
             if (days < 7) return days + " day" + (days > 1 ? "s" : "") + " ago";
-            return d.toLocaleString("en-GB", {
-                day: "numeric",
-                month: "short",
-                hour: "numeric",
-                minute: "2-digit",
-                hour12: true
-            });
+            var o = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true };
+            if (hasZone(iso)) o.timeZone = "Asia/Kolkata";
+            return d.toLocaleString("en-GB", o);
         }
         function stateBox(ic, text, retry) {
             var box = h("div", "notif-empty");

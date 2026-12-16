@@ -10,6 +10,9 @@ def percentage(score, total):
     return round((score / total) * 100, 1)
 
 
+from backend.utils.timeutil import now_ist
+
+
 def _parse_dt(value):
     try:
         return datetime.fromisoformat(value)
@@ -26,7 +29,7 @@ def _streak_days(result_rows):
             days.add(d.date())
     if not days:
         return 0
-    cur = datetime.now().date()
+    cur = now_ist().date()
     if cur not in days:
         cur -= timedelta(days=1)
     streak = 0

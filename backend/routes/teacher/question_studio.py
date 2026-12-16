@@ -35,6 +35,8 @@ MAX_QUESTIONS_PER_SAVE = 100
 PICKER_LIMIT = 1000
 
 
+from backend.utils.timeutil import now_ist, now_ist_iso
+
 def teacher_only(f):
     @wraps(f)
     def wrapper(*args, **kwargs):
@@ -62,7 +64,7 @@ def _int(value, default=None):
 
 
 def _now():
-    return datetime.now().isoformat()
+    return now_ist_iso()
 
 
 def _clean_name(raw):

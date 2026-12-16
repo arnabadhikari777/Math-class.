@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Teacher: announcements and contact requests."""
 
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from flask import flash, redirect, render_template, request, url_for
 
@@ -9,9 +9,10 @@ from backend.core import app
 from backend.db.connection import get_db
 from backend.middleware.auth import teacher_login_required
 from backend.services.activity_service import log_activity
-from backend import config
 from backend.services.notification_service import create_notification
 
+
+from backend.utils.timeutil import now_ist, now_ist_iso
 
 @app.route("/teacher/announcements", methods=["GET", "POST"])
 @teacher_login_required
@@ -28,16 +29,9 @@ def manage_announcements():
             return redirect(url_for("manage_announcements"))
         if title and content:
             with get_db() as conn:
-                conn.execute("BEGIN IMMEDIATE")
-                since = (datetime.now() - timedelta(seconds=config.ANNOUNCEMENT_DUPLICATE_WINDOW_SECONDS)).isoformat()
-                if config.ANNOUNCEMENT_DUPLICATE_WINDOW_SECONDS and conn.execute(
-                        "SELECT 1 FROM announcements WHERE title=? AND content=? AND COALESCE(class_name,'')=? "
-                        "AND created_at>=?", (title, content, class_name or "", since)).fetchone():
-                    flash("This announcement was already posted a moment ago.", "info")
-                    return redirect(url_for("manage_announcements"))
-                cur = conn.execute(
+                conn.execute(
                     "INSERT INTO announcements (title, content, class_name, created_at, is_active) VALUES (?,?,?,?,1)",
-                    (title, content, class_name, datetime.now().isoformat())
+                    (title, content, class_name, now_ist_iso())
                 )
                 conn.commit()
             create_notification(
@@ -46,7 +40,6 @@ def manage_announcements():
                 notif_type="notice",
                 class_name=class_name or "",
                 link=url_for("student_dashboard"),
-                event_key="ann-%d" % cur.lastrowid,
             )
             flash("Announcement posted!", "success")
         else:
@@ -99,7 +92,7 @@ def reply_contact(cid):
     with get_db() as conn:
         conn.execute(
             """UPDATE contact_requests SET status='replied', teacher_reply=?, replied_at=? WHERE id=?""",
-            (reply, datetime.now().isoformat(), cid)
+            (reply, now_ist_iso(), cid)
         )
         conn.commit()
     log_activity("teacher", "reply_contact", f"id={cid}")

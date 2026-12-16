@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hqm.invalid/contracts/verification-check.schema.json",
+  "title": "Machine-checkable relation that accompanies a generated question (or null when none exists)",
+  "description": "Lets the independent verification engines test the proposed answer WITHOUT trusting the AI's choice of option. kind=value: the answer equals the value of `expression`. kind=equation: the answer is the number that satisfies `equation` in `variable`. Grammar: numbers, + - * / ^, parentheses, sqrt(), abs(), pi. No implicit multiplication (write 2*x).",
+  "oneOf": [
+    {"type": "null"},
+    {
+      "type": "object",
+      "required": ["kind", "expression"],
+      "properties": {
+        "kind": {"const": "value"},
+        "expression": {"type": "string", "minLength": 1, "maxLength": 200}
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": ["kind", "equation"],
+      "properties": {
+        "kind": {"const": "equation"},
+        "equation": {"type": "string", "minLength": 3, "maxLength": 200},
+        "variable": {"type": "string", "pattern": "^[a-z]$"}
+      },
+      "additionalProperties": false
+    }
+  ]
+}

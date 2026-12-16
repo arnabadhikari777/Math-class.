@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hqm.invalid/contracts/answer-verify-request.schema.json",
+  "title": "params of operation answer.verify (Go -> Rust engine, and the SAME params, independently, Go -> C++ engine)",
+  "type": "object",
+  "required": ["contract", "question_text", "options", "proposed_answer"],
+  "properties": {
+    "contract": {"const": "answer-verify/1"},
+    "question_text": {"type": "string", "minLength": 1, "maxLength": 1500},
+    "options": {
+      "type": "object",
+      "required": ["A", "B", "C", "D"],
+      "properties": {
+        "A": {"type": "string", "maxLength": 400},
+        "B": {"type": "string", "maxLength": 400},
+        "C": {"type": "string", "maxLength": 400},
+        "D": {"type": "string", "maxLength": 400}
+      },
+      "additionalProperties": false
+    },
+    "proposed_answer": {"enum": ["A", "B", "C", "D"]},
+    "check": {"$ref": "verification-check.schema.json"}
+  },
+  "additionalProperties": false
+}

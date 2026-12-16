@@ -69,13 +69,3 @@ def ist_filter(value, with_time=True):
     """Show a stored timestamp in Asia/Kolkata (legacy zone-less values are shown as stored)."""
     from backend.utils.timeutil import fmt_ist
     return fmt_ist(value, with_time)
-
-
-@app.context_processor
-def inject_student_settings():
-    """``user_settings``: the logged-in student's saved preferences (theme, font size, ...) for every page."""
-    sid = session.get("student_id")
-    if not sid:
-        return {}
-    from backend.services import settings_service
-    return {"user_settings": settings_service.for_student(sid)}

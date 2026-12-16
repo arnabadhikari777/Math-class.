@@ -94,20 +94,3 @@ def assign_username(conn, student_id, name):
     cand = "%s%d" % (FALLBACK, student_id)
     conn.execute("UPDATE students SET username=? WHERE id=? AND username IS NULL", (cand, student_id))
     return cand
-
-
-CUSTOM_RE = re.compile(r"[a-z0-9](?:[a-z0-9_.]{1,28})[a-z0-9]")
-_RESERVED = {"admin", "teacher", "sir", "root", "support"}
-
-
-def check_custom(raw):
-    """-> (username or "", error). "" without an error means: generate one automatically."""
-    value = str(raw or "").strip().lower()
-    if not value:
-        return "", None
-    if not CUSTOM_RE.fullmatch(value) or not re.search("[a-z]", value):
-        return "", ("Username must be 3-30 characters: English letters, numbers, dot or underscore, "
-                    "with at least one letter, starting and ending with a letter or number.")
-    if value in _RESERVED or re.fullmatch(FALLBACK + r"[0-9]+", value):
-        return "", "That username is reserved. Please choose another."
-    return value, None

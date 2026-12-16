@@ -1,0 +1,17 @@
+{
+  "format": "hqm-curriculum/1",
+  "source": "REPLACE: where this list comes from (your own note). The application never claims a list is official.",
+  "classes": [
+    {
+      "class": 5,
+      "subjects": [
+        {
+          "name": "REPLACE with a subject name",
+          "chapters": [
+            { "name": "REPLACE with a chapter name", "topics": ["REPLACE with a topic name"] }
+          ]
+        }
+      ]
+    }
+  ]
+}

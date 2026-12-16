@@ -5,7 +5,7 @@
   <h2>{{ student.name }}</h2>
   <p class="helper-text">
     Class: {{ student.class_name }} | Roll: {{ student.roll or '-' }} | Email: {{ student.email }}<br>
-    Registered At: {{ student.registered_at[:16].replace('T',' ') }}
+    Registered At: {{ student.registered_at|ist }}
   </p>
 </div>
 
@@ -16,7 +16,7 @@
       <tr><th>Login Time</th><th>IP Address</th></tr>
       {% for h in history %}
         <tr>
-          <td>{{ h.login_time[:19].replace('T',' ') }}</td>
+          <td>{{ h.login_time|ist }}</td>
           <td>{{ h.ip_address }}</td>
         </tr>
       {% endfor %}
@@ -35,7 +35,7 @@
         <tr>
           <td>{{ r.test_title }}</td>
           <td>{{ r.score }} / {{ r.total_marks }}</td>
-          <td>{{ r.submitted_at[:16].replace('T',' ') }}</td>
+          <td>{{ r.submitted_at|ist }}</td>
         </tr>
       {% endfor %}
     </table>

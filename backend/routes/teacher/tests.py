@@ -13,6 +13,8 @@ from backend.services import publish_service
 from backend.services.notification_service import create_notification
 
 
+from backend.utils.timeutil import now_ist, now_ist_iso
+
 def _read_rules(form):
     """Validated exam rules from a form (timer, late rule, marking, result release). Bad values fall back to safe defaults."""
     def num(name, default, lo, hi, cast=int):
@@ -107,7 +109,7 @@ def create_test():
                                       max_attempts, result_policy, late_policy, grace_seconds, negative_marks,
                                       status, result_release)
                    VALUES (?,?,?,?,0,?,?,?,?,?,?,'draft',?)""",
-                (title, subject, class_name, duration, datetime.now().isoformat(),
+                (title, subject, class_name, duration, now_ist_iso(),
                  1, "best", rules["late_policy"], rules["grace_seconds"], rules["negative_marks"],
                  rules["result_release"])
             )
@@ -278,7 +280,7 @@ def archive_test(test_id):
     """Soft delete: the test disappears for students but every result, answer and snapshot is kept."""
     with get_db() as conn:
         conn.execute("UPDATE tests SET is_archived=1, is_active=0, archived_at=? WHERE id=?",
-                     (datetime.now().isoformat(), test_id))
+                     (now_ist_iso(), test_id))
         conn.commit()
     log_activity("teacher", "archive_test", f"id={test_id}")
     flash("Test deleted. Results and answers are kept; you can restore it from “Deleted tests”.", "success")
