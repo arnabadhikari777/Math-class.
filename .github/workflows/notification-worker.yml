@@ -1,0 +1,18 @@
+name: chat-notification-worker
+
+on:
+schedule:
+- cron: "*/5 * * * *"
+workflow_dispatch:
+
+jobs:
+retry:
+runs-on: ubuntu-latest
+steps:
+- name: Call the worker
+env:
+URL: ${{ secrets.CHAT_ENGINE_URL }}
+SECRET: ${{ secrets.CHAT_WORKER_SECRET }}
+run: |
+test -n "$URL" && test -n "$SECRET" || { echo "secrets missing"; exit 1; }
+curl -fsS --max-time 40 -H "Authorization: Bearer $SECRET" "$URL/api/worker"
