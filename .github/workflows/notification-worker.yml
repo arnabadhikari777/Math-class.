@@ -1,18 +1,23 @@
+# OPTIONAL external trigger for the notification retry worker.
+# Vercel Hobby can run its own Cron only ONCE PER DAY (+/- up to an hour). If you switch chat notifications to the Vercel sender,
+# this workflow calls the worker every 5 minutes (GitHub's minimum) so retries happen soon after a failure.
+# GitHub scheduled runs are best-effort (they can be delayed, and are paused after 60 days without repository activity).
+#
+# Repository secrets needed:  CHAT_ENGINE_URL   e.g. https://your-engine.vercel.app
+#                             CHAT_WORKER_SECRET   (same value as CHAT_NOTIFICATION_WORKER_SECRET on Vercel)
 name: chat-notification-worker
-
 on:
-schedule:
-- cron: "*/5 * * * *"
-workflow_dispatch:
-
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch: {}
 jobs:
-retry:
-runs-on: ubuntu-latest
-steps:
-- name: Call the worker
-env:
-URL: ${{ secrets.CHAT_ENGINE_URL }}
-SECRET: ${{ secrets.CHAT_WORKER_SECRET }}
-run: |
-test -n "$URL" && test -n "$SECRET" || { echo "secrets missing"; exit 1; }
-curl -fsS --max-time 40 -H "Authorization: Bearer $SECRET" "$URL/api/worker"
+  retry:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the worker
+        env:
+          URL: ${{ secrets.CHAT_ENGINE_URL }}
+          SECRET: ${{ secrets.CHAT_WORKER_SECRET }}
+        run: |
+          test -n "$URL" && test -n "$SECRET" || { echo "secrets missing"; exit 1; }
+          curl -fsS --max-time 40 -H "Authorization: Bearer $SECRET" "$URL/api/worker"
