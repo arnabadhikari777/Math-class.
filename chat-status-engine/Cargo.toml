@@ -15,7 +15,7 @@ http-body-util = "0.1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-mongodb = "~3.2.4"   # pinned to a release with a low minimum Rust version (Vercel toolchain safety)
+mongodb = "=3.8.2"  # exact pin for Rust 1.92 / Vercel; avoids mongodb-internal-macros 3.10+/3.11 requiring rustc 1.94+
 futures-util = "0.3"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 jsonwebtoken = "9"
@@ -65,3 +65,8 @@ path = "api/rust/worker.rs"
 [[bin]]
 name = "health"
 path = "api/rust/health.rs"
+
+# Force mongodb-internal-macros to the version shipped with mongodb 3.8.2 so
+# Cargo does not resolve ^3.8.2 to 3.10+/3.11 (which require rustc >= 1.94).
+[dependencies.mongodb-internal-macros]
+version = "=3.8.2"
