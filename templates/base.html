@@ -4,13 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <link rel="manifest" href="{{ url_for('manifest') }}">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#2563eb">
 <meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script nonce="{{ csp_nonce() }}">(function(){try{var h=document.documentElement,u=h.getAttribute('data-user-theme');if(u==='light'||u==='dark'){localStorage.setItem('amc-theme',u);}else if(u==='system'){localStorage.removeItem('amc-theme');}var t=localStorage.getItem('amc-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#0b1020':'#ffffff');}}catch(e){}})();</script>
+<meta name="apple-mobile-web-app-title" content="Math Class">
+<script nonce="{{ csp_nonce() }}">(function(){try{var h=document.documentElement,u=h.getAttribute('data-user-theme');if(u==='light'||u==='dark'){localStorage.setItem('amc-theme',u);}else if(u==='system'){localStorage.removeItem('amc-theme');}var t=localStorage.getItem('amc-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#0b1020':'#2563eb');}}catch(e){}})();</script>
+<link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/icon-180.png') }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
-<link rel="icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+<link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+<link rel="icon" type="image/png" sizes="48x48" href="{{ url_for('static', filename='icons/icon-48.png') }}">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>{% block title %}Math Class{% endblock %} · Arnab Math Class</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -214,7 +218,16 @@
 <script nonce="{{ csp_nonce() }}">
   // ── PWA service worker ──
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function (reg) {
+        // Check for updates periodically when the page is open
+        try {
+          if (reg && typeof reg.update === 'function') {
+            setInterval(function () { reg.update().catch(function () {}); }, 60 * 60 * 1000);
+          }
+        } catch (e) {}
+      }).catch(function () {});
+    });
   }
 
   // Lightweight confetti (used on high scores)

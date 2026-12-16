@@ -1,4 +1,4 @@
-const CACHE_NAME = 'math-class-v11';
+const CACHE_NAME = 'math-class-v12';
 
 // Only truly static, non-login-dependent assets are safe to precache.
 // '/' and '/download' were removed on purpose: those pages render
@@ -8,7 +8,10 @@ const CACHE_NAME = 'math-class-v11';
 const PRECACHE = [
   '/static/manifest.json',
   '/static/icons/icon-192.png',
-  '/static/icons/icon-512.png'
+  '/static/icons/icon-512.png',
+  '/static/icons/icon-192-maskable.png',
+  '/static/icons/icon-512-maskable.png',
+  '/static/icons/icon-180.png'
 ];
 
 self.addEventListener('install', (event) => {
