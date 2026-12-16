@@ -19,7 +19,7 @@ from werkzeug.utils import secure_filename
 from backend import config
 from backend.db.connection import escape_like, get_db
 from backend.middleware.rate_limit import _bucket_ok
-from backend.services import chat_files, image_service, image_store, settings_service
+from backend.services import chat_files, chat_status_token, image_service, image_store, settings_service
 from backend.services.notification_service import mark_link_read, notify_student
 
 ONLINE_SECONDS = 45          # heartbeat is ~20 s, so 45 s tolerates one missed beat
@@ -322,7 +322,7 @@ def _peer_state(conn, peer_id, cid):
     typing = bool(p and p["typing_conv_id"] == cid and (_age_seconds(p["typing_at"]) or 999) <= TYPING_SECONDS)
     show = settings_service.get(conn, peer_id).get("chat_show_last_seen", True)   # the PEER decides what they share
     return {"online": bool(show and is_online(last_seen)), "last_seen": iso_z(last_seen) if show else None,
-            "typing": typing}
+            "typing": typing, "shared": bool(show)}
 
 
 def _mark_delivered(conn, me, cid=None):
@@ -465,8 +465,66 @@ def _send(me, cid, client_uuid, body, reply_to_id=None, att=None):
         msg = "Sent you a message." if unread <= 1 else "Sent you %d new messages." % unread
     title = ("%s replied to your message" if replied_to_peer else "New message from %s") % sender_name
     suppress = looking and config.CHAT_PUSH_SUPPRESS_WHEN_CHAT_ACTIVE
-    notify_student(peer_id, title, msg, "/chat/%d" % cid, push=not suppress, message_id=out["id"])
+    # Chat push has ONE active sender. Default: the Python sender (this file's notify_student). Only when the operator sets
+    # CHAT_PUSH_SENDER=rust is the phone push left to the Vercel engine - never both, so nobody gets two notifications.
+    rust_push = chat_status_token.rust_sender_active()
+    saved = notify_student(peer_id, title, msg, "/chat/%d" % cid, push=(not suppress) and not rust_push, message_id=out["id"])
+    if chat_status_token.enabled():
+        engine = {"sent": chat_status_token.event_token(me, "sent", out["id"], cid, me, peer_id)}
+        if rust_push and saved and not suppress and _wants_push(peer_id):
+            engine["notify"] = chat_status_token.event_token(me, "notify", out["id"], cid, me, peer_id, title=title)
+        out["engine"] = engine
     return out, True
+
+
+def _wants_push(student_id):
+    """The recipient's own switches (Settings) decide whether any phone push is allowed at all."""
+    try:
+        with get_db() as conn:
+            prefs = settings_service.get(conn, student_id)
+        return bool(prefs.get("notif_push", True) and prefs.get("notif_chat", True))
+    except Exception:
+        return False
+
+
+def receipt_events(me, cid, action, ids):
+    """Signed receipt events for messages whose state THIS backend has already stored in SQLite.
+
+    sent      -> only for messages I wrote
+    delivered -> only for the other student's messages that are already delivered or seen in SQLite
+    seen      -> only for the other student's messages that are already seen in SQLite
+    So the engine can never learn a state SQLite does not hold: SQLite stays the single source of truth.
+    """
+    if action not in ("sent", "delivered", "seen"):
+        raise ChatError("bad_request", "Unknown receipt action.", 400)
+    clean = []
+    for raw in list(ids or [])[:50]:
+        try:
+            if int(raw) > 0:
+                clean.append(int(raw))
+        except (TypeError, ValueError):
+            continue
+    if not clean or not chat_status_token.enabled():
+        return []
+    with get_db() as conn:
+        conv = _member(conn, me, cid)
+        peer = _other(conv, me)
+        marks = ",".join("?" * len(clean))
+        rows = conn.execute("SELECT id, sender_id, status FROM chat_messages WHERE conversation_id=? AND deleted_for_all=0 "
+                            "AND id IN (%s)" % marks, [cid] + clean).fetchall()
+    out = []
+    for r in rows:
+        if action == "sent" and r["sender_id"] == me:
+            pass
+        elif action == "delivered" and r["sender_id"] == peer and r["status"] in ("delivered", "seen"):
+            pass
+        elif action == "seen" and r["sender_id"] == peer and r["status"] == "seen":
+            pass
+        else:
+            continue
+        sender, recipient = (me, peer) if r["sender_id"] == me else (peer, me)
+        out.append({"id": r["id"], "token": chat_status_token.event_token(me, action, r["id"], cid, sender, recipient)})
+    return out
 
 
 def send_text(me, cid, client_uuid, body, reply_to_id=None):

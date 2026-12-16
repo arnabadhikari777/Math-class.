@@ -6,7 +6,7 @@ import secrets
 
 from flask import flash, g, jsonify, redirect, request, session, url_for
 
-from backend.config import DEBUG_MODE, FORCE_HTTPS, HYBRID_API_URL, HYBRID_ENABLED
+from backend.config import CHAT_STATUS_API_URL, CHAT_STATUS_ENABLED, DEBUG_MODE, FORCE_HTTPS, HYBRID_API_URL, HYBRID_ENABLED
 from backend.core import app
 from backend.utils.helpers import safe_back
 
@@ -26,7 +26,9 @@ EMAIL_SENDER_ORIGIN = "https://email-sender-wy5o.onrender.com"
 
 def _connect_src():
     # The Hybrid Question Bank page (teacher only) calls the Hybrid API straight from the browser, so that ONE origin is allowed.
-    return "'self' %s%s" % (EMAIL_SENDER_ORIGIN, (" " + HYBRID_API_URL) if HYBRID_ENABLED else "")
+    # The Chat Status Engine (Vercel) is called straight from the chat page, so that ONE origin is allowed - and only when enabled.
+    return "'self' %s%s%s" % (EMAIL_SENDER_ORIGIN, (" " + HYBRID_API_URL) if HYBRID_ENABLED else "",
+                             (" " + CHAT_STATUS_API_URL) if CHAT_STATUS_ENABLED else "")
 
 
 def build_csp(nonce):

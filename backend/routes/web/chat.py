@@ -12,6 +12,7 @@ from flask import abort, flash, redirect, render_template, request, send_file, s
 from backend.core import app
 from backend.middleware.auth import student_login_required
 from backend.services import chat_service as chat
+from backend.services import chat_status_token
 from backend.utils.api_response import fail, ok, student_api
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -260,6 +261,40 @@ def api_chat_seen(cid):
     except (TypeError, ValueError):
         upto = None
     return _wrap(lambda: ok({"updated": chat.mark_seen(session["student_id"], cid, upto)}))
+
+
+@app.route("/api/chat/status-token")
+@student_api
+def api_chat_status_token():
+    """Short-lived signed token + the PUBLIC settings for the separate Chat Status Engine.
+
+    Works for a teacher "viewing as" a student too, but the token is then marked read-only, so the engine refuses every
+    write (heartbeat, receipts) for it. If the engine is off the answer is simply {"enabled": false}.
+    """
+    cfg = chat_status_token.public_config()
+    if not cfg.get("enabled"):
+        return ok({"enabled": False})
+    try:
+        token, ttl = chat_status_token.status_token(session["student_id"], _readonly())
+    except Exception:
+        app.logger.exception("chat status token failed")
+        return ok({"enabled": False})
+    body, status = ok(dict(cfg, token=token, expires_in=ttl, readonly=_readonly()))
+    body.headers["Cache-Control"] = "no-store"          # a token must never be cached by the browser or a proxy
+    return body, status
+
+
+@app.route("/api/chat/c/<int:cid>/receipt-events", methods=["POST"])
+@student_api
+def api_chat_receipt_events(cid):
+    """Signed (sent | delivered | seen) events for messages whose state is already stored in SQLite."""
+    blocked = _write_guard()
+    if blocked:
+        return blocked
+    data = request.get_json(silent=True) or {}
+    action = str(data.get("action", ""))
+    ids = data.get("ids") if isinstance(data.get("ids"), list) else []
+    return _wrap(lambda: ok({"events": chat.receipt_events(session["student_id"], cid, action, ids)}))
 
 
 @app.route("/api/chat/c/<int:cid>/typing", methods=["POST"])

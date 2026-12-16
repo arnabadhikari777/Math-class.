@@ -68,7 +68,7 @@ async function t(name, fn) { await fn(); n++; }
     await t("room opens, messages and the peer picture render", async () => {
         assert.strictEqual(doc.querySelectorAll("#roomItems .msg").length, 2);
         assert.ok($("#roomAvatar img"), "peer picture shown");
-        assert.ok($(".msg.mine .tick.seen"), "blue double tick comes from status 'seen'");
+        assert.ok($(".msg.mine .tick.seen"), "red double tick comes from status 'seen'");
         assert.ok($(".msg.theirs .meta .tick") === null);
     });
     await t("tapping a message shows Reply / Copy / Edit(own) / Delete for me / Delete for everyone(own)", async () => {

@@ -7,7 +7,7 @@
     "use strict";
     var CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
     var app = document.getElementById("chatApp");
-    var READONLY = app && app.getAttribute("data-readonly") === "1";
+    var READONLY = !!(app && app.getAttribute("data-readonly") === "1");
     var phone = window.matchMedia("(max-width: 768px)");
     var hoverDevice = window.matchMedia("(hover: hover)");
 
@@ -103,7 +103,7 @@
         for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
         return h;
     }
-    function tick(status) {            // sent = one grey tick, delivered = two grey, seen = two blue
+    function tick(status) {            // sent = one grey tick, delivered = two grey, seen = two RED (colours live in chat.css)
         var s = el("span", "tick " + status);
         s.title = status;
         s.appendChild(ic(status === "sent" ? "fa-check" : "fa-check-double"));
@@ -132,6 +132,212 @@
         }
         if (last < text.length) node.appendChild(document.createTextNode(text.slice(last)));
     }
+
+    /* ---------- Chat Status Engine client (OPTIONAL: Go presence + Rust receipts on Vercel) ----------
+       Everything here is best-effort. If the engine is off, slow, down or blocked, every function quietly does nothing and the
+       normal SQLite chat above keeps working exactly as before - a Vercel failure can never stop a message from being sent or
+       received. The browser only ever holds a short-lived signed token issued by THIS site (/api/chat/status-token); it is
+       renewed automatically before it expires. Receipts shown = the higher of (SQLite status, engine status): both come from
+       the same recipient actions, so the two can only agree or one can be behind - never contradict each other. */
+    var Engine = (function () {
+        var RANK = { sent: 0, delivered: 1, seen: 2 }, NAMES = ["sent", "delivered", "seen"];
+        var S = { cfg: null, token: null, exp: 0, pending: null, off: false, readonly: false, down: 0, retryAt: 0,
+                  hb: null, watcher: null, syncer: null, presence: {}, rank: {}, acked: {}, tries: {}, subDone: false,
+                  onPresence: null, onReceipts: null, watchIds: null, syncIds: null };
+
+        function now() { return Date.now(); }
+        function failed() { S.down = Math.min(S.down + 1, 6); S.retryAt = now() + Math.min(120000, 5000 * Math.pow(2, S.down - 1)); }
+        function healthy() { S.down = 0; S.retryAt = 0; }
+        function connId() {                        // one stable id per browser tab; several tabs/devices = several connections
+            var id = null;
+            try { id = window.sessionStorage.getItem("chatEngineConn"); } catch (e) { id = null; }
+            if (!id || !/^[A-Za-z0-9_-]{8,64}$/.test(id)) {
+                id = "c" + now().toString(36) + Math.random().toString(36).slice(2, 12);
+                try { window.sessionStorage.setItem("chatEngineConn", id); } catch (e) { /* private mode: a fresh id per page is fine */ }
+            }
+            return id;
+        }
+        function token() {
+            if (S.off) return Promise.resolve(null);
+            if (S.token && now() < S.exp) return Promise.resolve(S.token);
+            if (S.pending) return S.pending;
+            if (now() < S.retryAt) return Promise.resolve(null);
+            S.pending = api("/api/chat/status-token").then(function (r) {
+                S.pending = null;
+                if (r && r.ok && r.data && r.data.enabled && r.data.token) {
+                    S.cfg = r.data; S.token = r.data.token; S.readonly = !!r.data.readonly;
+                    S.exp = now() + Math.max(30, (r.data.expires_in || 300) - 45) * 1000;     // renew ~45 s before it expires
+                    healthy();
+                    return S.token;
+                }
+                if (r && r.ok) S.off = true;                                                  // the server says: engine is off
+                else if (r && r.error && r.error.code === "unauthenticated") S.off = true;
+                else failed();                                                                // this site is unreachable: back off
+                return null;
+            });
+            return S.pending;
+        }
+        // One call to the engine. Resolves with the "data" object, or null on ANY problem (never rejects, never throws).
+        function call(path, method, body, opts) {
+            opts = opts || {};
+            return token().then(function (tok) {
+                if (!tok || !S.cfg || now() < S.retryAt) return null;
+                var init = { method: method, mode: "cors", credentials: "omit", cache: "no-store",
+                             headers: { Accept: "application/json", Authorization: "Bearer " + tok } };
+                if (body !== undefined) { init.headers["Content-Type"] = "application/json"; init.body = JSON.stringify(body); }
+                if (opts.keepalive) init.keepalive = true;
+                return fetch(S.cfg.api_url + path, init).then(function (res) {
+                    return res.json().catch(function () { return null; }).then(function (j) {
+                        if (res.status === 401 && !opts.retried) { S.token = null; opts.retried = true; return call(path, method, body, opts); }   // expired -> new token
+                        if (res.status >= 500 || res.status === 429 || res.status === 401) { failed(); return null; }
+                        if (res.ok && j && j.ok) { healthy(); return j.data || {}; }
+                        if (j && j.error === "disabled") S.off = true;
+                        return null;
+                    });
+                }).catch(function () { failed(); return null; });
+            });
+        }
+
+        /* --- presence --- */
+        function beat() {
+            if (S.readonly || !visible()) return;
+            call("/api/presence/heartbeat", "POST", { connection_id: connId() });
+        }
+        function refreshPresence() {
+            if (!visible() || !S.watchIds) return;
+            var ids = S.watchIds();
+            if (!ids || !ids.length) return;
+            call("/api/presence/batch", "POST", { student_ids: ids.slice(0, 50) }).then(function (d) {
+                if (!d || !d.presence) return;
+                d.presence.forEach(function (p) { S.presence[p.student_id] = { visible: !!p.visible, online: !!p.online, last_seen: p.last_seen || null, at: now() }; });
+                if (S.onPresence) S.onPresence();
+            });
+        }
+        // Adds engine knowledge to what the Math Class server already said. It can only ADD: a peer who hides their status
+        // (peer.shared === false) is never revealed, and the engine's own "not visible" answer is never turned into data.
+        function mergePeer(peerId, p) {
+            var e = S.presence[peerId];
+            if (!p || !e || !e.visible || p.shared === false || now() - e.at > 60000) return p;
+            var out = {};
+            Object.keys(p).forEach(function (k) { out[k] = p[k]; });
+            out.online = !!(p.online || e.online);
+            if (e.last_seen && (!p.last_seen || Date.parse(e.last_seen) > Date.parse(p.last_seen))) out.last_seen = e.last_seen;
+            return out;
+        }
+
+        /* --- receipts --- */
+        function statusOf(m) {
+            var base = RANK[m.status];
+            if (base === undefined) base = 0;
+            var e = S.rank[m.id];
+            if (e !== undefined && e > base) base = e;               // monotonic: the higher of the two copies, never lower
+            return NAMES[base];
+        }
+        function noteRank(id, status) {
+            var r = RANK[status];
+            if (r !== undefined && (S.rank[id] === undefined || r > S.rank[id])) { S.rank[id] = r; return true; }
+            return false;
+        }
+        function postEvents(tokens) { return call("/api/receipts/events", "POST", { events: tokens }); }
+        // action: "delivered" | "seen" (the recipient reporting) or "sent" (the author reporting after a reconnect)
+        function ack(cid, action, ids) {
+            if (READONLY || !ids.length) return Promise.resolve();
+            var todo = ids.filter(function (id) { var k = action + ":" + id; return !S.acked[k] && (S.tries[k] || 0) < 3; }).slice(0, 50);
+            if (!todo.length) return Promise.resolve();
+            return token().then(function (t) {
+                if (!t || S.readonly) return;
+                todo.forEach(function (id) { S.acked[action + ":" + id] = 1; S.tries[action + ":" + id] = (S.tries[action + ":" + id] || 0) + 1; });
+                var release = function () { todo.forEach(function (id) { delete S.acked[action + ":" + id]; }); };
+                return api("/api/chat/c/" + cid + "/receipt-events", { body: { action: action, ids: todo } }).then(function (r) {
+                    if (!r.ok || !r.data || !r.data.events) { release(); return; }
+                    var evs = r.data.events;
+                    if (!evs.length) return;                          // nothing to report yet (SQLite has not reached that state)
+                    var sentIds = {};
+                    evs.forEach(function (e) { sentIds[e.id] = 1; });
+                    todo.forEach(function (id) { if (!sentIds[id]) delete S.acked[action + ":" + id]; });
+                    return postEvents(evs.map(function (e) { return e.token; })).then(function (d) {
+                        if (!d || !d.results) { evs.forEach(function (e) { delete S.acked[action + ":" + e.id]; }); return; }
+                        var changed = false;
+                        d.results.forEach(function (it, i) {
+                            if (it.ok && it.receipt) { if (noteRank(it.receipt.message_id, it.receipt.status)) changed = true; }
+                            else if (it.error === "token_expired") delete S.acked[action + ":" + evs[i].id];
+                        });
+                        if (changed && S.onReceipts) S.onReceipts();
+                    });
+                });
+            });
+        }
+        // Right after a send: the response carries signed tokens. Report "sent", and (only when the operator handed chat push to
+        // the Vercel sender) ask it to notify the recipient. Failures are harmless: SQLite already has the message.
+        function afterSend(m) {
+            var eng = m && m.engine;
+            if (!eng) return;
+            delete m.engine;
+            if (READONLY || !eng.sent) return;
+            S.acked["sent:" + m.id] = 1;
+            token().then(function (t) {
+                if (!t) return;
+                postEvents([eng.sent]).then(function (d) {
+                    if (d && d.results && d.results[0] && d.results[0].ok) noteRank(m.id, "sent");
+                });
+                if (eng.notify) call("/api/notifications/enqueue", "POST", { event: eng.notify });
+            });
+        }
+        function syncReceipts() {
+            if (!visible() || !S.syncIds || S.off) return;
+            var ids = S.syncIds();
+            if (!ids || !ids.length) return;
+            call("/api/receipts/batch", "POST", { message_ids: ids.slice(-100) }).then(function (d) {
+                if (!d || !d.receipts) return;
+                var changed = false;
+                d.receipts.forEach(function (r) { if (noteRank(r.message_id, r.status)) changed = true; });
+                if (changed && S.onReceipts) S.onReceipts();
+            });
+        }
+
+        /* --- optional: hand the phone-push subscription to the Vercel sender (only if the operator switched it on) --- */
+        function registerPush() {
+            if (S.subDone || !S.cfg || !S.cfg.rust_push || S.readonly) return;
+            S.subDone = true;
+            if (!("serviceWorker" in navigator) || !window.Notification || Notification.permission !== "granted") return;
+            navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+                if (!sub) return;
+                var j = sub.toJSON();
+                if (j && j.endpoint && j.keys) call("/api/notifications/subscription", "POST", { endpoint: j.endpoint, keys: j.keys });
+            }).catch(function () { /* push is optional */ });
+        }
+
+        function start() {
+            token().then(function (t) {
+                if (!t) {                                         // not enabled, or this site did not answer: try once more later if it was an outage
+                    if (!S.off) setTimeout(start, Math.max(1000, S.retryAt - now()) + 500);
+                    return;
+                }
+                if (!S.readonly) { beat(); S.hb = setInterval(beat, Math.max(5, S.cfg.heartbeat_seconds || 20) * 1000); }
+                S.watcher = setInterval(refreshPresence, Math.max(10, S.cfg.heartbeat_seconds || 20) * 1000);
+                S.syncer = setInterval(syncReceipts, Math.max(3, S.cfg.receipt_poll_seconds || 6) * 1000);
+                registerPush();
+                refreshPresence();
+            });
+            document.addEventListener("visibilitychange", function () {
+                if (visible() && S.cfg && !S.off) { beat(); refreshPresence(); syncReceipts(); }
+            });
+            window.addEventListener("pagehide", function () {     // best-effort "this tab closed" (the connection also expires on its own)
+                if (S.readonly || !S.cfg || !S.token) return;
+                try {
+                    fetch(S.cfg.api_url + "/api/presence/disconnect", { method: "POST", keepalive: true, mode: "cors", credentials: "omit",
+                        headers: { Authorization: "Bearer " + S.token, "Content-Type": "application/json" }, body: JSON.stringify({ connection_id: connId() }) })
+                        .catch(function () { /* ignore */ });
+                } catch (e) { /* ignore */ }
+            });
+        }
+        return {
+            start: start, mergePeer: mergePeer, status: statusOf, ack: ack, afterSend: afterSend, refreshPresence: refreshPresence,
+            syncReceipts: syncReceipts, online: function (peerId, fallback) { var e = S.presence[peerId]; return !!(fallback || (e && e.visible && e.online && now() - e.at <= 60000)); },
+            set: function (k, fn) { S[k] = fn; }
+        };
+    })();
+    Engine.start();
 
     /* ---------- nav badge + heartbeat (every student page) ---------- */
     function paintBadges(n) {
@@ -268,7 +474,7 @@
             state.chats.forEach(function (c) {
                 var row = el("button", "chat-row" + (c.id === state.conv ? " active" : "") + (c.unread ? " unread" : ""));
                 row.type = "button";
-                row.appendChild(avatar(c.peer.name, c.online, c.peer.avatar));
+                row.appendChild(avatar(c.peer.name, Engine.online(c.peer.id, c.online), c.peer.avatar));
                 var mid = el("div", "mid");
                 var top = el("div", "top");
                 top.appendChild(el("strong", null, c.peer.name));
@@ -501,7 +707,7 @@
         if (m.pending) {
             var clk = el("span", "tick pending"); clk.appendChild(ic(m.failed ? "fa-circle-exclamation" : "fa-clock")); meta.appendChild(clk);
         } else if (m.mine && !m.deleted) {
-            meta.appendChild(tick(m.status));
+            meta.appendChild(tick(Engine.status(m)));
         }
         b.appendChild(meta);
         if (m.pending && m.failed) {
@@ -691,6 +897,9 @@
     }
     function renderPeer(p) {
         if (!p || !room) return;
+        if (p.id) room.peerId = p.id;
+        room.lastPeer = p;
+        if (room.peerId) p = Engine.mergePeer(room.peerId, p);          // adds engine presence; never reveals what the peer hides
         var st = document.getElementById("roomStatus");
         if (p.name) {
             document.getElementById("roomName").textContent = p.name;
@@ -705,6 +914,27 @@
         typingBox.hidden = !typing;
         if (typing && was && room.stick) toBottom();
     }
+    // Tell the status engine what SQLite already stored: incoming messages that are delivered / seen. Silent no-op when the engine is off.
+    function ackIncoming() {
+        if (!room || READONLY) return;
+        var del = [], seen = [];
+        Object.keys(room.byId).forEach(function (k) {
+            var m = room.byId[k];
+            if (m.mine || typeof m.id !== "number" || m.deleted) return;
+            if (m.status === "delivered" || m.status === "seen") del.push(m.id);
+            if (m.status === "seen") seen.push(m.id);
+        });
+        if (del.length) Engine.ack(room.id, "delivered", del.slice(-50));
+        if (seen.length) Engine.ack(room.id, "seen", seen.slice(-50));
+    }
+    // After a reconnect / page reload the author re-reports "sent" for recent own messages (idempotent on the engine).
+    function ackOwnSent() {
+        if (!room || READONLY) return;
+        var own = [];
+        Object.keys(room.byId).forEach(function (k) { var m = room.byId[k]; if (m.mine && typeof m.id === "number" && !m.deleted) own.push(m.id); });
+        own.sort(function (a, b) { return a - b; });
+        if (own.length) Engine.ack(room.id, "sent", own.slice(-20));
+    }
     function markSeenIfNeeded() {
         if (READONLY || !room || !visible()) return;
         var maxIn = 0;
@@ -717,6 +947,7 @@
             api("/api/chat/c/" + room.id + "/seen", { body: { upto: maxIn } }).then(function (r) {
                 if (r.ok && room) {
                     Object.keys(room.byId).forEach(function (k) { var m = room.byId[k]; if (!m.mine && m.id <= maxIn) m.status = "seen"; });
+                    ackIncoming();
                     loadList();
                 }
             });
@@ -741,7 +972,7 @@
         document.getElementById("roomName").textContent = "";
         document.getElementById("roomStatus").textContent = "";
         var known = state.chats.filter(function (c) { return c.id === cid; })[0];      // show the name instantly if the list knows it
-        if (known) { document.getElementById("roomName").textContent = known.peer.name; setPeerAvatar(known.peer.name, known.peer.avatar); room.peerName = known.peer.name; }
+        if (known) { document.getElementById("roomName").textContent = known.peer.name; setPeerAvatar(known.peer.name, known.peer.avatar); room.peerName = known.peer.name; room.peerId = known.peer.id; }
         if (push !== false && window.history && history.pushState) history.pushState({ c: cid }, "", "/chat/" + cid);
         api("/api/chat/c/" + cid + "/messages").then(function (r) {
             if (!room || room.id !== cid) return;
@@ -759,6 +990,9 @@
             renderPeer(d.peer);
             render("bottom");
             markSeenIfNeeded();
+            ackIncoming();
+            ackOwnSent();
+            Engine.refreshPresence();
             pollTimer = setInterval(pollRoom, 2500);
             if (hoverDevice.matches && !READONLY) text.focus({ preventScroll: true });   // on phones don't pop the keyboard up by itself
         });
@@ -804,6 +1038,7 @@
             renderPeer(d.peer);
             if (changed) render();
             markSeenIfNeeded();
+            if (changed) ackIncoming();
         });
     }
     document.addEventListener("visibilitychange", function () { if (visible()) { pollRoom(); markSeenIfNeeded(); } });
@@ -827,6 +1062,7 @@
         var m = r.data.message;
         room.pending = room.pending.filter(function (x) { return x !== p; });
         if (p.attachment && p.attachment.blob) URL.revokeObjectURL(p.attachment.blob);
+        Engine.afterSend(m);                       // signed "sent" (+ optional notify) events; strips them from the message
         room.byId[m.id] = m;
         if (typeof m.id === "number" && m.id > room.after) room.after = m.id;
         render("bottom");
@@ -934,6 +1170,28 @@
     });
     if (READONLY) { text.disabled = true; text.placeholder = "Read-only (viewing as a student)"; sendBtn.disabled = true; attachBtn.disabled = true; }
     text.addEventListener("keydown", function (e) { if (e.key === "Escape" && room && (room.reply || room.editing)) { cancelBar(); } });
+
+    /* ---------- status engine wiring (no-ops while the engine is off) ---------- */
+    Engine.set("watchIds", function () {
+        var ids = [];
+        if (room && room.peerId) ids.push(room.peerId);
+        state.chats.slice(0, 40).forEach(function (c) { if (c.peer && c.peer.id && ids.indexOf(c.peer.id) < 0) ids.push(c.peer.id); });
+        return ids;
+    });
+    Engine.set("syncIds", function () {
+        if (!room) return [];
+        var ids = [];
+        Object.keys(room.byId).forEach(function (k) {
+            var m = room.byId[k];
+            if (m.mine && typeof m.id === "number" && !m.deleted && Engine.status(m) !== "seen") ids.push(m.id);
+        });
+        return ids.sort(function (a, b) { return a - b; });
+    });
+    Engine.set("onPresence", function () {
+        if (room && room.lastPeer) renderPeer(room.lastPeer);
+        if (state.tab === "chats" && !state.conv) renderChats();
+    });
+    Engine.set("onReceipts", function () { if (room) render(); });
 
     /* ---------- start ---------- */
     setTab(state.tab);

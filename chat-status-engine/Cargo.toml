@@ -1,0 +1,67 @@
+[package]
+name = "chat-status-engine"
+version = "0.2.0"
+edition = "2021"
+publish = false
+
+# Shared library: config, auth, receipts, notification queue, web push. The four Vercel functions below are thin wrappers.
+[lib]
+name = "chat_status_engine"
+path = "rust-engine/src/lib.rs"
+
+[dependencies]
+vercel_runtime = "2"
+http-body-util = "0.1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+mongodb = "~3.2.4"   # pinned to a release with a low minimum Rust version (Vercel toolchain safety)
+futures-util = "0.3"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+jsonwebtoken = "9"
+thiserror = "1"
+log = "0.4"
+subtle = "2"
+base64 = "0.22"
+sha2 = "0.10"
+hkdf = "0.12"
+aes-gcm = "0.10"
+p256 = { version = "0.13", features = ["ecdh", "ecdsa"] }
+rand = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+url = "2"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
+
+[[test]]
+name = "health_down"
+path = "tests/rust/health_down.rs"
+
+[[test]]
+name = "e2e"
+path = "tests/rust/e2e.rs"
+
+[[test]]
+name = "notifications"
+path = "tests/rust/notifications.rs"
+
+[[test]]
+name = "receipts"
+path = "tests/rust/receipts.rs"
+
+[[bin]]
+name = "receipts"
+path = "api/rust/receipts.rs"
+
+[[bin]]
+name = "notifications"
+path = "api/rust/notifications.rs"
+
+[[bin]]
+name = "worker"
+path = "api/rust/worker.rs"
+
+[[bin]]
+name = "health"
+path = "api/rust/health.rs"

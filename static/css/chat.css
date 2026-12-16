@@ -107,8 +107,11 @@ body:has(#chatApp) .container { margin-bottom: 0; padding-bottom: 0; animation: 
 }
 .cbadge[hidden] { display: none; }
 
+/* Message ticks (one rule set, used by chat bubbles AND the chat-list preview):
+   sent = ONE grey tick, delivered = TWO grey ticks, seen = TWO RED ticks. */
 .tick { font-size: .7rem; color: var(--text-muted); }
-.tick.seen { color: #2f80ed; }
+.tick.sent, .tick.delivered { color: var(--text-muted); }
+.tick.seen { color: #e5252a; }
 .tick.pending { opacity: .7; }
 
 /* ───────── empty state (desktop) ───────── */
@@ -173,8 +176,10 @@ body:has(#chatApp) .container { margin-bottom: 0; padding-bottom: 0; animation: 
 .msg .body a { color: inherit; text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
 .msg.theirs .body a { color: var(--primary); }
 .msg .meta { display: flex; gap: .3rem; justify-content: flex-end; align-items: center; font-size: .68rem; color: var(--text-muted); margin-top: .1rem; user-select: none; }
-.msg.mine .tick, .msg.mine .meta { color: rgba(255, 255, 255, .78); }
-.msg.mine .tick.seen { color: #a8d8ff; }
+.msg.mine .meta { color: rgba(255, 255, 255, .78); }
+/* inside the blue "mine" bubble: light grey for sent/delivered, bright red (with a thin light edge so it stays readable) for seen */
+.msg.mine .tick, .msg.mine .tick.sent, .msg.mine .tick.delivered { color: #d3d8e0; }
+.msg.mine .tick.seen { color: #ff3b30; filter: drop-shadow(0 0 1px rgba(255, 255, 255, .95)); }
 .msg.deleted .body { font-style: italic; opacity: .72; }
 .msg.deleted { box-shadow: none; }
 .msg.pending { opacity: .78; }

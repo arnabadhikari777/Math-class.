@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/go/**/*.go": { "maxDuration": 15 },
+    "api/rust/*.rs": { "maxDuration": 30 }
+  },
+  "rewrites": [
+    { "source": "/api/presence/:path*", "destination": "/api/go/presence" },
+    { "source": "/api/health", "destination": "/api/go/health" },
+    { "source": "/api/health/rust", "destination": "/api/rust/health" },
+    { "source": "/api/receipts/:path*", "destination": "/api/rust/receipts" },
+    { "source": "/api/notifications/:path*", "destination": "/api/rust/notifications" },
+    { "source": "/api/worker", "destination": "/api/rust/worker" }
+  ],
+  "crons": [
+    { "path": "/api/worker", "schedule": "0 3 * * *" }
+  ]
+}
