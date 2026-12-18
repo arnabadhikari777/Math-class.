@@ -115,6 +115,8 @@ CHAT_STATUS_TOKEN_TTL_SECONDS = _int_env("CHAT_STATUS_TOKEN_TTL_SECONDS", 300, 6
 CHAT_STATUS_HEARTBEAT_SECONDS = _int_env("CHAT_STATUS_HEARTBEAT_SECONDS", 20, 5, 120)
 CHAT_STATUS_ONLINE_WINDOW_SECONDS = _int_env("CHAT_STATUS_ONLINE_WINDOW_SECONDS", 45, 10, 600)
 CHAT_STATUS_RECEIPT_POLL_SECONDS = _int_env("CHAT_STATUS_RECEIPT_POLL_SECONDS", 6, 3, 120)
+# how long the browser waits for ONE engine call (e.g. a cold Vercel start) before giving up and falling back to the normal chat
+CHAT_STATUS_REQUEST_TIMEOUT_SECONDS = _int_env("CHAT_STATUS_REQUEST_TIMEOUT_SECONDS", 8, 2, 30)
 CHAT_PUSH_SENDER = os.environ.get("CHAT_PUSH_SENDER", "python").strip().lower() or "python"   # python (default) | rust
 
 

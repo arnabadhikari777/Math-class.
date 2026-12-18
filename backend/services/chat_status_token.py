@@ -94,4 +94,5 @@ def public_config():
             "heartbeat_seconds": config.CHAT_STATUS_HEARTBEAT_SECONDS,
             "online_window_seconds": config.CHAT_STATUS_ONLINE_WINDOW_SECONDS,
             "receipt_poll_seconds": config.CHAT_STATUS_RECEIPT_POLL_SECONDS,
+            "request_timeout_seconds": config.CHAT_STATUS_REQUEST_TIMEOUT_SECONDS,
             "rust_push": rust_sender_active()}

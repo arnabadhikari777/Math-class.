@@ -187,7 +187,16 @@
                              headers: { Accept: "application/json", Authorization: "Bearer " + tok } };
                 if (body !== undefined) { init.headers["Content-Type"] = "application/json"; init.body = JSON.stringify(body); }
                 if (opts.keepalive) init.keepalive = true;
+                // A stalled call (cold start, dead network) must not hang for ever: give up after the .env timeout, back off and
+                // let the ordinary chat carry on.
+                var ctl = (typeof AbortController === "function") ? new AbortController() : null, timer = null;
+                if (ctl) {
+                    init.signal = ctl.signal;
+                    timer = setTimeout(function () { try { ctl.abort(); } catch (e) { /* ignore */ } },
+                                       Math.max(2, Math.min(30, S.cfg.request_timeout_seconds || 8)) * 1000);
+                }
                 return fetch(S.cfg.api_url + path, init).then(function (res) {
+                    if (timer) clearTimeout(timer);
                     return res.json().catch(function () { return null; }).then(function (j) {
                         if (res.status === 401 && !opts.retried) { S.token = null; opts.retried = true; return call(path, method, body, opts); }   // expired -> new token
                         if (res.status >= 500 || res.status === 429 || res.status === 401) { failed(); return null; }
@@ -195,7 +204,7 @@
                         if (j && j.error === "disabled") S.off = true;
                         return null;
                     });
-                }).catch(function () { failed(); return null; });
+                }).catch(function () { if (timer) clearTimeout(timer); failed(); return null; });
             });
         }
 
