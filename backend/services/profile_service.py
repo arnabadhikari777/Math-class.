@@ -10,6 +10,7 @@ from datetime import datetime
 
 from backend.db.connection import get_db
 from backend.services import image_service, image_store
+from backend.utils.timeutil import now_ist
 
 BIO_MAX = 300
 MAX_AVATAR_BYTES = 10 * 1024 * 1024
@@ -24,7 +25,7 @@ class ProfileError(Exception):
 
 
 def _now():
-    return datetime.now().isoformat(sep=" ", timespec="seconds")
+    return now_ist().isoformat(sep=" ", timespec="seconds")
 
 
 # ------------------------------------------------------------------ field validation

@@ -11,9 +11,8 @@ from backend.db.connection import get_db
 from backend.middleware.rate_limit import rate_limit
 from backend.services.activity_service import log_activity
 from backend.utils.validators import normalize_mobile
+from backend.utils.timeutil import now_ist_iso
 
-
-from backend.utils.timeutil import now_ist, now_ist_iso
 
 @app.route("/")
 def index():

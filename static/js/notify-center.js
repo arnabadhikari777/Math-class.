@@ -126,7 +126,7 @@
         var d = new Date(String(iso).replace(" ", "T"));
         if (isNaN(d.getTime())) return "";
         var o = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true };
-        if (/(Z|[+-]\d\d:?\d\d)$/i.test(String(iso).trim())) o.timeZone = "Asia/Kolkata"; /* Indian Standard Time */
+        if (/(Z|[+-]\d\d:?\d\d)$/i.test(String(iso).trim())) o.timeZone = "Asia/Kolkata";
         return d.toLocaleString("en-GB", o);
     }
 

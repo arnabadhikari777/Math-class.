@@ -14,9 +14,8 @@ from backend.services import exam_service
 from backend.services.activity_service import log_activity
 from backend.services.pdf_service import PdfFontError, build_student_result_pdf
 from backend.utils.helpers import percentage
+from backend.utils.timeutil import now_ist_iso
 
-
-from backend.utils.timeutil import now_ist, now_ist_iso
 
 @app.route("/teacher/tests/<int:test_id>/results")
 @teacher_login_required

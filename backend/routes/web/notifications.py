@@ -10,9 +10,10 @@ from backend.core import app
 from backend.services import notification_service, push_validation
 from backend.db.connection import get_db
 from backend.middleware.auth import student_login_required
+from backend.utils.timeutil import now_ist_iso
 
+MAX_DEVICES_PER_STUDENT = 10
 
-from backend.utils.timeutil import now_ist, now_ist_iso
 
 @app.route("/api/notifications")
 @student_login_required
@@ -105,6 +106,28 @@ def api_push_public_key():
     return jsonify({"publicKey": VAPID_PUBLIC_KEY})
 
 
+@app.route("/api/push/status", methods=["POST"])
+@student_login_required
+def api_push_status():
+    """What the SERVER knows about this device, so the Settings screen never guesses.
+
+    POST (not GET) because the endpoint URL identifies a device and must not end up in logs or history.
+    """
+    from backend.config import PUSH_ENABLED
+    from backend.services import settings_service
+    sid = session["student_id"]
+    endpoint = (request.get_json(silent=True) or {}).get("endpoint", "")
+    with get_db() as conn:
+        pref = bool(settings_service.get(conn, sid).get("notif_push", True))
+        saved = False
+        if isinstance(endpoint, str) and 0 < len(endpoint) <= push_validation.MAX_ENDPOINT:
+            saved = conn.execute("SELECT 1 FROM push_subscriptions WHERE endpoint=? AND student_id=?",
+                                 (endpoint, sid)).fetchone() is not None
+        devices = conn.execute("SELECT COUNT(*) FROM push_subscriptions WHERE student_id=?", (sid,)).fetchone()[0]
+    return jsonify({"ok": True, "server_ready": bool(PUSH_ENABLED), "preference_on": pref,
+                    "this_device_saved": saved, "devices": devices})
+
+
 @app.route("/api/push/subscribe", methods=["POST"])
 @student_login_required
 def api_push_subscribe():
@@ -137,6 +160,10 @@ def api_push_subscribe():
                  student_id=excluded.student_id, class_name=excluded.class_name,
                  p256dh=excluded.p256dh, auth=excluded.auth, host=excluded.host, fail_count=0""",
             (sid, class_name, endpoint, p256dh, auth, now, push_validation.endpoint_host(endpoint)))
+        # keep a student's device list bounded: the oldest rows go first (this device was just refreshed)
+        conn.execute("DELETE FROM push_subscriptions WHERE student_id=? AND id NOT IN "
+                     "(SELECT id FROM push_subscriptions WHERE student_id=? ORDER BY id DESC LIMIT ?)",
+                     (sid, sid, MAX_DEVICES_PER_STUDENT))
         conn.commit()
     return jsonify({"ok": True})
 

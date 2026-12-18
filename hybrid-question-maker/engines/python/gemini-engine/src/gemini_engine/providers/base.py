@@ -41,7 +41,7 @@ MODE_SCHEMA, MODE_SCHEMA_LEGACY, MODE_JSON, MODE_OFF = "schema", "schema_legacy"
 FORMAT_REMINDER = (
     "\n\nReply with ONE JSON object only (no markdown, no text outside the JSON) with exactly these keys: "
     '"question_text" (string), "options" (an object with the keys "A", "B", "C" and "D", each a string), '
-    '"correct_option" ("A", "B", "C" or "D"), "explanation" (string) and "check" (null, or the machine-check object described above).'
+    '"correct_option" ("A", "B", "C" or "D") and "check" (null, or the machine-check object described above). No explanation.'
 )
 
 
@@ -97,13 +97,13 @@ def question_schema(strict: bool) -> dict:
         check = {"type": ["object", "null"], "additionalProperties": False, "required": list(check_props),
                  "properties": {"kind": check_props["kind"], **{k: {"type": ["string", "null"]} for k in ("expression", "equation", "variable")}}}
         return {"type": "object", "additionalProperties": False,
-                "required": ["question_text", "options", "correct_option", "explanation", "check"],
+                "required": ["question_text", "options", "correct_option", "check"],
                 "properties": {"question_text": s, "options": opts, "correct_option": {"type": "string", "enum": list("ABCD")},
-                               "explanation": s, "check": check}}
+                               "check": check}}
     check = {"type": ["object", "null"], "properties": check_props}
-    return {"type": "object", "required": ["question_text", "options", "correct_option", "explanation"],
+    return {"type": "object", "required": ["question_text", "options", "correct_option"],
             "properties": {"question_text": s, "options": opts, "correct_option": {"type": "string", "enum": list("ABCD")},
-                           "explanation": s, "check": check}}
+                           "check": check}}
 
 
 class ProviderAdapter:

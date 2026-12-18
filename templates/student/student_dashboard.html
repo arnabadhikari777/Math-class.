@@ -76,7 +76,7 @@
       <div class="row-item">
         <div>
           <div class="ttl">{{ n.title }}</div>
-          <div class="meta">{{ n.subject or 'General' }} · {{ n.uploaded_at|ist(False) }}</div>
+          <div class="meta">{{ n.subject or 'General' }} · {{ n.uploaded_at|ist(false) }}</div>
         </div>
         <a href="{{ url_for('download_note', note_id=n.id) }}" class="btn btn-sm btn-outline" aria-label="Download {{ n.title }}"><i class="fa-solid fa-download" aria-hidden="true"></i></a>
       </div>
@@ -96,7 +96,7 @@
       <div class="row-item">
         <div>
           <div class="ttl">{{ r.test_title }}</div>
-          <div class="meta">{{ r.score }} / {{ r.total_marks }} · {{ r.submitted_at|ist(False) }}</div>
+          <div class="meta">{{ r.score }} / {{ r.total_marks }} · {{ r.submitted_at|ist(false) }}</div>
         </div>
         <div class="flex gap-1 items-center">
           <span class="badge {{ 'badge-success' if p >= 40 else 'badge-danger' }}">{{ p }}%</span>

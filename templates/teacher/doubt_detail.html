@@ -21,7 +21,7 @@
   <form method="POST" action="{{ url_for('teacher_doubt_view', doubt_id=d.id) }}" id="answerForm">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <label for="aText" class="sr-only">Answer</label>
-    <textarea id="aText" name="answer" rows="9" required maxlength="8000" placeholder="Write the answer for the student… (maths like $x^2$ is supported)">{{ d.teacher_answer or '' }}</textarea>
+    <textarea data-mathpad-auto="1" id="aText" name="answer" rows="9" required maxlength="8000" placeholder="Write the answer for the student… (maths like $x^2$ is supported)">{{ d.teacher_answer or '' }}</textarea>
     <p class="dbt-count" id="aCount" aria-live="polite">0 / 8000</p>
     <div class="dbt-save">
       <button class="btn btn-primary" type="submit" id="aSave">{{ 'Save changes' if d.teacher_answered_at else 'Save and publish answer' }}</button>

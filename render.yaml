@@ -43,6 +43,7 @@ services:
       - {key: AI_GEMINI_DEFAULT_MODEL, sync: false}    # e.g. gemini-3.5-flash-lite (blank = built-in default)
       - {key: AI_GEMINI_THINKING_LEVEL, sync: false}   # e.g. minimal
       - {key: AI_GEMINI_STRUCTURED, sync: false}       # e.g. schema (the old value 1 still works)
+      - {key: AI_OUTPUT_LANGUAGE, value: bn}           # bn (default) = Bengali-only MCQs | any = no language rule
       - {key: AI_MAX_OUTPUT_TOKENS, sync: false}       # e.g. 8192
       # NEW and OPTIONAL - add them in the Render Dashboard (Environment > Add Environment Variable) only when you want them. They are
       # not declared here on purpose: a variable listed in this file is managed by the Blueprint, and these must stay yours.

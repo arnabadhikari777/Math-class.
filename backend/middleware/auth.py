@@ -9,6 +9,7 @@ from flask import flash, jsonify, redirect, request, session, url_for
 
 from backend.core import app
 from backend.db.connection import get_db
+from backend.utils.timeutil import now_ist
 
 
 # The only writes a teacher may make while viewing as a student: leaving that mode.
@@ -49,7 +50,7 @@ def revoke_current_session():
     jti = session.get("jti")
     if not jti:
         return
-    now = datetime.now()
+    now = now_ist()
     try:
         with get_db() as conn:
             conn.execute("DELETE FROM revoked_sessions WHERE expires_at < ?", (now.isoformat(),))

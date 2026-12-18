@@ -32,7 +32,6 @@ OUTPUT: respond with one JSON object only (no markdown, no commentary) with exac
   "question_text": the complete question as the student will read it,
   "options": {"A": "...", "B": "...", "C": "...", "D": "..."},
   "correct_option": one of "A", "B", "C", "D",
-  "explanation": a short, correct explanation of why that option is right,
   "check": null, OR an object described under MACHINE CHECK below.
 
 MCQ RULES
@@ -50,14 +49,15 @@ CURRICULUM RULES
 - Never make a question harder by using unnecessarily complicated language or very large numbers. Difficulty must come from the thinking the question needs.
 
 LANGUAGE AND FORMAT
-- Write in clear, simple English suitable for the class. Use plain text; write mathematics in plain text (for example 3/4, 2^3, sqrt(16), x + 5 = 12). No LaTeX, no HTML, no markdown.
+- Write the question and all four options in clear Bengali (Bangla script) suitable for the class. Only when the subject is English, keep the English words or sentences being tested in English. Do not write an explanation.
+- Write numbers with the digits 0-9 and mathematics in plain text (for example 3/4, 2^3, sqrt(16), x + 5 = 12). Keep standard symbols, formulas and unit notation unchanged. No LaTeX, no HTML, no markdown.
 - Keep the question under 400 characters where possible and each option short.
 
 MACHINE CHECK (optional; set "check" to null unless it applies)
 Independent software will test your answer. When the correct answer is a single number that follows from ONE arithmetic expression, or from ONE equation in one unknown, add it:
   {"kind": "value", "expression": "<arithmetic expression whose value is the correct answer>"}   or
   {"kind": "equation", "equation": "<left side> = <right side>", "variable": "x"}   (the correct option is the value of x that satisfies the equation).
-Rules for "check": use only digits, + - * / ^ ( ), sqrt(), abs(), pi and the variable; always write multiplication with * (write 2*x, never 2x); use the same numbers that appear in your question; all four options must then be plain numbers (optionally with the same unit after the number). If the answer is not purely numeric or needs more than one expression, set "check" to null. Never put a check that you have not verified yourself.`
+Rules for "check": use only digits, + - * / ^ ( ), sqrt(), abs(), pi and the variable; always write multiplication with * (write 2*x, never 2x); use the same numbers that appear in your question; all four options must then be plain numbers (optionally with the same unit after the number). If the answer is not purely numeric or needs more than one expression, set "check" to null. At least half of the numbers in the check must appear in the question. Give numeric options exactly (fraction or sqrt form), never rounded. Never put a check that you have not verified yourself.`
 
 // Build creates the instruction for ONE question. avoid lists wording of questions that already exist in the set so the model does
 // not repeat them (the Go orchestrator also rejects duplicates itself).
@@ -86,12 +86,12 @@ func Build(sel Selection, avoid []string) (Instruction, error) {
 	if len(avoid) > 0 {
 		u.WriteString("\nThese questions already exist. Write a clearly different question (different idea, not just different numbers):\n")
 		for i, a := range avoid {
-			if i >= 40 {
+			if i >= 15 {
 				break
 			}
 			a = strings.Join(strings.Fields(a), " ")
-			if len(a) > 200 {
-				a = a[:200]
+			if r := []rune(a); len(r) > 90 { // cut by characters: Bengali letters are several bytes each
+				a = string(r[:90])
 			}
 			fmt.Fprintf(&u, "- %s\n", a)
 		}

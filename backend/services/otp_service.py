@@ -13,6 +13,7 @@ from backend.core import app
 from backend.db.connection import get_db
 from backend.config import local_otp_console_enabled
 from backend.services import email_service
+from backend.utils.timeutil import now_ist
 
 
 def generate_otp():
@@ -35,7 +36,7 @@ def create_and_send_otp(email, purpose="registration", background=False, cooldow
     if not email:
         return False, "Email is required.", None
 
-    now = datetime.now()
+    now = now_ist()
     with get_db() as conn:
         # Cooldown: block resend within 60 seconds
         if cooldown:
@@ -107,7 +108,7 @@ def verify_otp_code(email, entered_code, purpose="registration", generic=False):
         if row is None:
             return fail("No OTP found. Please request a new one.")
         try:
-            expired = datetime.now() > datetime.fromisoformat(row["expires_at"])
+            expired = now_ist() > datetime.fromisoformat(row["expires_at"])
         except Exception:
             expired = True
         if expired:

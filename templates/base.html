@@ -1,34 +1,46 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"{% if session.get('student_id') and user_settings %} data-settings-url="{{ url_for('student_settings_api') }}"{% if 'theme' in user_settings._saved %} data-user-theme="{{ user_settings.theme }}"{% endif %}{% if user_settings.font_size == 'large' %} data-font="large"{% endif %}{% endif %}>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <link rel="manifest" href="{{ url_for('manifest') }}">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#2563eb">
 <meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<script nonce="{{ csp_nonce() }}">(function(){try{var t=localStorage.getItem('amc-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#0b1020':'#ffffff');}}catch(e){}})();</script>
+<meta name="apple-mobile-web-app-title" content="Math Class">
+<meta name="application-name" content="Math Class">
+<meta name="description" content="Math Class: notes, timed tests, results, doubts and chat for students and teachers.">
+<script nonce="{{ csp_nonce() }}">(function(){try{var h=document.documentElement,u=h.getAttribute('data-user-theme');if(u==='light'||u==='dark'){localStorage.setItem('amc-theme',u);}else if(u==='system'){localStorage.removeItem('amc-theme');}var t=localStorage.getItem('amc-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#0b1020':'#2563eb');}}catch(e){}})();</script>
+<link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='icons/icon-180.png') }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
-<link rel="icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+<link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+<link rel="icon" type="image/png" sizes="48x48" href="{{ url_for('static', filename='icons/icon-48.png') }}">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<title>{% block title %}Math Class{% endblock %} · Arnab Math Class</title>
+<title>{% block title %}Home{% endblock %} · Math Class</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=9">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=12">
+{% if session.get('is_teacher') and not session.get('student_id') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher.css') }}?v=1">{% endif %}
+{% if session.get('student_id') or session.get('is_teacher') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/mathpad.css') }}?v=1">{% endif %}
 {% block extra_head %}{% endblock %}
 </head>
 {% set ep = request.endpoint or '' %}
 {% set is_student = session.get('student_id') and not session.get('is_teacher') %}
 {% set is_teacher = session.get('is_teacher') and not session.get('student_id') %}
+{# Which part of "Tests & Questions" is open (drives the sidebar and the bottom bar) #}
+{% set nav_lib = ep.startswith('studio.library') or ep.startswith('studio.category') or ep.startswith('studio.image') %}
+{% set nav_myq = ep.startswith('qbank.') and ep != 'qbank.import_to_test' %}
+{% set nav_tests = is_teacher and not nav_lib and not nav_myq and (ep in ('manage_tests','create_test','add_questions','delete_test','delete_question','teacher_student_result','release_results','download_student_result_pdf','qbank.import_to_test') or ep.startswith('test_') or ep.startswith('studio.')) %}
 <body class="{% if is_student or is_teacher %}has-bottom-nav{% endif %}{% if is_student %} student-shell{% elif is_teacher %} teacher-shell{% endif %}{% if ep == 'test_exam' %} exam-page{% endif %}"{% if ep == 'test_result' %} data-result-test="{{ (request.view_args or {}).get('test_id', '') }}"{% endif %}>
 
 <header class="topbar">
   <div class="flex items-center gap-1 tb-left">
     {% if is_teacher %}<button type="button" class="icon-btn menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>{% endif %}
-    <a href="{{ url_for('teacher_dashboard' if is_teacher else ('student_dashboard' if is_student else 'index')) }}" class="brand" aria-label="Arnab Math Class - home"><img class="brand-logo" src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="" width="34" height="34"><span class="nm">Arnab Math Class</span></a>
+    <a href="{{ url_for('teacher_dashboard' if is_teacher else ('student_dashboard' if is_student else 'index')) }}" class="brand" aria-label="Arnab Math Class - home"><img class="brand-logo" src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="" width="34" height="34"><span class="nm"><span class="nm-a">Arnab</span><span class="nm-b">Math Class</span></span></a>
   </div>
 
   {% if is_student %}
@@ -132,11 +144,13 @@
     <div class="side-title">Main</div>
     <a class="side-link {{ 'active' if ep == 'teacher_dashboard' }}" href="{{ url_for('teacher_dashboard') }}"><i class="fa-solid fa-gauge" aria-hidden="true"></i> Dashboard</a>
     <a class="side-link {{ 'active' if ep in ('students_list','admit_student','edit_student','student_history') }}" href="{{ url_for('students_list') }}"><i class="fa-solid fa-users" aria-hidden="true"></i> Students</a>
-    <a class="side-link {{ 'active' if ep in ('manage_tests','create_test','test_settings','test_review','test_results_view') or ep.startswith('test_') }}" href="{{ url_for('manage_tests') }}"><i class="fa-solid fa-file-pen" aria-hidden="true"></i> Tests</a>
-    <a class="side-link {{ 'active' if ep.startswith('qbank.') and ep != 'qbank.import_to_test' }}" href="{{ url_for('qbank.questions') }}"><i class="fa-solid fa-circle-question" aria-hidden="true"></i> My Questions</a>
-    <a class="side-link {{ 'active' if ep in ('studio.workspace_home','studio.test_questions','studio.question_edit','qbank.import_to_test') }}" href="{{ url_for('studio.workspace_home') }}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Test Workspace</a>
-    <a class="side-link {{ 'active' if ep.startswith('studio.library') or ep.startswith('studio.category') or ep.startswith('studio.image') }}" href="{{ url_for('studio.library') }}"><i class="fa-solid fa-images" aria-hidden="true"></i> Image Library</a>
     <a class="side-link {{ 'active' if ep == 'upload_note' }}" href="{{ url_for('upload_note') }}"><i class="fa-solid fa-book-open" aria-hidden="true"></i> Notes</a>
+    <div class="side-title">Tests &amp; Questions</div>
+    <a class="side-link {{ 'active' if nav_tests }}" href="{{ url_for('manage_tests') }}"><i class="fa-solid fa-file-pen" aria-hidden="true"></i> Tests</a>
+    <a class="side-link {{ 'active' if nav_myq }}" href="{{ url_for('qbank.questions') }}"><i class="fa-solid fa-layer-group" aria-hidden="true"></i> My Questions</a>
+    <a class="side-link {{ 'active' if nav_lib }}" href="{{ url_for('studio.library') }}"><i class="fa-solid fa-images" aria-hidden="true"></i> Image Library</a>
+    <a class="side-link {{ 'active' if ep == 'hybrid.bank' }}" href="{{ url_for('hybrid.bank') }}"><i class="fa-solid fa-database" aria-hidden="true"></i> Hybrid Question Bank</a>
+    <a class="side-link" href="{{ url_for('hybrid.launch') }}"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Hybrid Question Maker</a>
     <div class="side-title">Communication</div>
     <a class="side-link {{ 'active' if ep == 'manage_announcements' }}" href="{{ url_for('manage_announcements') }}"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Notices</a>
     <a class="side-link {{ 'active' if ep.startswith('teacher_doubt') }}" href="{{ url_for('teacher_doubts') }}"><i class="fa-solid fa-circle-question" aria-hidden="true"></i> Doubts{% if teacher_unread %} <span class="notif-badge side-badge">{{ teacher_unread }}</span>{% endif %}</a>
@@ -146,6 +160,8 @@
     <div class="side-title">Advanced</div>
     <a class="side-link {{ 'active' if ep == 'teacher_activity' }}" href="{{ url_for('teacher_activity') }}"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Activity Log</a>
     <a class="side-link {{ 'active' if ep == 'data_cleanup' }}" href="{{ url_for('data_cleanup') }}"><i class="fa-solid fa-broom" aria-hidden="true"></i> Data Cleanup</a>
+    <a class="side-link {{ 'active' if ep == 'teacher_media' }}" href="{{ url_for('teacher_media') }}"><i class="fa-solid fa-images" aria-hidden="true"></i> Storage &amp; Images</a>
+    <a class="side-link {{ 'active' if ep == 'teacher_audit_log' }}" href="{{ url_for('teacher_audit_log') }}"><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Audit Log</a>
     <a class="side-link" href="{{ url_for('export_students') }}"><i class="fa-solid fa-file-export" aria-hidden="true"></i> Export students</a>
   </aside>
   <div class="scrim" id="scrim" aria-hidden="true"></div>
@@ -179,8 +195,8 @@
 <nav class="bottom-nav" aria-label="Main">
   <a href="{{ url_for('teacher_dashboard') }}" class="{{ 'active' if ep == 'teacher_dashboard' }}"{% if ep == 'teacher_dashboard' %} aria-current="page"{% endif %}><span class="bi"><i class="fa-solid fa-gauge" aria-hidden="true"></i></span><span class="bl">Home</span></a>
   <a href="{{ url_for('students_list') }}" class="{{ 'active' if ep == 'students_list' }}"{% if ep == 'students_list' %} aria-current="page"{% endif %}><span class="bi"><i class="fa-solid fa-users" aria-hidden="true"></i></span><span class="bl">Students</span></a>
-  <a href="{{ url_for('manage_tests') }}" class="{{ 'active' if ep == 'manage_tests' }}"{% if ep == 'manage_tests' %} aria-current="page"{% endif %}><span class="bi"><i class="fa-solid fa-file-pen" aria-hidden="true"></i></span><span class="bl">Tests</span></a>
-  <a href="{{ url_for('qbank.questions') }}" class="{{ 'active' if ep.startswith('qbank.') }}"{% if ep.startswith('qbank.') %} aria-current="page"{% endif %}><span class="bi"><i class="fa-solid fa-circle-question" aria-hidden="true"></i></span><span class="bl">My Questions</span></a>
+  <a href="{{ url_for('manage_tests') }}" class="{{ 'active' if nav_tests }}"{% if nav_tests %} aria-current="page"{% endif %}><span class="bi"><i class="fa-solid fa-file-pen" aria-hidden="true"></i></span><span class="bl">Tests</span></a>
+  <a href="{{ url_for('qbank.questions') }}" class="{{ 'active' if nav_myq or nav_lib }}"{% if nav_myq or nav_lib %} aria-current="page"{% endif %}><span class="bi"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></span><span class="bl">Questions</span></a>
   <button type="button" id="moreBtn" aria-label="More" aria-expanded="false" aria-controls="sidebar"><span class="bi"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></span><span class="bl">More</span></button>
 </nav>
 {% endif %}
@@ -188,20 +204,37 @@
 <canvas id="confetti"></canvas>
 
 {% if is_student %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/ai-widget.css') }}?v=11">
-<script src="{{ url_for('static', filename='js/ai-widget.js') }}?v=11" defer></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ai-widget.css') }}?v=15">
+<script src="{{ url_for('static', filename='js/ai-widget.js') }}?v=15" defer></script>
 {% endif %}
-<script src="{{ url_for('static', filename='js/ui.js') }}?v=1" defer></script>
-<script src="{{ url_for('static', filename='js/shell.js') }}?v=3" defer></script>
-{% if is_student or is_teacher %}<script src="{{ url_for('static', filename='js/doubts.js') }}?v=3" defer></script>{% endif %}
+<script src="{{ url_for('static', filename='js/ui.js') }}?v=3" defer></script>
+<script src="{{ url_for('static', filename='js/shell.js') }}?v=4" defer></script>
+{% if is_student or is_teacher %}<script src="{{ url_for('static', filename='js/doubts.js') }}?v=4" defer></script>{% endif %}
+{% if is_teacher %}<script src="{{ url_for('static', filename='js/teacher.js') }}?v=1" defer></script>{% endif %}
 {% if is_student %}<script src="{{ url_for('static', filename='js/notify-center.js') }}?v=1" defer></script>
-<script src="{{ url_for('static', filename='js/chat.js') }}?v=2" defer></script>{% endif %}
+<script src="{{ url_for('static', filename='js/chat.js') }}?v=7" defer></script>{% endif %}
 <script src="{{ url_for('static', filename='js/app.js') }}?v=2" defer></script>
 <script src="{{ url_for('static', filename='js/math.js') }}?v=1" defer></script>
+{% if is_student or is_teacher %}<script src="{{ url_for('static', filename='js/mathlib.js') }}?v=1" defer></script>
+<script src="{{ url_for('static', filename='js/mathpad.js') }}?v=1" defer></script>{% endif %}
 <script nonce="{{ csp_nonce() }}">
   // ── PWA service worker ──
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' }).then(function (reg) {
+        // Look for a new service worker hourly and whenever the app comes back to the foreground
+        try {
+          if (reg && typeof reg.update === 'function') {
+            setInterval(function () { reg.update().catch(function () {}); }, 60 * 60 * 1000);
+            document.addEventListener('visibilitychange', function () {
+              if (document.visibilityState === 'visible') reg.update().catch(function () {});
+            });
+          }
+        } catch (e) {}
+      }).catch(function (err) {
+        if (window.console && console.warn) console.warn('Service worker registration failed:', err);
+      });
+    });
   }
 
   // Lightweight confetti (used on high scores)

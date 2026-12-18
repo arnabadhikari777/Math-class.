@@ -275,6 +275,41 @@ class HybridTests(unittest.TestCase):
         for url in ("/teacher/bank/questions", "/teacher/bank/questions/new", "/teacher/dashboard"):
             self.assertEqual(t.get(url).status_code, 200, url)
 
+    # ---- AI-generated questions (Hybrid Question Maker "generated-questions") ---------------------------------------------------
+    def test_14_bank_page_has_the_ai_generated_tab_with_every_filter(self):
+        html = self.teacher().get("/teacher/hybrid/bank").get_data(as_text=True)
+        for needle in ("js/hybrid_generated.js", 'id="hqg-class"', 'id="hqg-subject"', 'id="hqg-chapter"', 'id="hqg-set"', 'id="hqg-diff"',
+                       'id="hqg-from"', 'id="hqg-to"', 'id="hqg-by"', 'id="hqg-test"', "Draft test", "js/hybrid_bank.js"):
+            self.assertIn(needle, html)
+        self.assertNotIn("Published test", html.split('id="hqg-test"', 1)[1].split("</select>", 1)[0])      # only draft tests can be chosen
+        self.assertEqual(html.count('value="10">Difficulty 10'), 1)
+
+    def test_15_generated_question_payload_maps_options_and_keeps_order_and_marks(self):
+        t = self.teacher()
+        qs = [Q("একটি বর্গক্ষেত্রের বাহু ৪ সেমি হলে ক্ষেত্রফল কত?", "C", options={"A": "৮ বর্গ সেমি", "B": "১২ বর্গ সেমি", "C": "১৬ বর্গ সেমি", "D": "২০ বর্গ সেমি"}),
+              Q("2x + 3 = 11 হলে x এর মান কত?", "A", options={"A": "4", "B": "-4", "C": "7", "D": "1/4"}),
+              Q("৫০০ টাকার ১০% কত?", "D", options={"A": "৫০ টাকা", "B": "৫ টাকা", "C": "৫০০ টাকা", "D": "৫০ টাকা (সুদ)"})]
+        j = self.imp(t, self.draft, qs, marks=2).get_json()
+        self.assertEqual((j["added"], j["rejected"], j["skipped"]), (3, 0, 0), j)
+        rows = self.q("SELECT * FROM questions WHERE test_id=? AND question_text IN (?,?,?) ORDER BY sort_order, id", self.draft, *[x["question_text"] for x in qs])
+        self.assertEqual([(r["option_a"], r["option_b"], r["option_c"], r["option_d"], r["correct_option"], r["marks"]) for r in rows],
+                         [("৮ বর্গ সেমি", "১২ বর্গ সেমি", "১৬ বর্গ সেমি", "২০ বর্গ সেমি", "C", 2), ("4", "-4", "7", "1/4", "A", 2),
+                          ("৫০ টাকা", "৫ টাকা", "৫০০ টাকা", "৫০ টাকা (সুদ)", "D", 2)])
+        orders = [r["sort_order"] for r in rows]
+        self.assertEqual(orders, sorted(orders))
+        self.assertEqual(len(set(orders)), 3)
+
+    def test_16_failure_inside_the_import_rolls_everything_back(self):
+        t = self.teacher()
+        n_bank = len(self.q("SELECT id FROM bank_questions"))
+        n_q = len(self.q("SELECT id FROM questions WHERE test_id=?", self.draft))
+        with mock.patch("backend.services.question_library.import_into_test", side_effect=RuntimeError("boom")):
+            r = self.imp(t, self.draft, [Q("Rollback probe one", "A"), Q("Rollback probe two", "B")])
+        self.assertEqual(r.status_code, 500)
+        self.assertEqual(len(self.q("SELECT id FROM bank_questions")), n_bank)                     # the bank rows made before the failure are gone too
+        self.assertEqual(len(self.q("SELECT id FROM questions WHERE test_id=?", self.draft)), n_q)
+        self.assertEqual(self.imp(t, self.draft, [Q("Rollback probe one", "A")]).get_json()["added"], 1)   # and the same question can be added afterwards
+
 
 if __name__ == "__main__":
     unittest.main()

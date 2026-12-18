@@ -5,13 +5,12 @@ Schema is untouched: id, student_id, date, status, note, marked_at.
 """
 import re
 from datetime import date, datetime
+from backend.utils.timeutil import now_ist_iso
 
 STATUSES = ("present", "absent", "late", "excused")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
 
-
-from backend.utils.timeutil import now_ist, now_ist_iso
 
 class ValidationError(ValueError):
     pass
@@ -24,7 +23,7 @@ def parse_date(value):
         d = datetime.strptime(value, "%Y-%m-%d").date()
     except ValueError:
         raise ValidationError("date is not a real calendar date")
-    if d > now_ist().date():
+    if d > date.today():
         raise ValidationError("attendance cannot be marked for a future date")
     return d.isoformat()
 

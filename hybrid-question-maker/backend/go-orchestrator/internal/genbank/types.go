@@ -314,11 +314,17 @@ type Store interface {
 	Ping(ctx context.Context) error
 }
 
-// TextKey identifies a question's wording for duplicate protection: letters and digits only, lower-cased, hashed.
+// TextKey identifies a question's wording for duplicate protection: letters, digits, vowel signs and mathematical symbols only, lower-cased, hashed.
 func TextKey(text string) string {
 	var b strings.Builder
-	for _, r := range strings.ToLower(norm.NFKC.String(text)) {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+	rs := []rune(strings.ToLower(norm.NFKC.String(text)))
+	for i, r := range rs {
+		// letters, digits, Bengali vowel signs (marks) and the characters that carry meaning in mathematics are kept, so that
+		// "-3" and "3", "1/2" and "12" or "x^2-4" and "x^2+4" are different texts.
+		switch {
+		case unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) || strings.ContainsRune("+-*/^=<>%\u221a\u2220\u00b0", r):
+			b.WriteRune(r)
+		case r == '.' && i > 0 && i < len(rs)-1 && unicode.IsDigit(rs[i-1]) && unicode.IsDigit(rs[i+1]):
 			b.WriteRune(r)
 		}
 	}

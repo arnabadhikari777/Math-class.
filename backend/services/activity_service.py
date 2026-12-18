@@ -4,9 +4,8 @@
 from datetime import datetime
 
 from backend.db.connection import get_db
+from backend.utils.timeutil import now_ist_iso
 
-
-from backend.utils.timeutil import now_ist, now_ist_iso
 
 def log_activity(actor, action, detail=""):
     try:

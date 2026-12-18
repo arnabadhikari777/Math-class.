@@ -10,6 +10,7 @@ import re
 from datetime import datetime
 
 from flask import g, has_request_context
+from backend.utils.timeutil import now_ist
 
 BOOL = "bool"
 SCHEMA = {
@@ -99,7 +100,7 @@ def update(conn, sid, changes):
     conn.execute(
         "INSERT INTO student_settings (student_id, data, updated_at) VALUES (?,?,?) "
         "ON CONFLICT(student_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at",
-        (sid, json.dumps(current, ensure_ascii=False, sort_keys=True), datetime.now().isoformat(timespec="seconds")))
+        (sid, json.dumps(current, ensure_ascii=False, sort_keys=True), now_ist().isoformat(timespec="seconds")))
     if has_request_context():
         g.pop("_student_settings", None)
     return current

@@ -47,7 +47,8 @@
     "AI_GROQ_STRUCTURED",
     "AI_GROQ_REASONING_EFFORT",
     "AI_GROQ_BASE_URL",
-    "HYBRID_ENV"
+    "HYBRID_ENV",
+    "AI_OUTPUT_LANGUAGE"
   ],
   "startup_timeout_ms": 10000,
   "request_timeout_ms": 120000

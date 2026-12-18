@@ -27,6 +27,8 @@ from . import endpoints, keys
 from .config import Settings, load
 from .providers import ADAPTERS
 from .providers import base as pb
+from . import usage
+from .localize import localize
 from .validation import parse_model_text
 
 MAX_ATTEMPTS_PER_PROVIDER = 8
@@ -179,13 +181,14 @@ class Runtime:
             kind = out.kind
             if kind == pb.OK:
                 try:
-                    q = parse_model_text(out.text or "")
+                    q = localize(parse_model_text(out.text or ""), params.get("context") or {}, self.env)
                 except (ValueError, TypeError):
                     kind = pb.BAD_OUTPUT                   # never accepted, never saved
                 else:
                     st.mode_idx[model] = mode_idx
                     st.succeeded()
                     return {"question": q, "slot": slot}
+            usage.log(name, model, kind, res.body)
             if out.drop:                                   # the model refuses a feature: remove it and ask again (not a failed attempt)
                 drops += 1
                 attempts -= 1

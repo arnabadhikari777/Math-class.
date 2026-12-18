@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from typing import Any, Dict, Optional
 
 LETTERS = ("A", "B", "C", "D")
@@ -26,8 +27,21 @@ _THINK = re.compile(r"<think(?:ing)?>.*?</think(?:ing)?>", re.S | re.I)
 _MAX_TEXT = 200_000
 
 
+_MATH_KEEP = set("+-*/^=<>%\u221a\u2220\u00b0")
+
+
 def _norm(s: str) -> str:
-    return _NORM.sub("", s.lower())
+    """Comparison key for 'the same text': letters, digits, Bengali vowel signs (combining marks) and the characters that carry
+    meaning in mathematics (+ - * / ^ = < > % sqrt angle degree and a decimal point between digits) are kept. Stripping those
+    made -3 equal 3, 1/2 equal 12 and x^2-4 equal x^2+4, so valid hard questions were rejected as duplicates."""
+    s = unicodedata.normalize("NFKC", s).lower()
+    out = []
+    for i, ch in enumerate(s):
+        if ch.isalnum() or unicodedata.category(ch)[0] == "M" or ch in _MATH_KEEP:
+            out.append(ch)
+        elif ch == "." and 0 < i < len(s) - 1 and s[i - 1].isdigit() and s[i + 1].isdigit():
+            out.append(ch)
+    return "".join(out)
 
 
 def validate_check(c: Any) -> Optional[dict]:
@@ -59,8 +73,8 @@ def validate_question(obj: Any) -> Dict[str, Any]:
     """Strict check of the model's JSON. Raises ValueError with a short reason; returns the cleaned question."""
     if not isinstance(obj, dict):
         raise ValueError("not an object")
-    need = {"question_text", "options", "correct_option", "explanation"}
-    if not need <= set(obj) or set(obj) - (need | {"check"}):
+    need = {"question_text", "options", "correct_option"}
+    if not need <= set(obj) or set(obj) - (need | {"check", "explanation"}):
         raise ValueError("wrong set of keys")
     text = obj["question_text"]
     if not isinstance(text, str) or not (8 <= len(text.strip()) <= 1500):
@@ -83,7 +97,7 @@ def validate_question(obj: Any) -> Dict[str, Any]:
         raise ValueError("options must all be different")
     if not isinstance(obj["correct_option"], str) or obj["correct_option"] not in LETTERS:
         raise ValueError("correct_option must be A, B, C or D")
-    expl = obj["explanation"]
+    expl = obj.get("explanation", "")
     if not isinstance(expl, str) or len(expl) > 2000:
         raise ValueError("explanation is invalid")
     return {"question_text": text.strip(), "options": clean, "correct_option": obj["correct_option"],

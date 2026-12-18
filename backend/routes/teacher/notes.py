@@ -15,9 +15,8 @@ from backend.services import note_storage
 from backend.services.activity_service import log_activity
 from backend.services.notification_service import create_notification
 from backend.utils.validators import allowed_file
+from backend.utils.timeutil import now_ist_iso
 
-
-from backend.utils.timeutil import now_ist, now_ist_iso
 
 @app.route("/teacher/notes/upload", methods=["GET", "POST"])
 @teacher_login_required

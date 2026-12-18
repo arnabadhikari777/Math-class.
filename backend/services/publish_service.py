@@ -8,11 +8,10 @@ Notifications are sent ONLY by :func:`claim_notification`, which flips ``notifie
 conditional UPDATE - two clicks (or two tabs) can never both win, so no duplicates.
 """
 from datetime import datetime
+from backend.utils.timeutil import now_ist_iso
 
 OPTIONS = ("A", "B", "C", "D")
 
-
-from backend.utils.timeutil import now_ist, now_ist_iso
 
 def _now():
     return now_ist_iso()

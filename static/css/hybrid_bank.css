@@ -41,3 +41,9 @@
 .hqb-selectall{margin:4px 2px 10px}
 .hqb-actions[hidden]{display:none}
 @media (max-width:600px){.hqb-filters>*{flex:1 1 100%}.hqb-menu-list{left:auto;right:0}.hqb-card .hqb-btns{justify-content:space-between}}
+
+.hqg-tabs{display:flex;gap:8px;margin:0 0 12px}
+.hqg-cat{border:1px solid rgba(128,128,128,.35);border-radius:12px;padding:8px 12px;margin-bottom:14px}
+.hqg-cat-title{cursor:pointer;font-weight:700;font-size:1.05rem}
+.hqg-sub{margin-top:10px}
+.hqg-sub-head{display:flex;gap:10px;align-items:center;justify-content:space-between;margin:8px 0}

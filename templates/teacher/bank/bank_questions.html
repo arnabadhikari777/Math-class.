@@ -2,45 +2,90 @@
 {% block title %}My Questions{% endblock %}
 {% block content %}
 {% include "partials/_studio_nav.html" %}
-<div class="card">
-  <h2>My Questions</h2>
-  <p class="helper-text">Total questions in your library: {{ total }}. Questions kept here are not added to any test automatically; they are added only when imported from the Test Workspace.</p>
-  <div class="flex gap-1 flex-wrap mt-1">
-    <a class="btn btn-primary" href="{{ url_for('qbank.question_new') }}">+ New Question</a>
-  </div>
+{% set drafts = draft_tests() %}
+
+<div class="tq-tiles" style="grid-template-columns:repeat(2,1fr)">
+  <div class="tq-tile"><div class="v">{{ total }}</div><div class="l">In My Questions</div></div>
+  <div class="tq-tile"><div class="v">{{ rows|length }}</div><div class="l">{{ 'Matching this search' if (q or selected or with_image) else 'Shown below' }}</div></div>
 </div>
 
-<div class="card">
-  <form method="GET" class="flex gap-1 flex-wrap items-center">
-    <input type="text" name="q" value="{{ q }}" placeholder="Search question text" style="flex:1;min-width:180px">
-    <select name="category" style="min-width:160px">
+<div class="card" style="padding:.9rem">
+  <form method="GET" class="tq-filterbar">
+    <div class="tq-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+      <input type="search" name="q" value="{{ q }}" placeholder="Search question text" aria-label="Search question text"></div>
+    <select name="category" aria-label="Image category" data-autosubmit>
       <option value="">Image category: All</option>
       {% for c in categories %}<option value="{{ c.id }}" {{ 'selected' if selected == c.id }}>{{ c.name }}</option>{% endfor %}
     </select>
-    <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" name="with_image" value="1" {{ 'checked' if with_image }}> With image only</label>
-    <button class="btn btn-primary" type="submit">Filter</button>
+    <label style="display:flex;gap:.5rem;align-items:center;margin:0;min-height:44px;font-weight:500"><input type="checkbox" name="with_image" value="1" {{ 'checked' if with_image }} data-autosubmit> With image only</label>
+    <button class="btn btn-primary" type="submit"><i class="fa-solid fa-filter" aria-hidden="true"></i> Filter</button>
   </form>
+  {% if q or selected or with_image %}<p class="helper-text" style="margin:.5rem 0 0"><a href="{{ url_for('qbank.questions') }}">Clear filters</a></p>{% endif %}
 </div>
 
-<div class="card">
-  {% if rows %}
-  {% for r in rows %}
-  <div class="item-box" style="margin-bottom:12px">
-    <div class="item-title" style="font-family:'Noto Sans Bengali',Inter,sans-serif">{{ loop.index }}. {{ r.question_text }}</div>
-    {% if r.image_url %}<img src="{{ r.image_url|cdn_thumb(480) }}" loading="lazy" alt="" style="max-width:240px;max-height:160px;border-radius:8px;margin:6px 0;display:block;background:#fff"><div class="item-meta">Category: {{ r.category_name }}</div>{% endif %}
-    <div class="item-meta" style="font-family:'Noto Sans Bengali',Inter,sans-serif">
-      A) {{ r.option_a }} &nbsp; B) {{ r.option_b }} &nbsp; C) {{ r.option_c }} &nbsp; D) {{ r.option_d }}<br>
-      Correct: <span class="badge badge-green">{{ r.correct_option }}</span>
-    </div>
-    <div class="flex gap-1 flex-wrap mt-1">
-      <a class="btn btn-sm btn-outline" href="{{ url_for('qbank.question_edit', qid=r.id) }}">Edit</a>
-      <form method="POST" action="{{ url_for('qbank.question_delete', qid=r.id) }}" data-confirm="Delete this question from My Questions? (Copies in tests will remain.)">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="btn btn-sm btn-danger" type="submit">Delete</button>
-      </form>
-    </div>
+{% if rows %}
+<form method="POST" id="tqSelForm" data-action-template="{{ url_for('qbank.import_to_test', test_id=0) }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="flex gap-1 flex-wrap items-center" style="margin:0 0 .6rem;justify-content:space-between">
+    <label style="display:flex;gap:.6rem;align-items:center;margin:0;min-height:44px;font-weight:500"><input type="checkbox" id="selAll"> Select all in this list</label>
+    <span class="helper-text" style="margin:0">Tick questions to add them to a draft test.</span>
   </div>
-  {% endfor %}
-  {% else %}<div class="empty-state">No questions saved yet. Click "+ New Question", or click "Save to My Questions" next to a question in the Test Workspace.</div>{% endif %}
+
+  <div class="tq-qlist">
+    {% for r in rows %}
+    <article class="card tq-bq">
+      <span class="tq-bq-pick"><input type="checkbox" class="pickq" name="question_id" value="{{ r.id }}" aria-label="Select question {{ loop.index }}"></span>
+      <div class="tq-bq-body">
+        <div class="tq-qtext sq-bn">{{ loop.index }}. {{ r.question_text }}</div>
+        {% if r.image_url %}<img class="tq-qimg" src="{{ r.image_url|cdn_thumb(480) }}" loading="lazy" alt="">{% endif %}
+        <ul class="tq-opts sq-bn">
+          {% for letter, opt in [('A', r.option_a), ('B', r.option_b), ('C', r.option_c), ('D', r.option_d)] %}
+          <li class="{{ 'ok' if letter == r.correct_option }}"><b>{{ letter }}</b><span>{{ opt }}</span></li>
+          {% endfor %}
+        </ul>
+        <div class="tq-meta">
+          <span class="badge badge-green"><i class="fa-solid fa-check" aria-hidden="true"></i> Correct: {{ r.correct_option }}</span>
+          {% if r.image_url %}<span class="badge badge-info"><i class="fa-regular fa-image" aria-hidden="true"></i> Image: {{ r.category_name }}</span>{% endif %}
+        </div>
+        <div class="tq-bq-actions">
+          <a class="btn btn-sm btn-outline" href="{{ url_for('qbank.question_edit', qid=r.id) }}"><i class="fa-solid fa-pen" aria-hidden="true"></i> Edit</a>
+          <button class="btn btn-sm btn-danger" type="submit" form="delQ{{ r.id }}"><i class="fa-solid fa-trash" aria-hidden="true"></i> Delete</button>
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+
+  <div class="tq-selbar" id="tqSelBar">
+    <div class="row" style="justify-content:space-between"><strong id="tqSelCount">0 questions selected</strong>
+      <button type="button" class="btn btn-sm btn-outline" id="tqSelClear">Clear</button></div>
+    <div class="row">
+      <select id="tqSelTest" aria-label="Add to which test">
+        <option value="">Add to which draft test…</option>
+        {% for t in drafts %}<option value="{{ t.id }}">{{ t.title }}{% if t.class_name %} — {{ t.class_name }}{% endif %}</option>{% endfor %}
+      </select>
+      <label class="marks" style="margin:0">Marks <input type="number" name="marks" value="1" min="1" max="100" inputmode="numeric"></label>
+      <button class="btn btn-primary" type="submit" id="tqSelGo" disabled>Add to Test</button>
+    </div>
+    {% if not drafts %}<span class="helper-text" style="margin:0">No draft tests yet. <a href="{{ url_for('create_test') }}">Create a test</a> first.</span>{% endif %}
+  </div>
+</form>
+{# One small form per question for Delete: forms cannot be nested inside the selection form, so the button points here with form="..." #}
+{% for r in rows %}
+<form id="delQ{{ r.id }}" method="POST" action="{{ url_for('qbank.question_delete', qid=r.id) }}" data-confirm="Delete this question from My Questions? Copies already in tests and library images are not affected."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"></form>
+{% endfor %}
+{% else %}
+<div class="card tq-empty">
+  <div class="ic"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></div>
+  {% if q or selected or with_image %}
+  <h3>No questions match</h3><p>Try a different word or clear the filters.</p>
+  <a class="btn btn-outline" href="{{ url_for('qbank.questions') }}">Clear filters</a>
+  {% else %}
+  <h3>No saved questions yet</h3>
+  <p>Create a question here, or open a test and choose “Save to My Questions” next to a question to keep it for later.</p>
+  <a class="btn btn-primary" href="{{ url_for('qbank.question_new') }}"><i class="fa-solid fa-plus" aria-hidden="true"></i> New Question</a>
+  {% endif %}
 </div>
+{% endif %}
+{% include 'teacher/_confirm_modal.html' %}
 {% endblock %}

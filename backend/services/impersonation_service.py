@@ -11,12 +11,11 @@ import logging
 from datetime import datetime
 
 from backend.db.connection import get_db
+from backend.utils.timeutil import now_ist, now_ist_iso
 
 log = logging.getLogger(__name__)
 MAX_MINUTES = 60
 
-
-from backend.utils.timeutil import now_ist, now_ist_iso
 
 def start(student_id, ip):
     with get_db() as conn:

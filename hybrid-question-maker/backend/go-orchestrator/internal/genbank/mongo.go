@@ -38,6 +38,7 @@ func NewMongo(ctx context.Context, db *mongo.Database) (*Mongo, error) {
 		{m.qs, mongo.IndexModel{Keys: bson.D{{Key: "owner", Value: 1}, {Key: "text_key", Value: 1}}, Options: partialString("text_key").SetName("uq_owner_text_key")}},
 		{m.qs, mongo.IndexModel{Keys: bson.D{{Key: "owner", Value: 1}, {Key: "set_id", Value: 1}, {Key: "number", Value: 1}}, Options: options.Index().SetName("ix_owner_set_number")}},
 		{m.qs, mongo.IndexModel{Keys: bson.D{{Key: "owner", Value: 1}, {Key: "class_id", Value: 1}, {Key: "subject_id", Value: 1}, {Key: "chapter_id", Value: 1}, {Key: "topic_id", Value: 1}, {Key: "difficulty", Value: 1}}, Options: options.Index().SetName("ix_owner_category_difficulty")}},
+		{m.qs, mongo.IndexModel{Keys: bson.D{{Key: "owner", Value: 1}, {Key: "created_at", Value: -1}}, Options: options.Index().SetName("ix_owner_created")}},
 		{m.qs, mongo.IndexModel{Keys: bson.D{{Key: "owner", Value: 1}, {Key: "verification_status", Value: 1}, {Key: "created_at", Value: -1}}, Options: options.Index().SetName("ix_owner_status_created")}},
 		{m.sets, mongo.IndexModel{Keys: bson.D{{Key: "owner", Value: 1}, {Key: "created_at", Value: -1}}, Options: options.Index().SetName("ix_owner_created")}},
 		{m.sets, mongo.IndexModel{Keys: bson.D{{Key: "owner", Value: 1}, {Key: "class_id", Value: 1}, {Key: "subject_id", Value: 1}, {Key: "chapter_id", Value: 1}}, Options: options.Index().SetName("ix_owner_category")}},

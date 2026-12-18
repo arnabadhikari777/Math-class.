@@ -110,3 +110,15 @@ Unchanged by design: auth, dashboards, exams, AI, database, routes other than PW
 - PWA installability **requires HTTPS** (or localhost). Fixes assume production is already on HTTPS.
 - `beforeinstallprompt` does not fire on iOS; manual instructions are the supported path.
 - Old cache name `math-class-v11` is removed on activate; only `/static/*` is ever cached (no authenticated pages).
+
+---
+
+## Correction and follow-up (Dec 2026 re-audit)
+
+The report above was checked against the real files instead of being trusted. What held up and what did not:
+
+- **Held up:** the icon paths, real PNG data, `id` / `scope`, a service worker with a fetch handler, no caching of pages or API responses.
+- **Not right:** the "any" icons (48/96/192/512) had **opaque near-black corners** (the round logo sat on a black square) and the "maskable" icons used a **black** fill. Both were regenerated from the same logo: "any" icons now have transparent corners, maskable and the iOS touch icon use the logo's brand blue (`#044cbc`) with the artwork inside the 80% safe zone.
+- **Not right:** the Android install steps told people to pick "Install app" **or** "Add to Home screen". In Chrome, "Add to Home screen" is what makes a plain shortcut with a Chrome badge when the page is not treated as installable (or when an old shortcut already exists). The page now says so and tells people to remove the old icon first.
+- **Wrongly marked as passed:** `tests/test_backend.py::test_61` still expected cache `math-class-v11` while the worker already said `v12`, so the suite was red. It now expects `unpredictable-class-v13`.
+- Android WebAPK installation itself is **still NOT VERIFIED**: it needs a real device over HTTPS.

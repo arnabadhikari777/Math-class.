@@ -9,7 +9,7 @@
     <tbody>
     {% for r in rows %}
       <tr>
-        <td>{{ r.created_at[:19] }}</td>
+        <td>{{ r.created_at|ist }}</td>
         <td>{{ labels.get(r.action, r.action) }}</td>
         <td>{% if r.target_student_id %}<a href="{{ url_for('teacher_audit_log', student=r.target_student_id) }}">{{ r.student_name or ('#' ~ r.target_student_id) }}</a>{% else %}-{% endif %}</td>
         <td>{{ r.actor_type }}{% if r.actor_label %} ({{ r.actor_label }}){% endif %}</td>

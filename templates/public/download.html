@@ -4,9 +4,22 @@
 <div class="hero text-center">
   <h1><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> Install {{ site_name }}</h1>
   <p style="margin:0 auto;">Get one-tap access to notes, tests and results — right from your home screen. No app store needed.</p>
-  <div class="hero-actions" style="justify-content:center;">
-    <button id="installBtn" class="btn btn-accent" style="display:none;"><i class="fa-solid fa-download" aria-hidden="true"></i> Install Now</button>
+  <div class="hero-actions" style="justify-content:center; flex-wrap:wrap; gap:0.75rem;">
+    <button id="installBtn" type="button" class="btn btn-accent" style="display:none;" aria-label="Install app">
+      <i class="fa-solid fa-download" aria-hidden="true"></i> Install Now
+    </button>
+    <p id="installStatus" class="helper-text" style="display:none; width:100%; margin:0.5rem 0 0;" role="status"></p>
   </div>
+</div>
+
+<div class="card" id="alreadyInstalled" style="display:none;">
+  <h2><i class="fa-solid fa-circle-check" aria-hidden="true"></i> App already installed</h2>
+  <p class="helper-text mb-1">You are using {{ site_name }} as an installed app. Open it from your home screen or app list for the best experience.</p>
+  {% if session.get('student_id') %}
+    <a href="{{ url_for('student_dashboard') }}" class="btn btn-primary">Go to Dashboard</a>
+  {% else %}
+    <a href="{{ url_for('login') }}" class="btn btn-primary">Student Login</a>
+  {% endif %}
 </div>
 
 <div class="card" id="installHelp">
@@ -14,23 +27,39 @@
   <p class="helper-text mb-1">Follow the steps for your device. It only takes a few seconds and works completely free.</p>
 
   <div class="grid-3">
-    <div class="item-box">
+    <div class="item-box" id="helpAndroid">
       <div class="item-title"><i class="fa-brands fa-android" aria-hidden="true"></i> Android (Chrome)</div>
       <div class="item-meta">
-        Tap the <strong><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></strong> menu in Chrome <i class="fa-solid fa-arrow-right" aria-hidden="true"></i> <strong>Add to Home screen</strong> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i> <strong>Install</strong>.
-        Or just tap the "Install Now" button above if it appears.
+        <ol style="margin:0.5rem 0 0; padding-left:1.25rem; text-align:left;">
+          <li>Open this site in <strong>Chrome</strong>.</li>
+          <li>Tap the <strong><i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i></strong> menu (top right).</li>
+          <li>Choose <strong>Install app</strong>, then confirm with <strong>Install</strong>.</li>
+        </ol>
+        <p style="margin:0.5rem 0 0;">Or tap the <strong>Install Now</strong> button above when it appears.</p>
+        <p style="margin:0.5rem 0 0;"><strong>Important:</strong> if the menu only shows <strong>Add to Home screen</strong>, Chrome will make a plain shortcut with a small Chrome badge, not the app. If you already have an older {{ site_name }} icon on your home screen, remove it first (long-press the icon, then Remove or Uninstall), refresh this page, and install again. Some phones and browsers (for example in-app browsers or Chrome without Google Play services) cannot install the full app and can only add a shortcut.</p>
       </div>
     </div>
-    <div class="item-box">
+    <div class="item-box" id="helpIOS">
       <div class="item-title"><i class="fa-brands fa-apple" aria-hidden="true"></i> iPhone / iPad (Safari)</div>
       <div class="item-meta">
-        Tap the <strong>Share</strong> icon (square with an arrow) <i class="fa-solid fa-arrow-right" aria-hidden="true"></i> <strong>Add to Home Screen</strong> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i> <strong>Add</strong>.
+        <ol style="margin:0.5rem 0 0; padding-left:1.25rem; text-align:left;">
+          <li>Open this site in <strong>Safari</strong> (not Chrome).</li>
+          <li>Tap the <strong>Share</strong> button <i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i> at the bottom.</li>
+          <li>Scroll and tap <strong>Add to Home Screen</strong>.</li>
+          <li>Tap <strong>Add</strong> in the top right.</li>
+        </ol>
+        <p style="margin:0.5rem 0 0;">iOS does not support a one-tap install button — use the steps above.</p>
       </div>
     </div>
-    <div class="item-box">
+    <div class="item-box" id="helpDesktop">
       <div class="item-title"><i class="fa-solid fa-laptop" aria-hidden="true"></i> Desktop (Chrome / Edge)</div>
       <div class="item-meta">
-        Click the <strong>install icon</strong> in the address bar, or the browser menu <i class="fa-solid fa-arrow-right" aria-hidden="true"></i> <strong>Install {{ site_name }}</strong>.
+        <ol style="margin:0.5rem 0 0; padding-left:1.25rem; text-align:left;">
+          <li>Look for the <strong>install icon</strong> in the address bar.</li>
+          <li>Or open the browser menu → <strong>Install {{ site_name }}</strong>.</li>
+          <li>Confirm installation.</li>
+        </ol>
+        <p style="margin:0.5rem 0 0;">You can also use the <strong>Install Now</strong> button when it appears.</p>
       </div>
     </div>
   </div>
@@ -50,7 +79,7 @@
   </div>
 </div>
 
-<div class="card text-center">
+<div class="card text-center" id="downloadFooterActions">
   {% if session.get('student_id') %}
     <a href="{{ url_for('student_dashboard') }}" class="btn btn-primary">Go to Dashboard</a>
   {% else %}
@@ -62,26 +91,106 @@
 
 {% block extra_js %}
 <script nonce="{{ csp_nonce() }}">
-  // Progressive enhancement: show a native "Install" button when the browser supports it.
-  let deferredInstallPrompt = null;
-  window.addEventListener('beforeinstallprompt', (e) => {
+(function () {
+  var deferredInstallPrompt = null;
+  var installBtn = document.getElementById('installBtn');
+  var installStatus = document.getElementById('installStatus');
+  var alreadyInstalled = document.getElementById('alreadyInstalled');
+  var installHelp = document.getElementById('installHelp');
+
+  function isStandalone() {
+    return window.matchMedia('(display-mode: standalone)').matches
+      || window.navigator.standalone === true
+      || document.referrer.indexOf('android-app://') === 0;
+  }
+
+  function isIos() {
+    var ua = window.navigator.userAgent || '';
+    return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function isAndroid() {
+    return /Android/i.test(window.navigator.userAgent || '');
+  }
+
+  function setStatus(text, show) {
+    if (!installStatus) return;
+    installStatus.textContent = text || '';
+    installStatus.style.display = show ? 'block' : 'none';
+  }
+
+  // Already running as installed PWA
+  if (isStandalone()) {
+    if (installBtn) installBtn.style.display = 'none';
+    if (alreadyInstalled) alreadyInstalled.style.display = 'block';
+    if (installHelp) installHelp.style.display = 'none';
+    setStatus('This app is already installed on this device.', true);
+    return;
+  }
+
+  // Highlight platform-specific help
+  try {
+    if (isIos()) {
+      var a = document.getElementById('helpAndroid');
+      var d = document.getElementById('helpDesktop');
+      if (a) a.style.opacity = '0.55';
+      if (d) d.style.opacity = '0.55';
+      setStatus('On iPhone/iPad, use Safari → Share → Add to Home Screen.', true);
+    } else if (isAndroid()) {
+      var i = document.getElementById('helpIOS');
+      var d2 = document.getElementById('helpDesktop');
+      if (i) i.style.opacity = '0.55';
+      if (d2) d2.style.opacity = '0.55';
+    } else {
+      var a2 = document.getElementById('helpAndroid');
+      var i2 = document.getElementById('helpIOS');
+      if (a2) a2.style.opacity = '0.55';
+      if (i2) i2.style.opacity = '0.55';
+    }
+  } catch (e) { /* ignore */ }
+
+  // Native install prompt (Chrome/Edge/Android Chrome)
+  window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     deferredInstallPrompt = e;
-    const btn = document.getElementById('installBtn');
-    if (btn) btn.style.display = 'inline-flex';
+    if (installBtn) {
+      installBtn.style.display = 'inline-flex';
+      installBtn.disabled = false;
+    }
+    setStatus('Ready to install — tap Install Now.', true);
   });
-  const installBtn = document.getElementById('installBtn');
+
   if (installBtn) {
-    installBtn.addEventListener('click', async () => {
-      if (!deferredInstallPrompt) return;
+    installBtn.addEventListener('click', function () {
+      if (!deferredInstallPrompt) {
+        setStatus('Use the steps below for your device to install the app.', true);
+        return;
+      }
+      installBtn.disabled = true;
       deferredInstallPrompt.prompt();
-      await deferredInstallPrompt.userChoice;
-      deferredInstallPrompt = null;
-      installBtn.style.display = 'none';
+      deferredInstallPrompt.userChoice.then(function (choice) {
+        deferredInstallPrompt = null;
+        if (choice && choice.outcome === 'accepted') {
+          installBtn.style.display = 'none';
+          setStatus('Installing…', true);
+        } else {
+          installBtn.disabled = false;
+          setStatus('Installation cancelled. You can try again anytime.', true);
+        }
+      }).catch(function () {
+        installBtn.disabled = false;
+        setStatus('Could not open the install dialog. Use the steps below instead.', true);
+      });
     });
   }
-  window.addEventListener('appinstalled', () => {
+
+  window.addEventListener('appinstalled', function () {
+    deferredInstallPrompt = null;
     if (installBtn) installBtn.style.display = 'none';
+    if (alreadyInstalled) alreadyInstalled.style.display = 'block';
+    if (installHelp) installHelp.style.display = 'none';
+    setStatus('App installed successfully. You can open it from your home screen.', true);
   });
+})();
 </script>
 {% endblock %}

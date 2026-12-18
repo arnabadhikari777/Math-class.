@@ -27,6 +27,7 @@ from backend.services import publish_service
 from backend.services import question_library as qlib
 from backend.utils.question_hash import content_hash
 from backend.db import get_db
+from backend.utils.timeutil import now_ist_iso
 
 bp = Blueprint("studio", __name__, url_prefix="/teacher/studio")
 
@@ -34,8 +35,6 @@ MAX_FILES_PER_UPLOAD = 10
 MAX_QUESTIONS_PER_SAVE = 100
 PICKER_LIMIT = 1000
 
-
-from backend.utils.timeutil import now_ist, now_ist_iso
 
 def teacher_only(f):
     @wraps(f)

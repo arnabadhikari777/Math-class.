@@ -177,7 +177,11 @@ func (p *ProcessEngine) Start(ctx context.Context) error {
 		for sc.Scan() {
 			l := logging.Redact(sc.Text())
 			p.tail.write(l + "\n")
-			p.log.Debug("engine stderr", "line", l)
+			if strings.Contains(l, `"ai_token_usage"`) { // token counts only: visible at the default log level
+				p.log.Info("ai token usage", "line", l)
+			} else {
+				p.log.Debug("engine stderr", "line", l)
+			}
 		}
 	}()
 	go func() { // reaper

@@ -10,11 +10,10 @@ from backend.db import get_db
 from backend.utils.api_response import fail, ok, page_meta, paging, teacher_api
 from backend.services import attendance_service as att
 from backend.services import teacher_service as svc
+from backend.utils.timeutil import now_ist, now_ist_iso
 
 bp = Blueprint("api_teacher", __name__, url_prefix="/api/v1/teacher")
 
-
-from backend.utils.timeutil import now_ist, now_ist_iso
 
 @bp.get("/overview")
 @teacher_api

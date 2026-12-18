@@ -2,15 +2,13 @@
 """Small shared helpers (percentage, date parsing, streak counting)."""
 
 from datetime import datetime, timedelta
+from backend.utils.timeutil import now_ist
 
 
 def percentage(score, total):
     if total <= 0:
         return 0
     return round((score / total) * 100, 1)
-
-
-from backend.utils.timeutil import now_ist
 
 
 def _parse_dt(value):

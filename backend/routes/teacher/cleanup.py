@@ -9,9 +9,8 @@ from backend.core import app
 from backend.db.connection import get_db
 from backend.middleware.auth import teacher_login_required
 from backend.services.activity_service import log_activity
-
-
 from backend.utils.timeutil import now_ist, now_ist_iso
+
 
 @app.route("/teacher/cleanup", methods=["GET"])
 @teacher_login_required

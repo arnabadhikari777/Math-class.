@@ -117,6 +117,7 @@ func newMultiProviderEnv(t *testing.T, b p2Backend, f *fakeProviders) *env {
 	t.Setenv("GEMINI_API_KEY_1", secretGemini)
 	t.Setenv("OPENAI_API_KEY_1", secretOpenAI)
 	t.Setenv("AI_DEFAULT_PROVIDER", "gemini")
+	t.Setenv("AI_OUTPUT_LANGUAGE", "any") // this test feeds English sample questions through the real engine
 	t.Setenv("AI_FALLBACK_PROVIDERS", "openai")
 	t.Setenv("AI_GEMINI_BASE_URL", f.srv.URL+"/gemini")
 	t.Setenv("AI_OPENAI_BASE_URL", f.srv.URL+"/openai")

@@ -26,11 +26,10 @@ def legacy_response_schema() -> dict:
             "question_text": s,
             "options": {"type": "OBJECT", "properties": {k: s for k in "ABCD"}, "required": list("ABCD")},
             "correct_option": {"type": "STRING", "enum": list("ABCD")},
-            "explanation": s,
             "check": {"type": "OBJECT", "nullable": True, "properties": {"kind": {"type": "STRING", "enum": ["value", "equation"]},
                                                                            "expression": s, "equation": s, "variable": s}},
         },
-        "required": ["question_text", "options", "correct_option", "explanation"],
+        "required": ["question_text", "options", "correct_option"],
     }
 
 

@@ -21,6 +21,7 @@ from flask import (Blueprint, abort, flash, redirect, render_template, request,
                    session, url_for)
 
 from backend.services import cloudinary_client as cdn
+from backend.services import settings_service
 from backend.services import image_service
 from backend.services import publish_service
 from backend.services import question_library as qlib
@@ -28,6 +29,7 @@ from backend.utils.question_hash import content_hash
 from backend.db import escape_like, get_db
 
 from backend.utils.helpers import safe_back  # noqa: E402
+from backend.utils.timeutil import now_ist_iso
 bp = Blueprint("qbank", __name__, url_prefix="/teacher/bank")
 
 MAX_FILES_PER_UPLOAD = 10
@@ -35,8 +37,6 @@ MAX_IMPORT_AT_ONCE = 200
 LIST_LIMIT = 300
 PICKER_LIMIT = 2000
 
-
-from backend.utils.timeutil import now_ist, now_ist_iso
 
 def teacher_page(f):
     @wraps(f)
@@ -52,6 +52,12 @@ def teacher_page(f):
 
 @bp.app_template_filter("cdn_thumb")
 def _cdn_thumb(url, width=320):
+    try:                                   # "Data saver" (student setting): smaller pictures, same page
+        sid = session.get("student_id")
+        if sid and not session.get("is_teacher") and settings_service.for_student(sid)["data_saver"]:
+            width = min(int(width), 400)
+    except Exception:
+        pass
     return cdn.thumb_url(url, width)
 
 

@@ -7,12 +7,11 @@ transaction; the physical delete happens afterwards. If the physical delete fail
 Nothing is ever left half-deleted without a record."""
 import logging
 from datetime import datetime
+from backend.utils.timeutil import now_ist_iso
 
 log = logging.getLogger(__name__)
 MAX_ATTEMPTS = 8
 
-
-from backend.utils.timeutil import now_ist, now_ist_iso
 
 def enqueue(conn, kind, ref, reason=""):
     now = now_ist_iso()

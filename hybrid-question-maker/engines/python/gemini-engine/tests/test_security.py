@@ -241,7 +241,10 @@ def test_only_client_py_imports_the_network_and_nothing_logs_or_prints():
         src = p.read_text()
         if p.name != "client.py":
             assert "urllib.request" not in src and "http.client" not in src and "import socket" not in src and "import ssl" not in src, p.name
-        assert "print(" not in src and "import logging" not in src and "sys.stderr" not in src, p.name
+        if p.name == "usage.py":   # the one allowed writer: integer token counts + provider/model names, never text or keys (next test)
+            assert "import logging" not in src
+        else:
+            assert "print(" not in src and "import logging" not in src and "sys.stderr" not in src, p.name
         for banned in ("import requests", "import httpx", "import aiohttp", "subprocess", "google.genai", "import openai", "import groq"):
             assert banned not in src, (p.name, banned)
 

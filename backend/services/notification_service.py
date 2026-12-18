@@ -4,34 +4,50 @@
 from datetime import datetime
 
 from backend.db.connection import get_db
-from backend.services.push_service import send_push_to_class
+from backend.services.push_service import kick, send_push_to_class
+from backend.utils.timeutil import now_ist_iso
 
 
-from backend.utils.timeutil import now_ist, now_ist_iso
-
-def create_notification(title, message, notif_type="info", class_name="", link=""):
-    """Insert an in-app notification for students (optionally filtered by class)."""
+def create_notification(title, message, notif_type="info", class_name="", link="", event_key=None):
+    """Insert an in-app notification for students (optionally one class) and queue the push with it."""
+    kind = "announcement" if notif_type == "notice" else "other"
     try:
         with get_db() as conn:
-            conn.execute(
+            cur = conn.execute(
                 """INSERT INTO notifications (title, message, notif_type, class_name, link, created_at)
                    VALUES (?,?,?,?,?,?)""",
                 (title, message, notif_type, class_name or "", link or "", now_ist_iso())
             )
+            send_push_to_class(title, message, link=link, class_name=class_name, conn=conn, kind=kind,
+                               event_key=event_key or "notif-%d" % cur.lastrowid)
             conn.commit()
+        kick()
     except Exception as e:
         print(f"[notification] {e}")
-    # Also push a real phone/browser notification to whoever has allowed it.
-    send_push_to_class(title, message, link=link, class_name=class_name)
 
 
-def notify_student(student_id, title, message, link="", notif_type="chat", push=True):
+def _prefs(student_id):
+    try:
+        from backend.services import settings_service
+        with get_db() as conn:
+            return settings_service.get(conn, student_id)
+    except Exception:
+        return {}
+
+
+def notify_student(student_id, title, message, link="", notif_type="chat", push=True, message_id=None):
     """A notification only ONE student sees (bell + optional phone push).
 
     One row per (student, link): a new message in the same chat refreshes that row and makes it
     unread again, so ten messages never become ten bell entries.
     """
     now = now_ist_iso()
+    prefs = _prefs(student_id)
+    muted_type = {"chat": "notif_chat", "doubt": "notif_doubt"}.get(notif_type)
+    if muted_type and not prefs.get(muted_type, True):
+        return False                       # the student switched this kind of notification off in Settings
+    if not prefs.get("notif_push", True):
+        push = False
     try:
         with get_db() as conn:
             row = conn.execute(
@@ -42,18 +58,24 @@ def notify_student(student_id, title, message, link="", notif_type="chat", push=
                              (title, message, now, row["id"]))
                 conn.execute("DELETE FROM notification_reads WHERE notification_id=? AND student_id=?",
                              (row["id"], student_id))
+                notif_id = row["id"]
             else:
-                conn.execute(
+                cur = conn.execute(
                     """INSERT INTO notifications (title, message, notif_type, class_name, link, created_at, student_id)
                        VALUES (?,?,?,?,?,?,?)""",
                     (title, message, notif_type, "", link or "", now, student_id))
+                notif_id = cur.lastrowid
+            if push:
+                send_push_to_class(title, message, link=link, student_id=student_id, conn=conn,
+                                   kind="chat" if notif_type == "chat" else "other", message_id=message_id,
+                                   event_key="msg-%d" % message_id if message_id else "notif-%d-%s" % (notif_id, now))
             conn.commit()
         saved = True
     except Exception as e:
         print(f"[notification] {e}")
         saved = False
-    if push:
-        send_push_to_class(title, message, link=link, student_id=student_id)
+    if push and saved:
+        kick()
     return saved
 
 

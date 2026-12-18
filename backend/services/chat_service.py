@@ -14,8 +14,12 @@ import re
 import sqlite3
 from datetime import datetime, timezone
 
+from werkzeug.utils import secure_filename
+
+from backend import config
 from backend.db.connection import escape_like, get_db
 from backend.middleware.rate_limit import _bucket_ok
+from backend.services import chat_files, chat_status_token, image_service, image_store, settings_service
 from backend.services.notification_service import mark_link_read, notify_student
 
 ONLINE_SECONDS = 45          # heartbeat is ~20 s, so 45 s tolerates one missed beat
@@ -90,14 +94,19 @@ def set_privacy(me, is_public):
 
 def _student(conn, sid):
     return conn.execute(
-        "SELECT s.id, s.name, s.class_name, COALESCE(p.is_public,1) AS is_public, p.last_seen_at "
+        "SELECT s.id, s.name, s.class_name, s.profile_image_url, COALESCE(p.is_public,1) AS is_public, p.last_seen_at "
         "FROM students s LEFT JOIN chat_profiles p ON p.student_id=s.id "
         "WHERE s.id=? AND " + _ELIGIBLE, (sid,)).fetchone()
 
 
-def _peer_card(row):
-    return {"id": row["id"], "name": row["name"], "class_name": row["class_name"],
+def _peer_card(row, privacy=None):
+    """``privacy`` = the PEER's own settings; the photo is only added when they allow it."""
+    card = {"id": row["id"], "name": row["name"], "class_name": row["class_name"],
             "is_public": bool(row["is_public"])}
+    if privacy is not None and privacy.get("chat_show_photo", True) and "profile_image_url" in row.keys() \
+            and row["profile_image_url"]:
+        card["avatar"] = image_store.thumb(row["profile_image_url"], 96)
+    return card
 
 
 # ------------------------------------------------------------------ conversations
@@ -251,14 +260,59 @@ def list_people(me, q="", page=1):
 
 
 # ------------------------------------------------------------------ messages
-def _serialize(row, me):
+MAX_CHAT_IMAGE_BYTES = 10 * 1024 * 1024
+MAX_EDITS = 30
+# "delete for me": a message hidden by this student (the other student still sees it)
+_NOT_HIDDEN = ("NOT EXISTS (SELECT 1 FROM chat_message_hidden h WHERE h.message_id=chat_messages.id "
+               "AND h.student_id=?)")
+
+
+def _preview_text(p):
+    if p is None or p["deleted_for_all"]:
+        return ""
+    if p["kind"] == "image":
+        return "Photo"
+    if p["kind"] == "file":
+        return p["attachment_name"] or "File"
+    return (p["body"] or "")[:120]
+
+
+def _attachment(row):
+    if row["deleted_for_all"] or row["kind"] not in ("image", "file"):
+        return None
+    if row["kind"] == "image":
+        return {"kind": "image", "url": image_store.thumb(row["attachment_url"], 720), "full": row["attachment_url"],
+                "name": row["attachment_name"], "size": row["attachment_size"]}
+    return {"kind": "file", "url": "/api/chat/messages/%d/file" % row["id"], "name": row["attachment_name"],
+            "size": row["attachment_size"], "mime": row["attachment_mime"]}
+
+
+def _serialize(row, me, reply_row=None):
     deleted = bool(row["deleted_for_all"])
+    reply = None
+    if row["reply_to_id"]:
+        reply = {"id": row["reply_to_id"], "mine": bool(reply_row and reply_row["sender_id"] == me),
+                 "kind": reply_row["kind"] if reply_row else "text",
+                 "text": _preview_text(reply_row), "deleted": reply_row is None or bool(reply_row["deleted_for_all"])}
     return {
-        "id": row["id"], "mine": row["sender_id"] == me,
+        "id": row["id"], "mine": row["sender_id"] == me, "kind": row["kind"],
         "body": "" if deleted else row["body"], "deleted": deleted,
+        "edited": bool(row["edited_at"]) and not deleted,
+        "reply": None if deleted else reply, "attachment": _attachment(row),
         "status": row["status"], "created_at": iso_z(row["created_at"]),
         "delivered_at": iso_z(row["delivered_at"]), "seen_at": iso_z(row["seen_at"]),
     }
+
+
+def _serialize_many(conn, rows, me):
+    ids = list({r["reply_to_id"] for r in rows if r["reply_to_id"]})
+    prev = {}
+    if ids:
+        marks = ",".join("?" * len(ids))
+        for p in conn.execute("SELECT id, sender_id, body, kind, attachment_name, deleted_for_all FROM chat_messages "
+                              "WHERE id IN (%s)" % marks, ids):
+            prev[p["id"]] = p
+    return [_serialize(r, me, prev.get(r["reply_to_id"])) for r in rows]
 
 
 def _peer_state(conn, peer_id, cid):
@@ -266,7 +320,9 @@ def _peer_state(conn, peer_id, cid):
                      (peer_id,)).fetchone()
     last_seen = p["last_seen_at"] if p else None
     typing = bool(p and p["typing_conv_id"] == cid and (_age_seconds(p["typing_at"]) or 999) <= TYPING_SECONDS)
-    return {"online": is_online(last_seen), "last_seen": iso_z(last_seen), "typing": typing}
+    show = settings_service.get(conn, peer_id).get("chat_show_last_seen", True)   # the PEER decides what they share
+    return {"online": bool(show and is_online(last_seen)), "last_seen": iso_z(last_seen) if show else None,
+            "typing": typing, "shared": bool(show)}
 
 
 def _mark_delivered(conn, me, cid=None):
@@ -287,21 +343,22 @@ def history(me, cid, before=None, readonly=False):
         if not readonly:
             _mark_delivered(conn, me, cid)
             conn.commit()
-        args = [cid]
-        sql = "SELECT * FROM chat_messages WHERE conversation_id=?"
+        args = [cid, me]
+        sql = "SELECT * FROM chat_messages WHERE conversation_id=? AND " + _NOT_HIDDEN
         if before:
             sql += " AND id<?"
             args.append(int(before))
         rows = conn.execute(sql + " ORDER BY id DESC LIMIT ?", args + [PAGE + 1]).fetchall()
         has_more = len(rows) > PAGE
         rows = list(reversed(rows[:PAGE]))
-        return {"messages": [_serialize(r, me) for r in rows], "has_more": has_more,
-                "server_time": iso_z(now()),
-                "peer": dict(_peer_card(peer), **_peer_state(conn, peer["id"], cid)) if peer else None}
+        card = dict(_peer_card(peer, settings_service.get(conn, peer["id"])),
+                    **_peer_state(conn, peer["id"], cid)) if peer else None
+        return {"messages": _serialize_many(conn, rows, me), "has_more": has_more,
+                "server_time": iso_z(now()), "peer": card}
 
 
 def poll(me, cid, after=0, since=None, readonly=False):
-    """New messages after id ``after`` + status/delete changes since ``since`` (server time of the last poll)."""
+    """New messages after id ``after`` + status/edit/delete changes since ``since`` (server time of the last poll)."""
     stamp = now()
     with get_db() as conn:
         conv = _member(conn, me, cid)
@@ -309,15 +366,18 @@ def poll(me, cid, after=0, since=None, readonly=False):
             _mark_delivered(conn, me, cid)
             _upsert(conn, me, last_seen_at=stamp, active_conv_id=cid, active_at=stamp)
             conn.commit()
-        new = conn.execute("SELECT * FROM chat_messages WHERE conversation_id=? AND id>? ORDER BY id LIMIT 100",
-                           (cid, int(after or 0))).fetchall()
-        updates = []
+        new = conn.execute("SELECT * FROM chat_messages WHERE conversation_id=? AND id>? AND " + _NOT_HIDDEN +
+                           " ORDER BY id LIMIT 100", (cid, int(after or 0), me)).fetchall()
+        updates, hidden = [], []
         if since:
             since_db = since.rstrip("Z")
             updates = conn.execute(
-                "SELECT * FROM chat_messages WHERE conversation_id=? AND id<=? AND updated_at>?",
-                (cid, int(after or 0), since_db)).fetchall()
-        return {"messages": [_serialize(r, me) for r in new], "updates": [_serialize(r, me) for r in updates],
+                "SELECT * FROM chat_messages WHERE conversation_id=? AND id<=? AND updated_at>? AND " + _NOT_HIDDEN,
+                (cid, int(after or 0), since_db, me)).fetchall()
+            hidden = [{"id": r["message_id"], "hidden": True} for r in conn.execute(
+                "SELECT h.message_id FROM chat_message_hidden h JOIN chat_messages m ON m.id=h.message_id "
+                "WHERE h.student_id=? AND m.conversation_id=? AND h.hidden_at>?", (me, cid, since_db))]
+        return {"messages": _serialize_many(conn, new, me), "updates": _serialize_many(conn, updates, me) + hidden,
                 "server_time": iso_z(stamp), "peer": _peer_state(conn, _other(conv, me), cid)}
 
 
@@ -347,16 +407,20 @@ def set_typing(me, cid, is_typing):
         conn.commit()
 
 
-def send_text(me, cid, client_uuid, body):
+def _clean_body(body, required):
     body = (body or "").replace("\r\n", "\n").strip()
-    if not body:
+    if required and not body:
         raise ChatError("empty", "Write something first.")
     if len(body) > MAX_BODY:
         raise ChatError("too_long", "Message is too long (max %d characters)." % MAX_BODY)
+    return body
+
+
+def _send(me, cid, client_uuid, body, reply_to_id=None, att=None):
+    """Insert one message (text or attachment). Returns (serialized, created). A repeated client_uuid returns the
+    first message instead of a duplicate."""
     if not _UUID_RE.match(client_uuid or ""):
         raise ChatError("bad_request", "Invalid message id.")
-    if not _bucket_ok("chatmsg:%s" % me, 60, 60, fail_open=True):
-        raise ChatError("rate_limited", "You are sending too fast. Wait a moment.", 429)
     stamp = now()
     with get_db() as conn:
         conv = _member(conn, me, cid)
@@ -366,26 +430,212 @@ def send_text(me, cid, client_uuid, body):
             raise ChatError("unavailable", "This student is not available for chat right now.", 403)
         dup = conn.execute("SELECT * FROM chat_messages WHERE sender_id=? AND client_uuid=?", (me, client_uuid)).fetchone()
         if dup:                                           # a retry / double tap: same message, no duplicate row
-            return _serialize(dup, me), False
+            return _serialize_many(conn, [dup], me)[0], False
+        reply_row = None
+        if reply_to_id:
+            reply_row = conn.execute(
+                "SELECT * FROM chat_messages WHERE id=? AND conversation_id=? AND deleted_for_all=0 AND " + _NOT_HIDDEN,
+                (int(reply_to_id), cid, me)).fetchone()
+            if reply_row is None:
+                raise ChatError("bad_reply", "You can't reply to that message.", 400)
+        a = att or {}
         cur = conn.execute(
-            "INSERT INTO chat_messages (conversation_id, sender_id, body, client_uuid, created_at, updated_at) "
-            "VALUES (?,?,?,?,?,?)", (cid, me, body, client_uuid, stamp, stamp))
+            "INSERT INTO chat_messages (conversation_id, sender_id, body, client_uuid, created_at, updated_at, kind, "
+            "reply_to_id, attachment_url, attachment_public_id, attachment_file, attachment_name, attachment_size, "
+            "attachment_mime) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (cid, me, body, client_uuid, stamp, stamp, a.get("kind", "text"), reply_row["id"] if reply_row else None,
+             a.get("url"), a.get("public_id"), a.get("file"), a.get("name"), a.get("size"), a.get("mime")))
         conn.execute("UPDATE chat_conversations SET last_message_at=? WHERE id=?", (stamp, cid))
         _upsert(conn, me, typing_conv_id=None, typing_at=None, last_seen_at=stamp)
         row = conn.execute("SELECT * FROM chat_messages WHERE id=?", (cur.lastrowid,)).fetchone()
         unread = conn.execute("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND sender_id=? "
                               "AND status!='seen' AND deleted_for_all=0", (cid, me)).fetchone()[0]
         pp = conn.execute("SELECT active_conv_id, active_at FROM chat_profiles WHERE student_id=?", (peer_id,)).fetchone()
+        out = _serialize_many(conn, [row], me)[0]
         conn.commit()
         looking = bool(pp and pp["active_conv_id"] == cid and (_age_seconds(pp["active_at"]) or 999) <= ACTIVE_SECONDS)
         sender_name = mine["name"]
-    # Bell entry always; phone push only when the other student is not looking at this chat right now.
-    msg = "Sent you a message." if unread <= 1 else "Sent you %d new messages." % unread
-    notify_student(peer_id, "New message from %s" % sender_name, msg, "/chat/%d" % cid, push=not looking)
-    return _serialize(row, me), True
+        replied_to_peer = bool(reply_row and reply_row["sender_id"] == peer_id)
+    # ONE bell entry per chat (refreshed, never duplicated) + a phone push when the other student is not looking.
+    if a.get("kind") == "image":
+        msg = "Sent you a photo."
+    elif a.get("kind") == "file":
+        msg = "Sent you a file."
+    else:
+        msg = "Sent you a message." if unread <= 1 else "Sent you %d new messages." % unread
+    title = ("%s replied to your message" if replied_to_peer else "New message from %s") % sender_name
+    suppress = looking and config.CHAT_PUSH_SUPPRESS_WHEN_CHAT_ACTIVE
+    # Chat push has ONE active sender. Default: the Python sender (this file's notify_student). Only when the operator sets
+    # CHAT_PUSH_SENDER=rust is the phone push left to the Vercel engine - never both, so nobody gets two notifications.
+    rust_push = chat_status_token.rust_sender_active()
+    saved = notify_student(peer_id, title, msg, "/chat/%d" % cid, push=(not suppress) and not rust_push, message_id=out["id"])
+    if chat_status_token.enabled():
+        engine = {"sent": chat_status_token.event_token(me, "sent", out["id"], cid, me, peer_id)}
+        if rust_push and saved and not suppress and _wants_push(peer_id):
+            engine["notify"] = chat_status_token.event_token(me, "notify", out["id"], cid, me, peer_id, title=title)
+        out["engine"] = engine
+    return out, True
+
+
+def _wants_push(student_id):
+    """The recipient's own switches (Settings) decide whether any phone push is allowed at all."""
+    try:
+        with get_db() as conn:
+            prefs = settings_service.get(conn, student_id)
+        return bool(prefs.get("notif_push", True) and prefs.get("notif_chat", True))
+    except Exception:
+        return False
+
+
+def receipt_events(me, cid, action, ids):
+    """Signed receipt events for messages whose state THIS backend has already stored in SQLite.
+
+    sent      -> only for messages I wrote
+    delivered -> only for the other student's messages that are already delivered or seen in SQLite
+    seen      -> only for the other student's messages that are already seen in SQLite
+    So the engine can never learn a state SQLite does not hold: SQLite stays the single source of truth.
+    """
+    if action not in ("sent", "delivered", "seen"):
+        raise ChatError("bad_request", "Unknown receipt action.", 400)
+    clean = []
+    for raw in list(ids or [])[:50]:
+        try:
+            if int(raw) > 0:
+                clean.append(int(raw))
+        except (TypeError, ValueError):
+            continue
+    if not clean or not chat_status_token.enabled():
+        return []
+    with get_db() as conn:
+        conv = _member(conn, me, cid)
+        peer = _other(conv, me)
+        marks = ",".join("?" * len(clean))
+        rows = conn.execute("SELECT id, sender_id, status FROM chat_messages WHERE conversation_id=? AND deleted_for_all=0 "
+                            "AND id IN (%s)" % marks, [cid] + clean).fetchall()
+    out = []
+    for r in rows:
+        if action == "sent" and r["sender_id"] == me:
+            pass
+        elif action == "delivered" and r["sender_id"] == peer and r["status"] in ("delivered", "seen"):
+            pass
+        elif action == "seen" and r["sender_id"] == peer and r["status"] == "seen":
+            pass
+        else:
+            continue
+        sender, recipient = (me, peer) if r["sender_id"] == me else (peer, me)
+        out.append({"id": r["id"], "token": chat_status_token.event_token(me, action, r["id"], cid, sender, recipient)})
+    return out
+
+
+def send_text(me, cid, client_uuid, body, reply_to_id=None):
+    body = _clean_body(body, required=True)
+    if not _bucket_ok("chatmsg:%s" % me, 60, 60, fail_open=True):
+        raise ChatError("rate_limited", "You are sending too fast. Wait a moment.", 429)
+    return _send(me, cid, client_uuid, body, reply_to_id)
+
+
+def send_attachment(me, cid, client_uuid, filename, data, caption="", reply_to_id=None):
+    """A picture (-> Cloudinary) or a document (-> private chat folder). Everything is validated first."""
+    if not _UUID_RE.match(client_uuid or ""):
+        raise ChatError("bad_request", "Invalid message id.")
+    caption = _clean_body(caption, required=False)
+    if not data:
+        raise ChatError("empty", "Please choose a file first.")
+    if not _bucket_ok("chatatt:%s" % me, 12, 60, fail_open=True):
+        raise ChatError("rate_limited", "You are sending files too fast. Wait a moment.", 429)
+    with get_db() as conn:
+        _member(conn, me, cid)
+        dup = conn.execute("SELECT * FROM chat_messages WHERE sender_id=? AND client_uuid=?", (me, client_uuid)).fetchone()
+        if dup:                                           # retry of an upload that already worked: no second upload
+            return _serialize_many(conn, [dup], me)[0], False
+    base = secure_filename(filename or "") or "file"
+    uploaded_public, stored_file = None, None
+    try:
+        kind = image_store.detect_type(data[:16])
+        if kind in ("jpeg", "png", "webp", "gif"):
+            try:
+                image_store.validate(filename, data, limit=MAX_CHAT_IMAGE_BYTES)
+                info = image_store.upload(filename, data, "chat", limit=MAX_CHAT_IMAGE_BYTES)
+            except image_store.ImageStoreError as exc:
+                raise ChatError("bad_file", str(exc), 400)
+            uploaded_public = info["public_id"]
+            att = {"kind": "image", "url": info["url"], "public_id": uploaded_public, "name": base[:120],
+                   "size": len(data), "mime": "image/" + ("jpeg" if kind == "jpeg" else kind)}
+        else:
+            try:
+                name, ext, mime = chat_files.validate(filename, data)
+            except chat_files.FileError as exc:
+                raise ChatError("bad_file", str(exc), 400)
+            stored_file = chat_files.save(data, ext)
+            att = {"kind": "file", "file": stored_file, "name": name[:120], "size": len(data), "mime": mime}
+        return _send(me, cid, client_uuid, caption, reply_to_id, att)
+    except Exception:
+        if uploaded_public:                               # the row was not saved: never leave an orphan behind
+            image_service.discard_orphan(uploaded_public, "chat message was not saved")
+        if stored_file:
+            with get_db() as conn:
+                chat_files.discard(conn, stored_file, "chat message was not saved")
+                conn.commit()
+        raise
+
+
+def edit_message(me, message_id, body):
+    body = _clean_body(body, required=True)
+    if not _bucket_ok("chatedit:%s" % me, 30, 60, fail_open=True):
+        raise ChatError("rate_limited", "You are editing too fast. Wait a moment.", 429)
+    stamp = now()
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM chat_messages WHERE id=?", (message_id,)).fetchone()
+        if row is None:
+            raise ChatError("not_found", "Message not found.", 404)
+        _member(conn, me, row["conversation_id"])
+        if row["sender_id"] != me:
+            raise ChatError("forbidden", "You can only edit your own messages.", 403)
+        if row["deleted_for_all"]:
+            raise ChatError("gone", "This message was deleted.", 409)
+        if row["kind"] != "text":
+            raise ChatError("not_editable", "Only text messages can be edited.", 400)
+        if body != row["body"]:
+            n = conn.execute("SELECT COUNT(*) FROM chat_message_edits WHERE message_id=?", (message_id,)).fetchone()[0]
+            if n >= MAX_EDITS:
+                raise ChatError("too_many_edits", "This message has been edited too many times.", 429)
+            conn.execute("INSERT INTO chat_message_edits (message_id, old_body, edited_at) VALUES (?,?,?)",
+                         (message_id, row["body"], stamp))
+            conn.execute("UPDATE chat_messages SET body=?, edited_at=?, updated_at=? WHERE id=?",
+                         (body, stamp, stamp, message_id))
+            conn.commit()
+        row = conn.execute("SELECT * FROM chat_messages WHERE id=?", (message_id,)).fetchone()
+        return _serialize_many(conn, [row], me)[0]
+
+
+def edit_history(me, message_id):
+    """The author's own list of earlier versions (newest first)."""
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM chat_messages WHERE id=?", (message_id,)).fetchone()
+        if row is None:
+            raise ChatError("not_found", "Message not found.", 404)
+        _member(conn, me, row["conversation_id"])
+        if row["sender_id"] != me:
+            raise ChatError("forbidden", "Only the author can see the edit history.", 403)
+        return [{"body": r["old_body"], "edited_at": iso_z(r["edited_at"])} for r in conn.execute(
+            "SELECT old_body, edited_at FROM chat_message_edits WHERE message_id=? ORDER BY id DESC", (message_id,))]
+
+
+def hide_for_me(me, message_id):
+    """"Delete for me": the other student keeps seeing the message."""
+    stamp = now()
+    with get_db() as conn:
+        row = conn.execute("SELECT conversation_id FROM chat_messages WHERE id=?", (message_id,)).fetchone()
+        if row is None:
+            raise ChatError("not_found", "Message not found.", 404)
+        _member(conn, me, row["conversation_id"])
+        conn.execute("INSERT OR IGNORE INTO chat_message_hidden (message_id, student_id, hidden_at) VALUES (?,?,?)",
+                     (message_id, me, stamp))
+        conn.commit()
 
 
 def delete_for_everyone(me, message_id):
+    stamp = now()
     with get_db() as conn:
         row = conn.execute("SELECT * FROM chat_messages WHERE id=?", (message_id,)).fetchone()
         if row is None:
@@ -393,8 +643,28 @@ def delete_for_everyone(me, message_id):
         _member(conn, me, row["conversation_id"])
         if row["sender_id"] != me:
             raise ChatError("forbidden", "You can only delete your own messages.", 403)
-        conn.execute("UPDATE chat_messages SET deleted_for_all=1, body='', updated_at=? WHERE id=?", (now(), message_id))
+        public_id, stored = row["attachment_public_id"], row["attachment_file"]
+        conn.execute("UPDATE chat_messages SET deleted_for_all=1, body='', attachment_url=NULL, attachment_public_id=NULL, "
+                     "attachment_file=NULL, attachment_name=NULL, attachment_size=NULL, attachment_mime=NULL, "
+                     "updated_at=? WHERE id=?", (stamp, message_id))
+        conn.execute("DELETE FROM chat_message_edits WHERE message_id=?", (message_id,))   # the old texts go too
         conn.commit()
+        if stored:
+            chat_files.discard(conn, stored, "chat message deleted for everyone")
+            conn.commit()
+    if public_id:                                          # after the commit; queued for retry if Cloudinary is down
+        image_service.discard_orphan(public_id, "chat message deleted for everyone")
+
+
+def file_for_download(me, message_id):
+    """(absolute path, download name, mime) of a shared document - only for the two people in that chat."""
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM chat_messages WHERE id=? AND " + _NOT_HIDDEN, (message_id, me)).fetchone()
+        if row is None or row["kind"] != "file" or row["deleted_for_all"] or not row["attachment_file"]:
+            raise ChatError("not_found", "File not found.", 404)
+        _member(conn, me, row["conversation_id"])
+        return chat_files.path_of(row["attachment_file"]), row["attachment_name"] or "file", \
+            row["attachment_mime"] or "application/octet-stream"
 
 
 # ------------------------------------------------------------------ lists & counters
@@ -411,25 +681,37 @@ def chat_list(me, readonly=False):
         marks = ",".join("?" * len(ids)) or "NULL"
         unread = {r[0]: r[1] for r in conn.execute(
             "SELECT conversation_id, COUNT(*) FROM chat_messages WHERE sender_id!=? AND status!='seen' "
-            "AND deleted_for_all=0 AND conversation_id IN (%s) GROUP BY conversation_id" % marks, [me] + ids)}
+            "AND deleted_for_all=0 AND " + _NOT_HIDDEN + " AND conversation_id IN (%s) GROUP BY conversation_id" % marks,
+            [me, me] + ids)}
         last = {}
         for r in conn.execute(
                 "SELECT m.* FROM chat_messages m WHERE m.id IN (SELECT MAX(id) FROM chat_messages "
-                "WHERE conversation_id IN (%s) GROUP BY conversation_id)" % marks, ids):
+                "WHERE " + _NOT_HIDDEN + " AND conversation_id IN (%s) GROUP BY conversation_id)" % marks, [me] + ids):
             last[r["conversation_id"]] = r
         items = []
         for c in convs:
             peer = _student(conn, _other(c, me))
             if peer is None:
                 continue
+            priv = settings_service.get(conn, peer["id"])
             m = last.get(c["id"])
+            if m is None:
+                text = ""
+            elif m["deleted_for_all"]:
+                text = "This message was deleted"
+            elif m["kind"] == "image":
+                text = "Photo"
+            elif m["kind"] == "file":
+                text = m["attachment_name"] or "File"
+            else:
+                text = m["body"][:80]
             items.append({
-                "id": c["id"], "peer": _peer_card(peer), "unread": unread.get(c["id"], 0),
+                "id": c["id"], "peer": _peer_card(peer, priv), "unread": unread.get(c["id"], 0),
                 "last_at": iso_z(m["created_at"] if m else c["last_message_at"]),
-                "last_text": ("" if m is None else ("This message was deleted" if m["deleted_for_all"] else m["body"][:80])),
+                "last_text": text, "last_kind": m["kind"] if m else "text",
                 "last_mine": bool(m and m["sender_id"] == me),
                 "last_status": m["status"] if m else None,
-                "online": is_online(peer["last_seen_at"]),
+                "online": bool(priv.get("chat_show_last_seen", True) and is_online(peer["last_seen_at"])),
             })
     return items
 
@@ -441,9 +723,9 @@ def summary(me, readonly=False):
             _mark_delivered(conn, me)
             conn.commit()
         unread = conn.execute(
-            "SELECT COUNT(*) FROM chat_messages m JOIN chat_conversations c ON c.id=m.conversation_id "
-            "WHERE (c.user_low=? OR c.user_high=?) AND m.sender_id!=? AND m.status!='seen' AND m.deleted_for_all=0",
-            (me, me, me)).fetchone()[0]
+            "SELECT COUNT(*) FROM chat_messages JOIN chat_conversations c ON c.id=chat_messages.conversation_id "
+            "WHERE (c.user_low=? OR c.user_high=?) AND chat_messages.sender_id!=? AND chat_messages.status!='seen' "
+            "AND chat_messages.deleted_for_all=0 AND " + _NOT_HIDDEN, (me, me, me, me)).fetchone()[0]
         reqs = conn.execute("SELECT COUNT(*) FROM chat_requests WHERE receiver_id=? AND status='pending'",
                             (me,)).fetchone()[0]
     return {"messages": unread, "requests": reqs}

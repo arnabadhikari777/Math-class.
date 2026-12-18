@@ -16,6 +16,7 @@ from backend.services import exam_service, student_service
 from backend.services.insights_service import build_result_insights
 from backend.utils.helpers import percentage
 from backend.utils.usernames import assign_username
+from backend.utils.timeutil import now_ist, now_ist_iso
 
 
 @app.route("/dashboard")
@@ -106,7 +107,7 @@ def student_profile():
     sid = session["student_id"]
     with get_db() as conn:
         student = conn.execute(
-            "SELECT id, name, class_name, roll, email, mobile, registered_at, username, profile_image_url FROM students WHERE id=?",
+            "SELECT id, name, class_name, roll, email, mobile, bio, registered_at, username, profile_image_url FROM students WHERE id=?",
             (sid,)).fetchone()
         username = student["username"] if student else None
         if student is not None and not username:
@@ -114,8 +115,10 @@ def student_profile():
             username = assign_username(conn, sid, student["name"])
             conn.commit()
         results, stats = student_service.profile_overview(conn, sid)
+        from backend.services import profile_service
+        can_edit = profile_service.editing_enabled(conn, sid) and not session.get("impersonating")
     return render_template("student/student_profile.html", student=student, username=username,
-                           results=results, stats=stats)
+                           results=results, stats=stats, can_edit=can_edit)
 
 
 READY_TTL_SECONDS = 15 * 60   # how long "Continue to Confirmation" stays valid
@@ -128,7 +131,7 @@ def _ready_key(test_id):
 def _is_ready(test_id):
     ts = session.get(_ready_key(test_id))
     try:
-        return ts is not None and (datetime.now() - datetime.fromisoformat(ts)).total_seconds() <= READY_TTL_SECONDS
+        return ts is not None and (now_ist() - datetime.fromisoformat(ts)).total_seconds() <= READY_TTL_SECONDS
     except (TypeError, ValueError):
         return False
 
@@ -189,7 +192,7 @@ def test_continue(test_id):
         return blocked
     with get_db() as conn:
         _open_test(conn, test_id)
-    session[_ready_key(test_id)] = datetime.now().isoformat()
+    session[_ready_key(test_id)] = now_ist_iso()
     return redirect(url_for("test_confirm", test_id=test_id))
 
 
@@ -283,7 +286,7 @@ def save_test_progress(test_id):
         return jsonify({"ok": False, "closed": True, "state": "none", "remaining": 0,
                         "redirect": url_for("test_result", test_id=test_id) if finished else url_for("student_dashboard")}), 409
     return jsonify({"ok": state == "saved", "state": state, "closed": state == "closed", "remaining": remaining,
-                    "answers": answers, "server_time": datetime.now().isoformat(timespec="seconds")})
+                    "answers": answers, "server_time": now_ist().isoformat(timespec="seconds")})
 
 
 def _submitted_answers(form):

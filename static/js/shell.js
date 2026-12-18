@@ -252,8 +252,6 @@
 
         /* list */
         var ICONS = { test: "fa-file-pen", notice: "fa-bullhorn", note: "fa-book-open", chat: "fa-comments", info: "fa-circle-info", result: "fa-chart-simple" };
-        /* Indian Standard Time: a value with a zone (Z or +hh:mm) is shown in Asia/Kolkata; an old value without one is shown as stored. */
-        function hasZone(s) { return /(Z|[+-]\d\d:?\d\d)$/i.test(String(s).trim()); }
         function formatNotifTime(iso) {
             if (!iso) return "";
             var d = new Date(String(iso).replace(" ", "T"));
@@ -267,9 +265,13 @@
             if (hours < 24) return hours + " hr" + (hours > 1 ? "s" : "") + " ago";
             var days = Math.floor(hours / 24);
             if (days < 7) return days + " day" + (days > 1 ? "s" : "") + " ago";
-            var o = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true };
-            if (hasZone(iso)) o.timeZone = "Asia/Kolkata";
-            return d.toLocaleString("en-GB", o);
+            return d.toLocaleString("en-GB", {
+                day: "numeric",
+                month: "short",
+                hour: "numeric",
+                minute: "2-digit",
+                hour12: true
+            });
         }
         function stateBox(ic, text, retry) {
             var box = h("div", "notif-empty");
@@ -450,16 +452,23 @@
     })();
 
     /* ───────────── 5. phone / browser alerts (Web Push) on this device ───────────── */
+    // Two places show the same state: the bell panel (#pushBox) and Settings > Notifications (#pushBoxS).
+    // The state always comes from the browser (permission + this device's subscription) AND the server
+    // (is this device saved for this student, is the preference on). Nothing is guessed.
     (function push() {
-        var box = $("pushBox");
-        if (!box) return; // push not configured on the server, or a teacher is viewing as a student
-        var status = $("pushStatus");
-        var help = $("pushHelp");
-        var enableBtn = $("pushEnableBtn");
-        var disableBtn = $("pushDisableBtn");
+        function ui(suffix) {
+            var box = $("pushBox" + suffix);
+            return box ? { box: box, status: $("pushStatus" + suffix), help: $("pushHelp" + suffix),
+                           enable: $("pushEnableBtn" + suffix), disable: $("pushDisableBtn" + suffix),
+                           inSettings: suffix === "S" } : null;
+        }
+        var views = [ui(""), ui("S")].filter(Boolean);
+        if (!views.length) return; // push not configured on the server, or a teacher is viewing as a student
         var PENDING = "amc-push-unsub";
         var supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
         var busy = false;
+        var BLOCKED_STEPS = "To allow them again: in Chrome tap the lock (or tune) icon next to the address, open Permissions, " +
+            "set Notifications to Allow, then reload. For the installed app: long-press its icon, App info, Notifications, Allow.";
 
         function b64ToBytes(s) {
             var pad = "=".repeat((4 - (s.length % 4)) % 4);
@@ -468,63 +477,125 @@
             for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
             return out;
         }
-        function view(text, helpText, canEnable, canDisable) {
-            box.removeAttribute("hidden");
-            status.textContent = text;
-            if (helpText) { help.textContent = helpText; help.removeAttribute("hidden"); } else { help.setAttribute("hidden", ""); }
-            enableBtn.hidden = !canEnable;
-            disableBtn.hidden = !canDisable;
-            enableBtn.disabled = busy;
-            disableBtn.disabled = busy;
+        function sameKey(buf, bytes) {
+            if (!buf) return true; // old browsers do not expose it: keep the subscription
+            var a = new Uint8Array(buf);
+            if (a.length !== bytes.length) return false;
+            for (var i = 0; i < a.length; i++) if (a[i] !== bytes[i]) return false;
+            return true;
         }
-        function registration() { return navigator.serviceWorker.ready; }
+        function permLabel() {
+            if (!supported) return "not supported";
+            return { granted: "Allowed", denied: "Blocked", "default": "Not asked yet" }[Notification.permission] || Notification.permission;
+        }
+        function view(text, helpText, canEnable, canDisable, enableLabel) {
+            views.forEach(function (v) {
+                v.box.removeAttribute("hidden");
+                v.status.textContent = text;
+                var h = "Browser permission: " + permLabel() + ". " + (helpText || "");
+                v.help.textContent = h.trim();
+                v.help.removeAttribute("hidden");
+                v.enable.hidden = !canEnable;
+                v.disable.hidden = !canDisable;
+                v.enable.disabled = busy;
+                v.disable.disabled = busy;
+                if (enableLabel) v.enable.lastChild.textContent = " " + enableLabel;
+            });
+        }
+        // wait for the worker, but never hang forever if it failed to install
+        function registration() {
+            return Promise.race([
+                navigator.serviceWorker.ready,
+                new Promise(function (_, reject) { setTimeout(function () { reject(new Error("sw-timeout")); }, 8000); })
+            ]);
+        }
+        function currentSub() { return registration().then(function (reg) { return reg.pushManager.getSubscription(); }); }
 
-        // the real state comes from the browser (permission + this device's subscription), never from a guess
         function refresh() {
-            if (!supported) { view("This browser cannot show alerts.", "", false, false); return Promise.resolve(); }
-            if (Notification.permission === "denied") {
-                view("Notifications are blocked for this site.",
-                    "To turn them on again, allow notifications for this site in your browser settings.", false, false);
+            if (!supported) {
+                view("This browser cannot show phone/browser pop-ups.",
+                    "On iPhone/iPad, pop-ups only work after you add the app to the Home Screen (iOS 16.4 or newer).", false, false);
                 return Promise.resolve();
             }
-            return registration().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
-                if (sub && Notification.permission === "granted") {
-                    view("Notifications are ON for this device.",
-                        "", false, true);
-                } else if (Notification.permission === "granted") {
-                    view("Notifications are OFF for this device.",
-                        "Your browser still allows this site to send notifications. To block them completely, change the site permission in your browser settings.",
-                        true, false);
-                } else {
-                    view("Notifications are OFF for this device.", "", true, false);
-                }
-            }).catch(function () { view("Could not check notification status.", "", false, false); });
+            if (Notification.permission === "denied") {
+                view("Blocked in this browser.", BLOCKED_STEPS, false, false);
+                return Promise.resolve();
+            }
+            return currentSub().then(function (sub) {
+                return postJSON("/api/push/status", { endpoint: sub ? sub.endpoint : "" }).then(function (st) {
+                    if (!st.server_ready) {
+                        view("Not available yet.", "The server is not set up for phone notifications (its VAPID keys are missing).", false, false);
+                    } else if (Notification.permission === "granted" && sub && st.this_device_saved && st.preference_on) {
+                        view("ON for this device.", "", false, true);
+                    } else if (Notification.permission === "granted" && sub && st.this_device_saved) {
+                        view("Allowed, but pop-ups are switched off in your settings.",
+                            "Turn on \u201cPhone / browser pop-ups\u201d in Settings > Notifications and press Save.", false, true);
+                    } else if (Notification.permission === "granted" && sub) {
+                        view("This device is not saved yet.", "Tap the button to finish turning notifications on.", true, true, "Save this device");
+                    } else if (Notification.permission === "granted") {
+                        view("OFF for this device.", "The browser allows notifications; tap the button to turn them on.", true, false, "Enable Notifications");
+                    } else {
+                        view("OFF for this device.", "Tap the button and choose Allow when the browser asks.", true, false, "Enable Notifications");
+                    }
+                });
+            }).catch(function (e) {
+                if (e && e.message === "sw-timeout") view("Background service is not ready.", "Reload the page and try again.", false, false);
+                else view("Could not check notification status.", "Check your connection and reload.", false, false);
+            });
+        }
+
+        function subscribeThisDevice() {
+            return Promise.all([registration(), fetch("/api/push/public-key", { credentials: "same-origin" }).then(function (r) { return r.json(); })])
+                .then(function (pair) {
+                    var reg = pair[0], key = pair[1].publicKey;
+                    if (!key) throw new Error("no-key");
+                    var keyBytes = b64ToBytes(key);
+                    return reg.pushManager.getSubscription().then(function (sub) {
+                        // a subscription made with an older/different VAPID key can never receive our pushes: replace it
+                        if (sub && !sameKey(sub.options && sub.options.applicationServerKey, keyBytes)) {
+                            return sub.unsubscribe().then(function () { return null; });
+                        }
+                        return sub;
+                    }).then(function (sub) {
+                        return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes });
+                    });
+                }).then(function (sub) { return postJSON("/api/push/subscribe", sub.toJSON()); });
+        }
+
+        function failMessage(err) {
+            var m = err && err.message, n = err && err.name;
+            if (m === "sw-timeout") return "The background service is not ready. Reload the page and try again.";
+            if (m === "no-key") return "The server is not set up for phone notifications yet. Tell your teacher.";
+            if (n === "NotAllowedError") return "The browser refused to create the subscription. Check the notification permission for this site.";
+            if (n === "AbortError" || n === "InvalidStateError") return "The browser's push service could not be reached. Check your internet connection and try again.";
+            return "Could not turn on notifications. Please try again.";
         }
 
         function enable() {
             if (busy || !supported) return;
+            if (Notification.permission === "denied") { toast("warning", "Notifications are blocked. " + BLOCKED_STEPS); refresh(); return; }
             busy = true;
-            refresh();
-            Notification.requestPermission().then(function (perm) {
-                if (perm !== "granted") throw new Error(perm === "denied" ? "blocked" : "dismissed");
-                return Promise.all([registration(), fetch("/api/push/public-key", { credentials: "same-origin" }).then(function (r) { return r.json(); })]);
-            }).then(function (pair) {
-                var reg = pair[0];
-                var key = pair[1].publicKey;
-                if (!key) throw new Error("no key");
-                return reg.pushManager.getSubscription().then(function (sub) {
-                    return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
-                });
-            }).then(function (sub) {
-                return postJSON("/api/push/subscribe", sub.toJSON());
+            var asked = Date.now();
+            var needPrompt = Notification.permission !== "granted"; // only ever asked from this tap
+            (needPrompt ? Notification.requestPermission() : Promise.resolve("granted")).then(function (perm) {
+                if (perm === "denied") { var d = new Error("blocked"); throw d; }
+                if (perm !== "granted") {
+                    // "default": the box was closed without a choice, or the browser did not show it at all
+                    var quick = Date.now() - asked < 700;
+                    throw new Error(quick ? "suppressed" : "dismissed");
+                }
+                return subscribeThisDevice();
             }).then(function () {
                 try { localStorage.removeItem(PENDING); } catch (e) { /* private mode */ }
                 toast("success", "Notifications are on for this device.");
             }).catch(function (err) {
-                if (err && err.message === "dismissed") toast("info", "Notifications were not turned on.");
-                else if (err && err.message === "blocked") toast("warning", "Notifications are blocked. Allow them in your browser settings.");
-                else toast("error", "Could not turn on notifications. Please try again.");
+                var m = err && err.message;
+                if (m === "dismissed") toast("info", "You closed the permission box, so nothing changed. Tap Enable Notifications again when you are ready.");
+                else if (m === "suppressed") toast("warning", "Your browser did not show the permission box (it may be holding back repeated requests). " + BLOCKED_STEPS);
+                else if (m === "blocked") toast("warning", "Notifications are blocked. " + BLOCKED_STEPS);
+                else toast("error", failMessage(err));
             }).then(function () { busy = false; refresh(); });
+            refresh();
         }
 
         function tellServer(endpoint) {
@@ -535,9 +606,8 @@
         function disable() {
             if (busy || !supported) return;
             busy = true;
-            refresh();
             var endpoint = "";
-            registration().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+            currentSub().then(function (sub) {
                 if (!sub) return null;
                 endpoint = sub.endpoint;
                 return sub.unsubscribe();
@@ -550,10 +620,29 @@
             }).catch(function () {
                 toast("error", "Could not turn off notifications. Please try again.");
             }).then(function () { busy = false; refresh(); });
+            refresh();
         }
 
-        if (enableBtn) enableBtn.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); enable(); });
-        if (disableBtn) disableBtn.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); disable(); });
+        views.forEach(function (v) {
+            v.enable.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); enable(); });
+            v.disable.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); disable(); });
+        });
+
+        // Logging out: stop THIS device receiving the previous student's alerts. The browser keeps its subscription,
+        // so the next person who signs in here (or the same student again) is re-attached on that page load.
+        Array.prototype.slice.call(doc.querySelectorAll('form[action$="/logout"]')).forEach(function (form) {
+            if (!supported || !$("pushBox")) return;
+            form.addEventListener("submit", function (e) {
+                if (Notification.permission !== "granted" || form.getAttribute("data-push-detached")) return;
+                e.preventDefault();
+                var done = false;
+                function go() { if (done) return; done = true; form.setAttribute("data-push-detached", "1"); form.submit(); }
+                setTimeout(go, 1500); // never trap the person on this page
+                navigator.serviceWorker.getRegistration().then(function (reg) { return reg && reg.pushManager.getSubscription(); })
+                    .then(function (sub) { return sub ? tellServer(sub.endpoint) : null; })
+                    .catch(function () { /* the next sign-in re-checks everything */ }).then(go);
+            });
+        });
 
         // on every page load: finish an interrupted "turn off", or quietly keep an existing subscription saved
         if (supported) {
@@ -562,11 +651,11 @@
             var start = pending ? tellServer(pending).catch(function () { /* try again next visit */ }) : Promise.resolve();
             start.then(function () {
                 if (Notification.permission !== "granted") return null;
-                return registration().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+                return currentSub().then(function (sub) {
                     if (sub) return postJSON("/api/push/subscribe", sub.toJSON()).catch(function () { /* next visit */ });
                     return null;
                 });
-            }).then(refresh);
+            }).catch(function () { /* refresh() below reports the state */ }).then(refresh);
         } else {
             refresh();
         }

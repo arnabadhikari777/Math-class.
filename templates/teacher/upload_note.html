@@ -35,7 +35,7 @@
           <td>{{ n.title }}</td>
           <td>{{ n.subject or '-' }}</td>
           <td>{{ n.class_name or 'All' }}</td>
-          <td>{{ n.uploaded_at|ist(False) }}</td>
+          <td>{{ n.uploaded_at|ist(false) }}</td>
           <td>
             <form method="POST" action="{{ url_for('delete_note', note_id=n.id) }}" data-confirm="Are you sure you want to permanently delete this note?" style="display:inline;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="btn btn-sm btn-danger" type="submit">Delete</button>

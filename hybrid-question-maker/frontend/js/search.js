@@ -3,14 +3,30 @@
 
 import { h, select, statusPill, DIFFICULTY_NAMES, VERIFICATION_LABEL } from "./ui.js";
 import { createPicker } from "./picker.js";
-import { formatIST } from "./time.js";
+import { formatIST, istDate } from "./time.js";
 
 const PAGE = 10;
 const LETTERS = ["A", "B", "C", "D"];
+const GROUPS = [["difficulty", "Difficulty"], ["date", "Date (IST)"], ["class", "Class"]];
+
+/** Category (subject > chapter > topic) first, then the chosen second level. Categories never mix; an undated question stays undated. */
+export function groupQuestions(questions, by) {
+  const cats = new Map();
+  for (const q of questions) {
+    const c = q.category || {};
+    const cat = [c.subject, c.chapter, c.topic].filter(Boolean).join(" › ") || "Uncategorised";
+    const sub = by === "date" ? (q.created_at ? istDate(q.created_at) : "No date") : by === "class" ? (c.class || "No class") : `Level ${q.difficulty}`;
+    if (!cats.has(cat)) cats.set(cat, new Map());
+    const m = cats.get(cat);
+    if (!m.has(sub)) m.set(sub, []);
+    m.get(sub).push(q);
+  }
+  return [...cats.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, m]) => ({ name, subs: [...m.entries()].map(([label, items]) => ({ label, items })), count: [...m.values()].reduce((n, x) => n + x.length, 0) }));
+}
 
 export function createSearchView(ctx) {
   const { client } = ctx;
-  const st = { difficulty: "", status: "", from: "", to: "", text: "", skip: 0, result: null, loading: false, error: "", timer: null };
+  const st = { difficulty: "", status: "", from: "", to: "", text: "", by: "difficulty", skip: 0, result: null, loading: false, error: "", timer: null };
   const picker = createPicker(client, { filterMode: true, onChange: () => { st.skip = 0; run(); } });
   const el = h("main", { class: "page", "data-role": "search" });
 
@@ -37,17 +53,22 @@ export function createSearchView(ctx) {
       h("div", { class: "actions" }, h("button", { class: "btn", type: "button", "data-role": "clear", onclick: clearAll }, "Clear filters")));
   }
 
+  const card = (q) => h("article", { class: "qcard", "data-question": q.id },
+        h("div", { class: "qhead" }, statusPill(q.verification_status), h("span", { class: "muted" }, `${q.category.path} · Level ${q.difficulty} ${DIFFICULTY_NAMES[q.difficulty - 1]} · ${formatIST(q.created_at)}`)),
+        h("p", { class: "qtext" }, q.question_text),
+        h("ul", { class: "options" }, LETTERS.map((l) => h("li", { class: l === q.answer_key ? "correct" : "" }, h("span", { class: "letter" }, `${l}.`), " ", q.options[l], l === q.answer_key ? " ✓" : ""))),
+        h("div", { class: "actions" }, h("button", { class: "btn small", type: "button", "data-role": "open-set", onclick: () => ctx.openSet(q.set_id) }, "Open its question set")));
+
   function results() {
     const r = st.result;
     if (st.loading && !r) return h("p", { class: "muted", "data-role": "loading" }, "Searching…");
     if (st.error) return h("p", { class: "banner bad", role: "alert", "data-role": "error" }, st.error);
     if (!r || r.questions.length === 0) return h("p", { class: "empty", "data-role": "empty" }, "No questions match these filters.");
     return h("div", {}, h("p", { class: "muted", "data-role": "count" }, `${r.total} question${r.total === 1 ? "" : "s"} found`),
-      h("div", { class: "stack" }, r.questions.map((q) => h("article", { class: "qcard", "data-question": q.id },
-        h("div", { class: "qhead" }, statusPill(q.verification_status), h("span", { class: "muted" }, `${q.category.path} · Level ${q.difficulty} ${DIFFICULTY_NAMES[q.difficulty - 1]} · ${formatIST(q.created_at)}`)),
-        h("p", { class: "qtext" }, q.question_text),
-        h("ul", { class: "options" }, LETTERS.map((l) => h("li", { class: l === q.answer_key ? "correct" : "" }, h("span", { class: "letter" }, `${l}.`), " ", q.options[l], l === q.answer_key ? " ✓" : ""))),
-        h("div", { class: "actions" }, h("button", { class: "btn small", type: "button", "data-role": "open-set", onclick: () => ctx.openSet(q.set_id) }, "Open its question set"))))),
+      h("div", { class: "field" }, h("label", { for: "s-by" }, "Group inside each category by"), select(GROUPS.map(([value, label]) => ({ value, label })), st.by, (v) => { st.by = v; draw(); }, { id: "s-by", label: "Group by" })),
+      h("div", { class: "stack" }, groupQuestions(r.questions, st.by).map((g) => h("section", { class: "qgroup", "data-category": g.name },
+        h("h3", {}, `${g.name} (${g.count})`),
+        ...g.subs.map((sg) => h("div", { class: "qsub" }, h("h4", { class: "muted" }, `${sg.label} (${sg.items.length})`), ...sg.items.map(card)))))),
       r.total > PAGE ? h("div", { class: "row pager", "data-role": "pager" },
         h("button", { class: "btn small", type: "button", disabled: st.skip === 0, onclick: () => { st.skip = Math.max(0, st.skip - PAGE); run(); } }, "Previous"),
         h("span", { class: "muted" }, `${st.skip + 1}-${Math.min(st.skip + PAGE, r.total)} of ${r.total}`),

@@ -11,9 +11,8 @@ from backend.middleware.auth import teacher_login_required
 from backend.services.activity_service import log_activity
 from backend.services import publish_service
 from backend.services.notification_service import create_notification
+from backend.utils.timeutil import now_ist_iso
 
-
-from backend.utils.timeutil import now_ist, now_ist_iso
 
 def _read_rules(form):
     """Validated exam rules from a form (timer, late rule, marking, result release). Bad values fall back to safe defaults."""

@@ -68,7 +68,7 @@
       <div class="row-item">
         <div>
           <div class="ttl">{{ r.student_name }}</div>
-          <div class="meta">{{ r.test_title }} · {{ r.submitted_at|ist(False) }}</div>
+          <div class="meta">{{ r.test_title }} · {{ r.submitted_at|ist(false) }}</div>
         </div>
         <div class="flex gap-1 items-center">
           <span class="badge {{ 'badge-success' if p >= 40 else 'badge-danger' }}">{{ r.score }}/{{ r.total_marks }}</span>
@@ -90,7 +90,8 @@
     <a href="{{ url_for('qbank.questions') }}"><i class="fa-solid fa-circle-question" aria-hidden="true"></i> My Questions</a>
     <a href="{{ url_for('hybrid.launch') }}"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Hybrid Question Maker</a>
     <a href="{{ url_for('hybrid.bank') }}"><i class="fa-solid fa-database" aria-hidden="true"></i> Hybrid Question Bank</a>
-    <a href="{{ url_for('studio.workspace_home') }}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Test Workspace</a>
+    <a href="{{ url_for('studio.workspace_home') }}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Manage Tests</a>
+    <a href="{{ url_for('studio.library') }}"><i class="fa-solid fa-images" aria-hidden="true"></i> Image Library</a>
     <a href="{{ url_for('upload_note') }}"><i class="fa-solid fa-upload" aria-hidden="true"></i> Upload note</a>
     <a href="{{ url_for('manage_announcements') }}"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Post notice</a>
     <a href="{{ url_for('admit_student') }}"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Admit student</a>
@@ -101,7 +102,7 @@
 <div class="card">
   <div class="card-head"><h2>Latest notices</h2><a class="btn btn-sm btn-outline" href="{{ url_for('manage_announcements') }}">Manage</a></div>
   {% for a in announcements[:3] %}
-  <div class="announce"><strong>{{ a.title }}</strong><div class="text-muted" style="font-size:.85rem">{{ a.created_at|ist(False) }}{% if a.class_name %} · {{ class_display(a.class_name) }}{% endif %}</div></div>
+  <div class="announce"><strong>{{ a.title }}</strong><div class="text-muted" style="font-size:.85rem">{{ a.created_at|ist(false) }}{% if a.class_name %} · {{ class_display(a.class_name) }}{% endif %}</div></div>
   {% endfor %}
 </div>
 {% endif %}

@@ -13,11 +13,10 @@ from datetime import datetime
 
 from backend.services import publish_service
 from backend.utils.question_hash import content_hash
+from backend.utils.timeutil import now_ist_iso
 
 ORDER_SQL = "COALESCE(sort_order, id), id"
 
-
-from backend.utils.timeutil import now_ist, now_ist_iso
 
 class PublishedTestError(Exception):
     """Raised when something tries to change the questions of a test that is not a draft."""

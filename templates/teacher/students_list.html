@@ -1,6 +1,32 @@
 {% extends "base.html" %}
 {% block title %}Students{% endblock %}
+{% macro post(endpoint, sid, label, confirm='', danger=False) %}
+<form method="POST" action="{{ url_for(endpoint, student_id=sid) }}"{% if confirm %} data-confirm="{{ confirm }}" data-confirm-ok="{{ label }}" data-danger="{{ '1' if danger else '0' }}"{% endif %}>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% if caller %}{{ caller() }}{% endif %}
+  <button type="submit" class="btn btn-sm {{ 'btn-danger' if danger else 'btn-outline' }}">{{ label }}</button>
+</form>
+{% endmacro %}
 {% block content %}
+<style>
+  .sm-table { width: 100%; }
+  .sm-table td { vertical-align: top; overflow-wrap: anywhere; }
+  .sm-user { display: block; color: var(--text-muted); font-size: .85rem; }
+  .sm-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: flex-start; }
+  .sm-actions form { margin: 0; }
+  .sm-actions .btn, .sm-more summary { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+  .sm-more summary { cursor: pointer; list-style: none; min-width: 44px; padding: 0 .7rem; border: 1px solid var(--border); border-radius: 10px; }
+  .sm-more summary::-webkit-details-marker { display: none; }
+  .sm-more[open] { flex-basis: 100%; }
+  .sm-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; margin-top: .4rem; }
+  .sm-menu .btn { width: 100%; }
+  @media (max-width: 800px) {
+    .sm-table, .sm-table tbody, .sm-table tr, .sm-table td { display: block; width: 100%; box-sizing: border-box; }
+    .sm-table thead { display: none; }
+    .sm-table tr { border: 1px solid var(--border); border-radius: 14px; padding: .8rem; margin-bottom: .7rem; }
+    .sm-table td { border: 0; padding: .15rem 0; }
+    .sm-table td[data-label]::before { content: attr(data-label) ": "; color: var(--text-muted); }
+  }
+</style>
 <div class="card">
   <div class="flex justify-between items-center flex-wrap gap-1">
     <h2>Students</h2>
@@ -10,19 +36,17 @@
     </div>
   </div>
   <form method="GET" class="flex gap-1 flex-wrap mt-2 items-center">
-    <input type="text" name="q" value="{{ q or '' }}" placeholder="Search name, email, mobile, roll…" style="flex:1;min-width:180px;margin:0">
-    <select name="class" style="width:auto;margin:0">
+    <input type="search" name="q" value="{{ q or '' }}" placeholder="Search name, username, email, mobile, roll…" aria-label="Search students" style="flex:1;min-width:180px;margin:0">
+    <select name="class" aria-label="Class" style="width:auto;margin:0">
       <option value="">All classes</option>
       {% for c in classes %}
       <option value="{{ c }}" {% if class_filter==c %}selected{% endif %}>{{ c }}</option>
       {% endfor %}
     </select>
-    <select name="status" style="width:auto;margin:0">
-      <option value="all" {% if status=='all' %}selected{% endif %}>All</option>
-      <option value="verified" {% if status=='verified' %}selected{% endif %}>Verified</option>
-      <option value="pending" {% if status=='pending' %}selected{% endif %}>Pending OTP</option>
-      <option value="blocked" {% if status=='blocked' %}selected{% endif %}>Blocked</option>
-      <option value="archived" {% if status=='archived' %}selected{% endif %}>Archived</option>
+    <select name="status" aria-label="Status" style="width:auto;margin:0">
+      {% for value, label in [('all','All'),('verified','Verified'),('pending','Pending OTP'),('blocked','Blocked'),('archived','Archived')] %}
+      <option value="{{ value }}" {% if status==value %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
     </select>
     <button class="btn btn-primary btn-sm" type="submit">Search</button>
   </form>
@@ -30,64 +54,55 @@
 
 <div class="card">
   {% if students %}
-  <div style="overflow-x:auto">
-  <table>
-    <thead>
-      <tr>
-        <th>Name</th><th>Class</th><th>Roll</th><th>Email</th><th>Mobile</th><th>Status</th><th>Actions</th>
-      </tr>
-    </thead>
+  <table class="sm-table">
+    <thead><tr><th>Name</th><th>Class</th><th>Roll</th><th>Email</th><th>Mobile</th><th>Status</th><th>Actions</th></tr></thead>
     <tbody>
       {% for s in students %}
       <tr>
-        <td><strong>{{ s.name }}</strong></td>
-        <td>{{ s.class_name }}</td>
-        <td>{{ s.roll or '—' }}</td>
-        <td>{{ s.email }}</td>
-        <td>{{ s.mobile or '—' }}</td>
+        <td><strong style="white-space:pre-wrap">{{ s.name }}</strong>{% if s.username %}<span class="sm-user">@{{ s.username }}</span>{% endif %}</td>
+        <td data-label="Class">{{ s.class_name }}</td>
+        <td data-label="Roll">{{ s.roll or '—' }}</td>
+        <td data-label="Email">{{ s.email }}</td>
+        <td data-label="Mobile">{{ s.mobile or '—' }}</td>
         <td>
+          {% if s.is_archived %}<span class="badge badge-info">Archived</span>{% endif %}
           {% if s.is_blocked %}<span class="badge badge-danger">Blocked</span>
           {% elif s.is_verified %}<span class="badge badge-success">Verified</span>
           {% else %}<span class="badge badge-info">Pending</span>{% endif %}
           {% if s.admitted_by_teacher %}<span class="badge badge-info">Admitted</span>{% endif %}
+          {% if s.profile_edit_enabled == 0 %}<span class="badge badge-danger">Editing off</span>{% endif %}
         </td>
         <td>
-          <div class="flex gap-1 flex-wrap">
+          <div class="sm-actions">
             <a href="{{ url_for('edit_student', student_id=s.id) }}" class="btn btn-sm btn-primary">Edit</a>
             <a href="{{ url_for('student_history', student_id=s.id) }}" class="btn btn-sm btn-outline">History</a>
-            {% if not s.is_verified %}
-            <form method="POST" action="{{ url_for('verify_student', student_id=s.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button class="btn btn-sm btn-primary">Verify</button>
-            </form>
-            {% endif %}
-            {% if s.is_verified and not s.is_blocked %}
-            <form method="POST" action="{{ url_for('login_as_student', student_id=s.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button class="btn btn-sm btn-accent" title="Login as this student">Login as</button>
-            </form>
-            {% endif %}
-            <form method="POST" action="{{ url_for('block_student', student_id=s.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button class="btn btn-sm btn-outline">{{ 'Unblock' if s.is_blocked else 'Block' }}</button>
-            </form>
-            {% if s.is_archived %}
-            <form method="POST" action="{{ url_for('restore_student', student_id=s.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button class="btn btn-sm btn-primary">Restore</button>
-            </form>
-            <a class="btn btn-sm btn-danger" href="{{ url_for('delete_student', student_id=s.id) }}">Delete permanently…</a>
-            {% else %}
-            <form method="POST" action="{{ url_for('archive_student', student_id=s.id) }}" data-confirm="Archive {{ s.name|e }}? The account is locked and hidden; all results, attendance and AI history are kept."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button class="btn btn-sm btn-outline">Archive</button>
-            </form>
-            {% endif %}
+            {% if s.is_archived %}{{ post('restore_student', s.id, 'Restore') }}{% endif %}
+            {% if not s.is_verified %}{{ post('verify_student', s.id, 'Verify') }}{% endif %}
+            <details class="sm-more">
+              <summary aria-label="More actions for {{ s.name }}">⋮ More</summary>
+              <div class="sm-menu">
+                {% if s.is_verified and not s.is_blocked and not s.is_archived %}
+                {{ post('login_as_student', s.id, 'Login as', 'View the site as ' ~ s.name ~ '?') }}
+                {% endif %}
+                {% set on = 1 if s.profile_edit_enabled == 0 else 0 %}
+                {% call post('set_profile_permission', s.id, 'Allow editing' if on else 'Lock editing', ('Let ' if on else 'Stop ') ~ s.name ~ (' edit' if on else ' editing') ~ ' mobile, bio and picture?') %}<input type="hidden" name="enabled" value="{{ on }}">{% endcall %}
+                {{ post('block_student', s.id, 'Unblock' if s.is_blocked else 'Block', ('Unblock ' if s.is_blocked else 'Block ') ~ s.name ~ '?') }}
+                {% if s.is_archived %}
+                <a class="btn btn-sm btn-danger" href="{{ url_for('delete_student', student_id=s.id) }}">Delete permanently…</a>
+                {% else %}
+                {{ post('archive_student', s.id, 'Archive', 'Archive ' ~ s.name ~ '? The account is locked and hidden; all results, attendance and AI history are kept.') }}
+                {% endif %}
+              </div>
+            </details>
           </div>
         </td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
-  </div>
   <p class="text-muted mt-1">{{ students|length }} student(s)</p>
   {% else %}
-  <p class="text-muted">No students match your search.</p>
+  <p class="text-muted">No students match your search. <a href="{{ url_for('students_list') }}">Show all students</a></p>
   {% endif %}
 </div>
 {% endblock %}
