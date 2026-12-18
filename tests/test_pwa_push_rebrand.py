@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""PWA files, Web Push plumbing and the "Math Class" / "Arnab Math Class" branding.
+"""PWA files, Web Push plumbing and the "Unpredictable Class" branding.
 
 Everything here runs against a temporary copy of the project. What it can NOT prove (a real Android install, a real
 FCM delivery, a real permission prompt) is listed in the delivery report as NOT VERIFIED; the service-worker behaviour is
@@ -34,8 +34,8 @@ class PwaFiles(AppCase):
     def test_manifest_is_valid_and_branded(self):
         r, m = self.j()
         self.assertIn("application/manifest+json", r.headers["Content-Type"])
-        self.assertEqual(m["name"], "Arnab Math Class")
-        self.assertTrue(m["short_name"] == "Math Class")
+        self.assertEqual(m["name"], "Unpredictable Class")
+        self.assertTrue(m["short_name"] == "Unpredictable Class")
         for key in ("id", "start_url", "scope", "theme_color", "background_color"):
             self.assertTrue(m.get(key), key)
         self.assertEqual(m["display"], "standalone")
@@ -84,9 +84,10 @@ class PwaFiles(AppCase):
             self.assertEqual(r.status_code, 200, name)
             html = r.get_data(as_text=True)
             self.assertIn('rel="manifest"', html, name)
-            self.assertIn("Math Class", html, name)
-            self.assertNotIn("Unpredictable Class", html, name)
-            self.assertRegex(html, r"<title>[^<]*Math Class</title>", name)
+            self.assertIn("Unpredictable Class", html, name)
+            for old in ("Math Class", "Arnab Math Class", "MathMania"):          # the old site names must be gone
+                self.assertNotIn(old, html, name)
+            self.assertRegex(html, r"<title>[^<]*Unpredictable Class</title>", name)
             self.assertIn('rel="apple-touch-icon"', html, name)
 
     def test_install_page_does_not_promise_what_a_shortcut_cannot_do(self):
@@ -101,8 +102,9 @@ class PwaFiles(AppCase):
         self.assertEqual(r.headers["Service-Worker-Allowed"], "/")
         self.assertIn("javascript", r.headers["Content-Type"])
         js = r.get_data(as_text=True)
-        self.assertIn("math-class-v14", js)
+        self.assertIn("unpredictable-class-v15", js)
         self.assertNotIn("Arnab Math Class", js)
+        self.assertNotIn("Math Class", js)
         self.assertIn("filter((k) => k !== CACHE_NAME)", js)                     # old caches are deleted on activate
         # every precached file exists, and none of them is a page or an API response
         c = self.app.test_client()
@@ -319,11 +321,11 @@ class PushBackend(AppCase):
 class Rebrand(AppCase):
     def test_public_name_everywhere_and_internal_names_untouched(self):
         from backend import config
-        self.assertEqual(config.SITE_NAME, "Math Class")
+        self.assertEqual(config.SITE_NAME, "Unpredictable Class")
         self.assertEqual(os.environ.get("EMAIL_SENDER_NAME") or config.EMAIL_SENDER_NAME, config.EMAIL_SENDER_NAME)
         pdf = open(os.path.join(self.proj, "backend", "services", "pdf_service.py"), encoding="utf-8").read()
-        self.assertIn("Arnab Math Class — Student Answer Sheet", pdf)
-        self.assertNotIn("Unpredictable Class", pdf)
+        self.assertIn("Unpredictable Class — Student Answer Sheet", pdf)
+        self.assertNotIn("Math Class", pdf)
         # a branding change only: env var names, tables and routes keep their names
         env = open(os.path.join(self.proj, ".env.example"), encoding="utf-8").read()
         for name in ("EMAIL_SENDER_NAME=", "VAPID_PUBLIC_KEY=", "PUSH_ENABLED="):
@@ -334,8 +336,8 @@ class Rebrand(AppCase):
         from backend.services import email_service
         for purpose in ("registration", "password_reset"):
             subject, body = email_service._otp_texts("123456", purpose)[:2]
-            self.assertIn("Math Class", subject)
-            self.assertNotIn("Unpredictable Class", subject + body)
+            self.assertIn("Unpredictable Class", subject)
+            self.assertNotIn("Math Class", subject + body)
         captured = {}
         def fake_attempt(port, address, password, to_email, raw, host=None):
             captured["raw"] = raw
@@ -343,9 +345,9 @@ class Rebrand(AppCase):
         with mock.patch.object(email_service, "config_problem", return_value=None), \
                 mock.patch.object(email_service, "_attempt", fake_attempt), \
                 mock.patch.object(email_service, "EMAIL_ADDRESS", "from@test.local"), \
-                mock.patch.object(email_service, "EMAIL_SENDER_NAME", "Arnab Math Class"):
+                mock.patch.object(email_service, "EMAIL_SENDER_NAME", "Unpredictable Class"):
             self.assertTrue(email_service.send_message("a@b.test", "Subject", "Body").ok)
-        self.assertIn("From: Arnab Math Class <from@test.local>", captured["raw"])
+        self.assertIn("From: Unpredictable Class <from@test.local>", captured["raw"])
 
 
 if __name__ == "__main__":

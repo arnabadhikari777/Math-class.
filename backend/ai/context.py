@@ -356,7 +356,7 @@ def _clean_name(name):
 
 
 BASE_RULES = (
-    "You are the friendly maths learning assistant inside 'Arnab Math Class'.\n"
+    "You are the friendly maths learning assistant inside 'Unpredictable Class'.\n"
     "LANGUAGE: Reply in Bengali (বাংলা) by default - even when the student writes in English. English technical "
     "terms and symbols may be used where they help (for example: fraction, integer, theorem). Make mathematical "
     "explanations clear, step by step and easy for a school student. Only switch to another language if the "

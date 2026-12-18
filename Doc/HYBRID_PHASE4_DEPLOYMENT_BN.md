@@ -113,13 +113,13 @@ Technical details-এ API key বা অনুরোধের header **কখন
 
 ## ৯. পুরো অ্যাপ পরীক্ষার তালিকা
 
-1. Math Class থেকে "Open Hybrid Question Maker" → সাইন-ইন হয়।
+1. Unpredictable Class থেকে "Open Hybrid Question Maker" → সাইন-ইন হয়।
 2. PDF আপলোড → "N questions found", ready / need review / need an image / failed সংখ্যা।
 3. প্রশ্নগুলো খুলুন → কার্ডে প্রশ্ন, চারটি অপশন, সঠিক উত্তরের ✓, স্ট্যাটাস, সোর্স (ফাইল ও পেজ)।
 4. **Edit** → Subject/Topic/Difficulty আগে থেকেই বসানো ("Detected: …")। "Save" একটিই প্রধান বোতাম।
 5. ছবি লাগে এমন প্রশ্ন → "Waiting for image" (Ready নয়); **More → Attach image** দিয়ে ছবি দিন।
 6. কয়েকটি প্রশ্ন সিলেক্ট করুন → তখনই "Approve selected / Delete selected" দেখা যায়।
-7. **Use … in Math Class** → Math Class-এর Question Bank → একটি draft test-এ Add selected to test।
+7. **Use … in Unpredictable Class** → Unpredictable Class-এর Question Bank → একটি draft test-এ Add selected to test।
 8. একই PDF আবার আপলোড করলে নকল প্রশ্ন যোগ হয় না; আগের প্রশ্নে "also found in …" হিসেবে নতুন সোর্স লেখা থাকে।
 
 ## ১০. আপডেটেড ZIP ডিপ্লয় করা
@@ -127,7 +127,7 @@ Technical details-এ API key বা অনুরোধের header **কখন
 1. ZIP খুলে আপনার GitHub রিপোজিটরিতে পুরোটা বসান (ফোল্ডার কাঠামো একই আছে) এবং commit/push করুন।
 2. Render → **Manual Deploy → Deploy latest commit** (Docker বিল্ডে কয়েক মিনিট লাগে)।
 3. Environment-এ ধাপ ১-এর নতুন ভেরিয়েবলগুলো যোগ করুন।
-4. Math Class (PythonAnywhere) আপডেট করতে: `templates/teacher/hybrid/bank.html`, `static/js/hybrid_bank.js`, `static/css/hybrid_bank.css` আপলোড করে Web ট্যাবে **Reload** করুন। Math Class-এর অন্য কোনো ফাইল বদলায়নি; এই তিনটি ফাইল Hybrid-এর **নতুন** API ক্ষেত্রগুলোও পড়তে পারে, আর পুরোনো সার্ভারের সাথেও কাজ করে।
+4. Unpredictable Class (PythonAnywhere) আপডেট করতে: `templates/teacher/hybrid/bank.html`, `static/js/hybrid_bank.js`, `static/css/hybrid_bank.css` আপলোড করে Web ট্যাবে **Reload** করুন। Unpredictable Class-এর অন্য কোনো ফাইল বদলায়নি; এই তিনটি ফাইল Hybrid-এর **নতুন** API ক্ষেত্রগুলোও পড়তে পারে, আর পুরোনো সার্ভারের সাথেও কাজ করে।
 5. ধাপ ৪, ৫, ৮, ৯ আবার করে দেখুন।
 
 ## পুরোনো প্রশ্ন সম্পর্কে

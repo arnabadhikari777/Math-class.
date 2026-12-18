@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Hybrid Question Maker integration inside Math Class (Cloudinary mocked, no network, no MongoDB: Math Class never connects to it).
+"""Hybrid Question Maker integration inside Unpredictable Class (Cloudinary mocked, no network, no MongoDB: Unpredictable Class never connects to it).
 Run: python -m unittest tests.test_hybrid -v"""
 import sys as _sys, os as _os  # TESTS_DIR_ON_PATH
 _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))

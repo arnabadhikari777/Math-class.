@@ -52,7 +52,7 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"      # CHAT_STATUS_
 5. কালেকশন/ইনডেক্স হাতে বানাতে হবে না — Engine প্রথম রিকোয়েস্টে নিজেই বানায় (`user_presence`, `user_connections`, `message_receipts`, `notification_queue`, `notification_attempts`, `device_subscriptions`, `event_deduplication`, `engine_metadata`)।
 
 ### ধাপ ৩ — Vercel প্রজেক্ট (একটাই)
-1. `chat-status-engine/` ফোল্ডারটা নিজের GitHub রিপোজিটরিতে দিন (আলাদা repo ভালো; Math Class repo-র ভেতরে রাখলে Vercel-এ **Root Directory = `chat-status-engine`** দিন)।
+1. `chat-status-engine/` ফোল্ডারটা নিজের GitHub রিপোজিটরিতে দিন (আলাদা repo ভালো; Unpredictable Class repo-র ভেতরে রাখলে Vercel-এ **Root Directory = `chat-status-engine`** দিন)।
 2. **একবার** নিজের কম্পিউটারে চালান (Go-র `go.sum` বানাতে — এই sandbox-এ ইন্টারনেট সীমাবদ্ধ থাকায় আমি বানাতে পারিনি):
    ```bash
    cd chat-status-engine && go mod tidy && git add go.sum && git commit -m "go.sum"
@@ -98,16 +98,16 @@ CHAT_STATUS_JWT_SECRET=<একই secret>
 
 ## ৩. টিক ও প্রাইভেসি — কীভাবে কাজ করে
 
-- **Sent** (১ ধূসর) = Math Class backend মেসেজটা SQLite-এ সফলভাবে সেভ করেছে।
+- **Sent** (১ ধূসর) = Unpredictable Class backend মেসেজটা SQLite-এ সফলভাবে সেভ করেছে।
 - **Delivered** (২ ধূসর) = প্রাপকের অ্যাপ মেসেজটা সত্যিই লোড/সিঙ্ক করেছে। **Push provider "accepted" বললেই Delivered হয় না।**
 - **Seen** (২ **লাল**) = প্রাপক সত্যিই মেসেজ খুলে পড়েছে।
 - কোনো মেসেজ কখনো Seen → Delivered/Sent-এ ফিরে যায় না।
 
-**একটাই সত্যের উৎস:** SQLite-এর `chat_messages.status`। Math Class backend SQLite-এ অবস্থা লেখার **পরেই** প্রাপক/প্রেরকের জন্য signed event token দেয় (token-এ থাকে: কে, কোন message, কোন conversation, sender, recipient, কোন action)। Engine শুধু সেই token মানে — ব্রাউজারের পাঠানো sender/recipient/conversation ID সে বিশ্বাস করে না। তাই MongoDB-র receipt SQLite-কে ছাড়িয়ে যেতে পারে না। স্ক্রিনে দেখানো হয় `max(SQLite, MongoDB)`; Engine পিছিয়ে থাকলেও সমস্যা নেই, আর পরের বার চ্যাট খুললে অ্যাপ নিজে থেকে আবার জানিয়ে দেয়।
+**একটাই সত্যের উৎস:** SQLite-এর `chat_messages.status`। Unpredictable Class backend SQLite-এ অবস্থা লেখার **পরেই** প্রাপক/প্রেরকের জন্য signed event token দেয় (token-এ থাকে: কে, কোন message, কোন conversation, sender, recipient, কোন action)। Engine শুধু সেই token মানে — ব্রাউজারের পাঠানো sender/recipient/conversation ID সে বিশ্বাস করে না। তাই MongoDB-র receipt SQLite-কে ছাড়িয়ে যেতে পারে না। স্ক্রিনে দেখানো হয় `max(SQLite, MongoDB)`; Engine পিছিয়ে থাকলেও সমস্যা নেই, আর পরের বার চ্যাট খুললে অ্যাপ নিজে থেকে আবার জানিয়ে দেয়।
 
-**Last Seen প্রাইভেসি:** আগের মতোই Settings-এর "Last seen দেখাও" (`chat_show_last_seen`) একমাত্র নিয়ম। Engine-এর জন্য আলাদা কোনো সেটিং নেই। এই সেটিং Math Class-এর signed token-এ ঢুকে Engine-এ যায়; ব্রাউজার নিজে কিছু বলতে পারে না।
+**Last Seen প্রাইভেসি:** আগের মতোই Settings-এর "Last seen দেখাও" (`chat_show_last_seen`) একমাত্র নিয়ম। Engine-এর জন্য আলাদা কোনো সেটিং নেই। এই সেটিং Unpredictable Class-এর signed token-এ ঢুকে Engine-এ যায়; ব্রাউজার নিজে কিছু বলতে পারে না।
 - কে কার status দেখতে পারবে: শুধু যাদের সাথে চ্যাট আছে (token-এ সর্বোচ্চ ৩০০ জন)। অন্য কোনো ID দিলে "দেখা যাচ্ছে না" — ঠিক যেমন প্রাইভেট ছাত্রের বেলায়; তাই ID যাচাই করার সুযোগ নেই।
-- **সীমাবদ্ধতা:** কেউ প্রাইভেসি বন্ধ করলে Engine সেটা তার পরের heartbeat/token (সর্বোচ্চ ~৫ মিনিট) থেকে জানে। Math Class-এর নিজস্ব পথে (পুরোনো `peer.online/last_seen`) পরিবর্তন সাথে সাথেই কাজ করে, আর ব্রাউজার Engine-এর তথ্য শুধু তখনই যোগ করে যখন Math Class নিজেও সেটা দেখানোর অনুমতি দিয়েছে (`peer.shared`)।
+- **সীমাবদ্ধতা:** কেউ প্রাইভেসি বন্ধ করলে Engine সেটা তার পরের heartbeat/token (সর্বোচ্চ ~৫ মিনিট) থেকে জানে। Unpredictable Class-এর নিজস্ব পথে (পুরোনো `peer.online/last_seen`) পরিবর্তন সাথে সাথেই কাজ করে, আর ব্রাউজার Engine-এর তথ্য শুধু তখনই যোগ করে যখন Unpredictable Class নিজেও সেটা দেখানোর অনুমতি দিয়েছে (`peer.shared`)।
 
 **View-as (শিক্ষক ছাত্র হিসেবে দেখছেন):** token `read-only` হয়; Engine heartbeat, disconnect, receipt আপডেট — সব প্রত্যাখ্যান করে। শুধু পড়া যায়।
 
@@ -180,4 +180,4 @@ Vercel-এর ডকুমেন্টেশন (যাচাই করা): **H
 ---
 
 ## ৮. লোকাল টেস্ট চালানো
-`chat-status-engine/scripts/run_tests.sh` দেখুন (একটা MongoDB লাগে; `CHAT_TEST_MONGO_URI` দিন)। Math Class-এর টেস্ট: `python -m pytest tests -q` (জাভাস্ক্রিপ্ট DOM টেস্টের জন্য `npm install jsdom`)।
+`chat-status-engine/scripts/run_tests.sh` দেখুন (একটা MongoDB লাগে; `CHAT_TEST_MONGO_URI` দিন)। Unpredictable Class-এর টেস্ট: `python -m pytest tests -q` (জাভাস্ক্রিপ্ট DOM টেস্টের জন্য `npm install jsdom`)।

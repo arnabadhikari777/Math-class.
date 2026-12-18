@@ -7,7 +7,7 @@ and re-checks on the server that ``me`` belongs to the conversation: hiding a bu
 Message status (like WhatsApp):   sent  ->  delivered (the other student's app got it)  ->  seen (they opened it)
 Presence:  "online" = the student's browser touched the site in the last ONLINE_SECONDS seconds.
 Privacy:   PUBLIC (default) = anybody may start a chat.  PRIVATE = others must send a request first.
-Notifications: go through the existing Math Class notification system (bell + phone push) and never
+Notifications: go through the existing Unpredictable Class notification system (bell + phone push) and never
                contain the text of a message.
 """
 import re

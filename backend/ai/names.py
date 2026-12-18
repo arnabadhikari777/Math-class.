@@ -25,7 +25,8 @@ def mask(text, student, assistant):
 
 def restore(text, student, assistant):
     for key, name in (("STUDENT", student), ("AI", assistant)):
-        # also accepts {{...}} and the markdown-escaped underscore some models write
-        pattern = r"(?:\[\[|\{\{)\s*%s\\?_NAME\s*(?:\]\]|\}\})" % key
+        # also accepts {{...}}, single brackets, the markdown-escaped underscore and a space or hyphen in place of
+        # the underscore - the ways a model sometimes mangles the placeholder. The stored name is always put back.
+        pattern = r"(?:\[\[|\{\{|\[|\{)\s*%s[\s\\_-]*NAME\s*(?:\]\]|\}\}|\]|\})" % key
         text = re.sub(pattern, lambda m: name or "", text, flags=re.I)
     return text

@@ -1,4 +1,4 @@
-/* Arnab Math Class - student chat (v2).
+/* Unpredictable Class - student chat (v2).
    Loaded on every student page:
      * everywhere   -> a small heartbeat/badge poll (keeps you "online" and marks incoming messages "delivered")
      * on /chat      -> the full chat screen (chat list, people, requests, room with sent/delivered/seen).
@@ -214,7 +214,7 @@
                 if (S.onPresence) S.onPresence();
             });
         }
-        // Adds engine knowledge to what the Math Class server already said. It can only ADD: a peer who hides their status
+        // Adds engine knowledge to what the Unpredictable Class server already said. It can only ADD: a peer who hides their status
         // (peer.shared === false) is never revealed, and the engine's own "not visible" answer is never turned into data.
         function mergePeer(peerId, p) {
             var e = S.presence[peerId];

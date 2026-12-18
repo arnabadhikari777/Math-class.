@@ -389,7 +389,7 @@ def test_leaderboard(test_id):
 
 
 # ============================================================
-# Old "/student/chat" link (bookmarks, installed PWAs) -> the chat that now lives inside Math Class
+# Old "/student/chat" link (bookmarks, installed PWAs) -> the chat that now lives inside Unpredictable Class
 # ============================================================
 @app.route("/student/chat")
 @student_login_required

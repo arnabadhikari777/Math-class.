@@ -1,4 +1,4 @@
-/* Arnab Math Class - Teacher UI behaviours (Tests & Questions).
+/* Unpredictable Class - Teacher UI behaviours (Tests & Questions).
    Everything is progressive enhancement: each page still works as plain HTML forms and links when this file
    does not run. No inline handlers (the CSP forbids them) - only delegated / data-attribute driven listeners. */
 (function () {

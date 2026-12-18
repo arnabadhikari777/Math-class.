@@ -1,6 +1,6 @@
 # ডিপ্লয় গাইড ও checklist
 
-## ১. PythonAnywhere (Math Class)
+## ১. PythonAnywhere (Unpredictable Class)
 - [ ] SQLite DB ও `uploads/` ব্যাকআপ নিন।
 - [ ] কোড আপলোড, `pip install -r requirements.txt`, পুরনো `.env` রাখুন।
 - [ ] `MATHCLASS_LEGACY_NAIVE_TZ=UTC` যোগ করুন (পুরনো সময় ঠিক দেখানোর জন্য)।
@@ -13,7 +13,7 @@ Push: `CHAT_PUSH_SENDER=python` রাখুন; বিদ্যমান VAPID 
 
 ## ২. Vercel (Chat Status Engine)
 - [ ] Root Directory: `chat-status-engine`
-- [ ] আবশ্যিক: `CHAT_STATUS_ENABLED`, `CHAT_STATUS_RECEIPTS_ENABLED`, `CHAT_STATUS_MONGODB_URI`, `CHAT_STATUS_DATABASE_NAME` (HQM-এর থেকে আলাদা), `CHAT_STATUS_JWT_SECRET` (Math Class-এর সমান), `CHAT_STATUS_ISSUER`, `CHAT_STATUS_AUDIENCE`, `CHAT_STATUS_CORS_ORIGINS` (হুবহু Math Class origin)।
+- [ ] আবশ্যিক: `CHAT_STATUS_ENABLED`, `CHAT_STATUS_RECEIPTS_ENABLED`, `CHAT_STATUS_MONGODB_URI`, `CHAT_STATUS_DATABASE_NAME` (HQM-এর থেকে আলাদা), `CHAT_STATUS_JWT_SECRET` (Unpredictable Class-এর সমান), `CHAT_STATUS_ISSUER`, `CHAT_STATUS_AUDIENCE`, `CHAT_STATUS_CORS_ORIGINS` (হুবহু Unpredictable Class origin)।
 - [ ] `CHAT_NOTIFICATION_ENABLED` ও `CHAT_NOTIFICATION_RETRY_ENABLED` বন্ধ রাখুন।
 - [ ] Presence, rate limit, worker secret, `CHAT_VAPID_*`: `chat-status-engine/.env.example` ও `DEPLOYMENT_GUIDE_BN.md` দেখুন।
 

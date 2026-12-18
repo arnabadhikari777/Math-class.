@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Student AI assistant API (prefix /api/v1/ai).
 
-Identity ALWAYS comes from the Math Class session. The browser sends only the
+Identity ALWAYS comes from the Unpredictable Class session. The browser sends only the
 message text, an optional conversation id and an optional test id; the test id
 is checked against the database and never trusted for results or answers.
 """

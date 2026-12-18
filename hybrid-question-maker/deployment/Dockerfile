@@ -36,7 +36,7 @@ RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --para
 FROM eclipse-temurin:17-jdk-jammy AS java
 WORKDIR /src
 COPY engines/java/question-export/ ./
-RUN sh ./build.sh
+RUN ./build.sh
 
 # ---------------------------------------------------------------- runtime
 FROM python:3.12-slim-bookworm

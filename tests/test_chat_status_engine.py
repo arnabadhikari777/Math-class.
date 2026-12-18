@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Math Class side of the Chat Status Engine: config validation, signed tokens, receipt-event rules, privacy, read-only
+"""Unpredictable Class side of the Chat Status Engine: config validation, signed tokens, receipt-event rules, privacy, read-only
 impersonation, push hand-over, CSP - and that everything stays inert while the engine is off."""
 import base64
 import hashlib

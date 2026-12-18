@@ -72,7 +72,7 @@ git push origin main
 - `HYBRID_DATABASE_NAME=hybrid_question_maker`
 - `HYBRID_SECRET_KEY`
 - `INTERNAL_API_SECRET`
-- `HYBRID_SSO_SECRET` (Math Class-এর সাথে একই)
+- `HYBRID_SSO_SECRET` (Unpredictable Class-এর সাথে একই)
 - `HYBRID_ALLOWED_ORIGINS` (frontend + PythonAnywhere origin)
 - `HYBRID_WORK_DIR=/data/work`
 - `AI_PROVIDER=gemini`
@@ -101,7 +101,7 @@ git push origin main
 
 ## ৬. PythonAnywhere
 
-Math Class SSO/ইন্টিগ্রেশন কোডে কোনো বাধ্যতামূলক পরিবর্তন নেই। শুধু নিশ্চিত করুন:
+Unpredictable Class SSO/ইন্টিগ্রেশন কোডে কোনো বাধ্যতামূলক পরিবর্তন নেই। শুধু নিশ্চিত করুন:
 
 - `.env`-এ `HYBRID_SSO_SECRET` Render-এর সাথে একই।
 - Hybrid বাটন যে frontend URL-এ রিডাইরেক্ট করে সেটি সঠিক।
@@ -135,7 +135,7 @@ Math Class SSO/ইন্টিগ্রেশন কোডে কোনো ব�
 1. SSO লগইন।
 2. PDF আপলোড + MCQ অপশন।
 3. Extraction → OCR (প্রয়োজন হলে) → AI extract → validation → save।
-4. Review UI-তে প্রশ্ন দেখা ও Math Class ব্যাংকে পাঠানো।
+4. Review UI-তে প্রশ্ন দেখা ও Unpredictable Class ব্যাংকে পাঠানো।
 
 ---
 

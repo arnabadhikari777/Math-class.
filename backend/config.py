@@ -28,7 +28,7 @@ MAX_CONTENT_LENGTH = 55 * 1024 * 1024
 
 EMAIL_ADDRESS = os.environ.get("EMAIL_ADDRESS", "")
 EMAIL_APP_PASSWORD = os.environ.get("EMAIL_APP_PASSWORD", "")
-EMAIL_SENDER_NAME = os.environ.get("EMAIL_SENDER_NAME", "Arnab Math Class")
+EMAIL_SENDER_NAME = os.environ.get("EMAIL_SENDER_NAME", "Unpredictable Class")
 
 OTP_EXPIRY_MINUTES = 10
 OTP_MAX_ATTEMPTS = 5            # wrong guesses allowed per OTP before it is burned
@@ -36,7 +36,7 @@ RESET_EMAIL_PER_HOUR = 5        # forgot-password OTP requests per email per hou
 RESET_COOLDOWN_SECONDS = 60     # minimum gap between two OTP requests for one email
 EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$")
 PASS_PERCENTAGE = 40
-SITE_NAME = "Math Class"
+SITE_NAME = "Unpredictable Class"
 
 config_log = logging.getLogger(__name__)
 
@@ -194,7 +194,7 @@ def validate_local_otp_mode(mode=None, debug=None, force_https=None, environ=Non
 
 
 # --- Hybrid Question Maker (separate service on Render) ---------------------------------------------------
-# Math Class never talks to MongoDB and never sees AI keys. It only (1) signs a short-lived, single-use launch token for
+# Unpredictable Class never talks to MongoDB and never sees AI keys. It only (1) signs a short-lived, single-use launch token for
 # the logged-in teacher and (2) imports the questions the teacher selects into the normal My Questions / test tables.
 # The teacher's browser talks to the Hybrid API directly. Everything stays off until all four values are set.
 HYBRID_FRONTEND_URL = os.environ.get("HYBRID_FRONTEND_URL", "").strip().rstrip("/")   # e.g. https://hqm-frontend.onrender.com

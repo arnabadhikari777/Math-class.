@@ -2,7 +2,7 @@
 # THIS IS THE ONLY AUTHORITATIVE RENDER CONFIGURATION (Render reads a Blueprint from the repository root).
 #   1. hybrid-question-maker-api  Docker Web Service  (Go orchestrator + Python, Rust, C++ and Java engines)
 #   2. hybrid-question-maker-web  Static Site         (plain HTML + CSS + JavaScript; no framework, no TypeScript)
-# Math Class itself stays on PythonAnywhere (unchanged URL). It is NOT part of this file.
+# Unpredictable Class itself stays on PythonAnywhere (unchanged URL). It is NOT part of this file.
 #
 # The service names below are the existing ones: Render updates the existing services instead of creating new ones.
 # Public URLs: https://<service-name>.onrender.com (a random suffix is added when the name is taken).
@@ -27,12 +27,12 @@ services:
       - {key: HYBRID_MONGODB_URI, sync: false}         # EXISTING value stays in the dashboard (Atlas URI, never in Git)
       - {key: HYBRID_SECRET_KEY, generateValue: true}
       - {key: INTERNAL_API_SECRET, generateValue: true}
-      - {key: HYBRID_SSO_SECRET, sync: false}          # EXISTING: 32+ chars; the SAME value is in Math Class's .env
+      - {key: HYBRID_SSO_SECRET, sync: false}          # EXISTING: 32+ chars; the SAME value is in Unpredictable Class's .env
       - {key: HYBRID_SSO_ISSUER, value: math-class}
       - {key: HYBRID_SSO_AUDIENCE, value: hybrid-question-maker}
       # the HQM frontend (added to the allowed browser origins automatically) <== URL
       - {key: HYBRID_FRONTEND_URL, value: "https://hybrid-question-maker-web.onrender.com"}
-      # extra browsers allowed to call the API: your Math Class site (origin only: https://host, no path, no slash)
+      # extra browsers allowed to call the API: your Unpredictable Class site (origin only: https://host, no path, no slash)
       - {key: HYBRID_ALLOWED_ORIGINS, sync: false}     # https://<you>.pythonanywhere.com
       # ---- AI providers (Phase 2.1: Gemini, OpenAI, Groq through ONE engine; every answer is validated and verified by Rust + C++) ----
       # EXISTING Gemini values. They are `sync: false` ON PURPOSE: the Render Dashboard owns them, so a Blueprint sync can never

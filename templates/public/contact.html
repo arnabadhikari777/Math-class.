@@ -2,7 +2,7 @@
 logged_in = session.get('student_id') or session.get('is_teacher') %} {% block
 extra_head %} {% if not logged_in %}
 <style>
-    /* Public contact form (Email Sender x Math Class). Colours come from the site tokens,
+    /* Public contact form (Email Sender x Unpredictable Class). Colours come from the site tokens,
      so light/dark mode follows the site theme switch automatically. */
     .es-wrap {
         padding: 8px 0 24px;
@@ -105,7 +105,7 @@ extra_head %} {% if not logged_in %}
         }
     }
 
-    /* Collaboration header: Math Class mark + Email Sender logo */
+    /* Collaboration header: Unpredictable Class mark + Email Sender logo */
     .es-head {
         text-align: center;
         margin: 2px 0 22px;
@@ -606,7 +606,7 @@ users keep the original in-app contact form (unchanged). #}
     >
         <div class="es-head">
             <div class="es-collab" aria-hidden="true">
-                <img class="es-mc" src="{{ url_for('static', filename='icons/icon-512.png') }}" alt="Arnab" width="78" height="78">
+                <img class="es-mc" src="{{ url_for('static', filename='icons/icon-512.png') }}" alt="Unpredictable Class" width="78" height="78">
                 <div class="es-plus"><i class="fa-solid fa-plus"></i></div>
                 <img
                     class="es-logo"
@@ -619,7 +619,7 @@ users keep the original in-app contact form (unchanged). #}
                 />
             </div>
             <p class="es-brands">
-                <b>Arnab Math Class</b>
+                <b>Unpredictable Class</b>
                 <i class="fa-solid fa-handshake" aria-hidden="true"></i>
                 <span>Email Sender</span>
             </p>

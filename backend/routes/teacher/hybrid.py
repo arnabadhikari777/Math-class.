@@ -10,7 +10,7 @@
                              DRAFT test with the existing question_library.import_into_test(): same tables, same duplicate rules,
                              same Draft/Publish rules, same take-test code.
 
-Math Class holds no MongoDB connection and no AI key: the questions live in Hybrid's database; this module only receives
+Unpredictable Class holds no MongoDB connection and no AI key: the questions live in Hybrid's database; this module only receives
 the questions the teacher picked and re-validates every field before writing.  Teacher session + the site-wide CSRF check
 protect every route.
 """

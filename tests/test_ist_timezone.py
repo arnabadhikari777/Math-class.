@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Indian Standard Time (Asia/Kolkata) across Math Class: storage strategy, conversion, day boundaries, server-zone independence,
+"""Indian Standard Time (Asia/Kolkata) across Unpredictable Class: storage strategy, conversion, day boundaries, server-zone independence,
 the pages the teacher reads, and a guard that stops new zone-less timestamps from being written."""
 import os
 import re

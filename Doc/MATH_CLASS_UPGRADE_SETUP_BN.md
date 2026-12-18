@@ -1,4 +1,4 @@
-# Math Class আপগ্রেড — সেটআপ গাইড
+# Unpredictable Class আপগ্রেড — সেটআপ গাইড
 
 ## ১. ডিপ্লয় (PythonAnywhere)
 1. আগে `database.db`, `uploads/` আর `.env`-এর backup নাও।

@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const src = fs.readFileSync(path.join(__dirname, '..', '..', 'static', 'sw.js'), 'utf8');
 const listeners = {}, shown = [], opened = [], cachePuts = [], deleted = [];
-const store = { 'old-cache': 1, 'math-class-v14': 1 };
+const store = { 'old-cache': 1, 'unpredictable-class-v15': 1 };
 const client = { url: 'https://school.test/dashboard', focus() { return Promise.resolve(this); }, navigate(u) { opened.push(['navigate', u]); return Promise.resolve(this); } };
 const sandbox = {
   URL, Promise, console, setTimeout, JSON, String, Object,
@@ -20,12 +20,12 @@ let n = 0; const ok = (c, m) => { assert(c, m); n++; console.log('ok -', m); };
 const run = async (name, ev) => { let p; ev.waitUntil = (x) => { p = x; }; listeners[name](ev); await p; };
 (async () => {
   await run('activate', {});
-  ok(deleted.includes('old-cache') && !deleted.includes('math-class-v14'), 'activate deletes stale caches only');
+  ok(deleted.includes('old-cache') && !deleted.includes('unpredictable-class-v15'), 'activate deletes stale caches only');
   await run('push', { data: { json: () => ({ title: 'Chat request', body: 'Sam wants to chat', url: '/chat?tab=requests', tag: 't1', icon: '/static/icons/icon-192.png' }) } });
   ok(shown[0][0] === 'Chat request' && shown[0][1].data.url === '/chat?tab=requests' && shown[0][1].tag === 't1', 'push shows a notification with title, tag and target');
   ok(shown[0][1].badge === '/static/icons/icon-96.png', 'badge icon is the transparent circle, not a square');
   await run('push', { data: null });
-  ok(shown[1][0] === 'Math Class', 'a push without data falls back to the new brand name');
+  ok(shown[1][0] === 'Unpredictable Class', 'a push without data falls back to the new brand name');
   await run('push', { data: { json: () => ({ title: 'x', url: 'https://evil.example/phish', icon: 'https://evil.example/i.png' }) } });
   ok(shown[2][1].data.url === '/' && shown[2][1].icon === '/static/icons/icon-192.png', 'off-site click target and icon are replaced by safe defaults');
   let closed = 0;

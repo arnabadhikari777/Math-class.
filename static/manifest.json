@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Arnab Math Class",
-  "short_name": "Math Class",
-  "description": "Notes, timed tests and results for Arnab Math Class students",
+  "name": "Unpredictable Class",
+  "short_name": "Unpredictable Class",
+  "description": "Notes, timed tests and results for Unpredictable Class students",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

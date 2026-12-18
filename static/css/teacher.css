@@ -1,4 +1,4 @@
-/* Arnab Math Class - Teacher UI v4  ("Tests & Questions")
+/* Unpredictable Class - Teacher UI v4  ("Tests & Questions")
    Loaded only for the logged-in teacher (templates/base.html). Built on the tokens of app.css, so light/dark
    themes keep working. Class names are prefixed tq- so nothing on the student side can be affected.
    Mobile first: the base rules are the phone layout, @media (min-width) adds the roomier desktop layout. */

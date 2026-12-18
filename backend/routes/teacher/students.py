@@ -32,8 +32,10 @@ def students_list():
         sql = "SELECT * FROM students WHERE is_archived=?"
         params = [1 if status == "archived" else 0]
         if q:
-            sql += " AND (name LIKE ? OR email LIKE ? OR mobile LIKE ? OR roll LIKE ? OR username LIKE ?)"
-            like = f"%{q}%"
+            # %, _ and backslash typed by the teacher are searched literally (they used to act as wildcards)
+            sql += (" AND (name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' OR mobile LIKE ? ESCAPE '\\'"
+                    " OR roll LIKE ? ESCAPE '\\' OR username LIKE ? ESCAPE '\\')")
+            like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
             params.extend([like, like, like, like, like])
         if class_filter:
             sql += " AND class_name=?"

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'math-class-v14';
+const CACHE_NAME = 'unpredictable-class-v15';
 
 // Only truly static, non-login-dependent assets are safe to precache.
 // '/' and '/download' were removed on purpose: those pages render
@@ -43,7 +43,7 @@ function safePath(value) {
 }
 
 self.addEventListener('push', (event) => {
-  const data = { title: 'Math Class', body: 'You have a new update.', url: '/' };
+  const data = { title: 'Unpredictable Class', body: 'You have a new update.', url: '/' };
   try {
     const sent = event.data ? event.data.json() : null;
     if (sent && typeof sent === 'object') Object.assign(data, sent);
@@ -57,7 +57,7 @@ self.addEventListener('push', (event) => {
     vibrate: [100, 50, 100]
   };
   if (data.tag) options.tag = String(data.tag);   // the same event twice replaces itself
-  event.waitUntil(self.registration.showNotification(String(data.title || 'Math Class'), options));
+  event.waitUntil(self.registration.showNotification(String(data.title || 'Unpredictable Class'), options));
 });
 
 self.addEventListener('notificationclick', (event) => {

@@ -64,7 +64,7 @@
         <td data-label="Roll">{{ s.roll or '—' }}</td>
         <td data-label="Email">{{ s.email }}</td>
         <td data-label="Mobile">{{ s.mobile or '—' }}</td>
-        <td>
+        <td data-label="Status">
           {% if s.is_archived %}<span class="badge badge-info">Archived</span>{% endif %}
           {% if s.is_blocked %}<span class="badge badge-danger">Blocked</span>
           {% elif s.is_verified %}<span class="badge badge-success">Verified</span>

@@ -1,5 +1,5 @@
-/* Hybrid Question Bank (teacher only). The browser talks to the Hybrid API with a short-lived session obtained through Math Class:
-   Math Class signs a 60-second single-use launch token -> Hybrid exchanges it for a session token (kept in memory only).
+/* Hybrid Question Bank (teacher only). The browser talks to the Hybrid API with a short-lived session obtained through Unpredictable Class:
+   Unpredictable Class signs a 60-second single-use launch token -> Hybrid exchanges it for a session token (kept in memory only).
    Every piece of text from the API is inserted with textContent, never as HTML. */
 (function () {
   "use strict";
@@ -181,7 +181,7 @@
     p.then(function () { $("hqb-edit").close(); }).catch(function (e) { $("e-err").textContent = e.message; });
   }
 
-  /* ---------- image attach (Math Class Image Library) ---------- */
+  /* ---------- image attach (Unpredictable Class Image Library) ---------- */
   function openImages(q) { state.imgFor = q; $("i-err").textContent = ""; loadImages(); $("hqb-img").showModal(); }
   function loadImages() {
     var cat = $("i-cat").value, url = root.dataset.imagesUrl + (cat ? "?category=" + encodeURIComponent(cat) : "");

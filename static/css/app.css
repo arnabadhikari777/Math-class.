@@ -1,4 +1,4 @@
-/* Arnab Math Class - design system v3
+/* Unpredictable Class - design system v3
    One stylesheet for the whole site: tokens -> shell -> components -> feedback (toast / popup / dialog) -> responsive.
    Every class name of v2 is kept, so all pages keep working. Light + Dark (auto or manual). */
 
@@ -3061,7 +3061,7 @@ body.kb-open .dbt-actions { bottom: 8px; }
 html[data-font="large"] { font-size: 112.5%; }
 html[data-font="large"] body { font-size: 17px; }
 
-/* ── Brand wordmark: "Arnab" (bold, brand blue) + "Math Class" (lighter, muted).
+/* ── Brand wordmark: "Unpredictable" (bold, brand blue) + "Class" (lighter, muted).
       Desktop/tablet only: phones keep the logo-only header (.brand .nm{display:none} at <=640px). ── */
 .brand .nm { display: inline-flex; align-items: baseline; gap: 0.28em; white-space: nowrap; line-height: 1; }
 .brand .nm-a { font-weight: 800; letter-spacing: -0.02em; color: var(--accent, #2563eb); }
