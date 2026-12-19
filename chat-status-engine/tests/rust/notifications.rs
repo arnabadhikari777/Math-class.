@@ -462,3 +462,28 @@ async fn delivery_is_off_by_default_and_never_claims_success() {
     assert_eq!(c.requests(), 0);
     c.db.drop().await.ok();
 }
+
+/// Phase 2.2: the FIRST attempt of a new message must never wait behind an older overdue (retry) job. Before the fix the
+/// "run now" step claimed the oldest due job of the whole queue, found it was not one of the new ones, put it back and
+/// stopped - so the new notification waited for the next retry run.
+#[tokio::test]
+async fn first_attempt_is_not_blocked_by_an_older_overdue_job() {
+    let c = need!(&[]);
+    c.subscribe(2, "push/dev1").await;
+    let old = notifications::enqueue(&c.db, &c.cfg, &c.ev(19)).await.unwrap();
+    assert_eq!(old.len(), 1);
+    c.make_due(19).await; // an older retry that is already overdue
+    let ids = notifications::enqueue(&c.db, &c.cfg, &c.ev(20)).await.unwrap();
+    assert_eq!(ids.len(), 1);
+    let rep = notifications::run_due(&c.db, &c.cfg, ids.len() as u32, Some(&ids)).await.unwrap();
+    assert_eq!((rep.sent, rep.processed), (1, 1), "the new message is pushed on its first attempt");
+    assert_eq!(c.requests(), 1, "exactly one push request (for the NEW message only)");
+    assert_eq!(c.job(20).await.get_str("status").unwrap(), "sent");
+    let older = c.job(19).await;
+    assert_eq!((older.get_str("status").unwrap(), older.get_i32("attempts").unwrap()), ("pending", 0), "the older job is untouched, not charged an attempt");
+    // the retry run (GitHub Actions / piggy-back) still picks the older job up, once
+    notifications::run_due(&c.db, &c.cfg, 10, None).await.unwrap();
+    assert_eq!(c.requests(), 2);
+    assert_eq!(c.job(19).await.get_str("status").unwrap(), "sent");
+    c.db.drop().await.ok();
+}

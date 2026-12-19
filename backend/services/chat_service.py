@@ -10,8 +10,10 @@ Privacy:   PUBLIC (default) = anybody may start a chat.  PRIVATE = others must s
 Notifications: go through the existing Unpredictable Class notification system (bell + phone push) and never
                contain the text of a message.
 """
+import logging
 import re
 import sqlite3
+import time
 from datetime import datetime, timezone
 
 from werkzeug.utils import secure_filename
@@ -21,6 +23,8 @@ from backend.db.connection import escape_like, get_db
 from backend.middleware.rate_limit import _bucket_ok
 from backend.services import chat_files, chat_status_token, image_service, image_store, settings_service
 from backend.services.notification_service import mark_link_read, notify_student
+
+log = logging.getLogger(__name__)
 
 ONLINE_SECONDS = 45          # heartbeat is ~20 s, so 45 s tolerates one missed beat
 TYPING_SECONDS = 6
@@ -468,7 +472,13 @@ def _send(me, cid, client_uuid, body, reply_to_id=None, att=None):
     # Chat push has ONE active sender. Default: the Python sender (this file's notify_student). Only when the operator sets
     # CHAT_PUSH_SENDER=rust is the phone push left to the Vercel engine - never both, so nobody gets two notifications.
     rust_push = chat_status_token.rust_sender_active()
+    t_push = time.monotonic()
     saved = notify_student(peer_id, title, msg, "/chat/%d" % cid, push=(not suppress) and not rust_push, message_id=out["id"])
+    # Latency trace, stage 1 ("message saved in PythonAnywhere"): ids and numbers only - never the text, a token or a key.
+    # The same message id appears in the browser trace (after_send, enqueue_*) and in the Vercel logs (chat_push_trace).
+    log.info("chat_push_trace stage=saved mid=%s cid=%s sender=%s python_push=%s suppressed=%s notify_ms=%d",
+             out["id"], cid, "rust" if rust_push else "python", bool((not suppress) and not rust_push), bool(suppress),
+             int((time.monotonic() - t_push) * 1000))
     if chat_status_token.enabled():
         engine = {"sent": chat_status_token.event_token(me, "sent", out["id"], cid, me, peer_id)}
         if rust_push and saved and not suppress and _wants_push(peer_id):

@@ -142,12 +142,14 @@
        the same recipient actions, so the two can only agree or one can be behind - never contradict each other. */
     var Engine = (function () {
         var RANK = { sent: 0, delivered: 1, seen: 2 }, NAMES = ["sent", "delivered", "seen"];
+        var T = { emptyBase: 2000, emptyMax: 30000, emptyLimit: 8, failBase: 2000, failMax: 60000, failLimit: 6, expiredLimit: 3, budget: 40, minTick: 250, globalBase: 5000 };
+        try { var tune = window.__chatAckTuning; if (tune) Object.keys(T).forEach(function (k) { if (typeof tune[k] === "number" && tune[k] >= 0) T[k] = tune[k]; }); } catch (e) { /* defaults */ }   // timing only (used by the tests)
         var S = { cfg: null, token: null, exp: 0, pending: null, off: false, readonly: false, down: 0, retryAt: 0,
-                  hb: null, watcher: null, syncer: null, presence: {}, rank: {}, acked: {}, tries: {}, subDone: false,
+                  hb: null, watcher: null, syncer: null, presence: {}, rank: {}, subDone: false,
                   onPresence: null, onReceipts: null, watchIds: null, syncIds: null };
 
         function now() { return Date.now(); }
-        function failed() { S.down = Math.min(S.down + 1, 6); S.retryAt = now() + Math.min(120000, 5000 * Math.pow(2, S.down - 1)); }
+        function failed() { S.down = Math.min(S.down + 1, 6); S.retryAt = now() + Math.min(120000, T.globalBase * Math.pow(2, S.down - 1)); }
         function healthy() { S.down = 0; S.retryAt = 0; }
         function connId() {                        // one stable id per browser tab; several tabs/devices = several connections
             var id = null;
@@ -249,49 +251,249 @@
             return false;
         }
         function postEvents(tokens) { return call("/api/receipts/events", "POST", { events: tokens }); }
-        // action: "delivered" | "seen" (the recipient reporting) or "sent" (the author reporting after a reconnect)
-        function ack(cid, action, ids) {
-            if (READONLY || !ids.length) return Promise.resolve();
-            var todo = ids.filter(function (id) { var k = action + ":" + id; return !S.acked[k] && (S.tries[k] || 0) < 3; }).slice(0, 50);
-            if (!todo.length) return Promise.resolve();
-            return token().then(function (t) {
-                if (!t || S.readonly) return;
-                todo.forEach(function (id) { S.acked[action + ":" + id] = 1; S.tries[action + ":" + id] = (S.tries[action + ":" + id] || 0) + 1; });
-                var release = function () { todo.forEach(function (id) { delete S.acked[action + ":" + id]; }); };
-                return api("/api/chat/c/" + cid + "/receipt-events", { body: { action: action, ids: todo } }).then(function (r) {
-                    if (!r.ok || !r.data || !r.data.events) { release(); return; }
-                    var evs = r.data.events;
-                    if (!evs.length) return;                          // nothing to report yet (SQLite has not reached that state)
-                    var sentIds = {};
-                    evs.forEach(function (e) { sentIds[e.id] = 1; });
-                    todo.forEach(function (id) { if (!sentIds[id]) delete S.acked[action + ":" + id]; });
-                    return postEvents(evs.map(function (e) { return e.token; })).then(function (d) {
-                        if (!d || !d.results) { evs.forEach(function (e) { delete S.acked[action + ":" + e.id]; }); return; }
-                        var changed = false;
-                        d.results.forEach(function (it, i) {
-                            if (it.ok && it.receipt) { if (noteRank(it.receipt.message_id, it.receipt.status)) changed = true; }
-                            else if (it.error === "token_expired") delete S.acked[action + ":" + evs[i].id];
-                        });
-                        if (changed && S.onReceipts) S.onReceipts();
+
+        /* --- receipt acknowledgement (Phase 2.2) ---
+           The recipient's browser reports "delivered" / "seen" (and the author "sent") ONLY after asking THIS site's SQLite for a
+           signed event, and SQLite only signs states it has really stored. Every message/state pair ("seen:42") therefore lives in
+           exactly one of these places:
+             done    - the engine accepted it. Never submitted again (also remembered across tabs in localStorage).
+             flight  - a request is running right now (a second request for the same pair is never started).
+             wait    - not finished yet. It carries its own retry clock:
+                         empty   = SQLite has not stored that state yet. Retried after a short, growing pause; it does NOT use up the
+                                   failure budget (a late state is not an error).
+                         fail    = network error, 5xx, 429, temporary MongoDB failure. Bounded exponential back-off with jitter.
+                         expired = the signed event token ran out: a fresh one is requested from SQLite (no back-off needed).
+                       When a counter passes its limit the pair is "parked" (no more automatic requests). It wakes up again when the tab
+                       becomes visible, the network comes back or a new reconnect happens - never in a tight loop.
+             dead    - the server said this can never work (forbidden / invalid / conflict): not retried again in this page.
+           All requests of one page go through ONE queue (delivered always before seen) and through a request budget, so a late
+           request cannot overtake a newer one and the browser can never flood the API. The engine itself is monotonic too
+           (a lower state never replaces a higher one), and the browser only ever raises the receipt rank it shows. */
+        var SHARED_TTL = 6 * 3600 * 1000;
+        S.done = {}; S.dead = {}; S.flight = {}; S.wait = {}; S.timer = null; S.chain = Promise.resolve(); S.calls = []; S.lastRevive = 0;
+
+        function rk(action, id) { return action + ":" + id; }
+        // Secret-free trace (message ids and milliseconds only). Always kept in window.__chatTrace; printed to the console only when
+        // localStorage.chatTrace === "1". Used to find out WHERE time is spent between "message saved" and "push accepted".
+        function trace(stage, mid, extra) {
+            var e = { stage: stage, mid: mid, t: now() };
+            if (extra) Object.keys(extra).forEach(function (k) { e[k] = extra[k]; });
+            try {
+                var buf = (window.__chatTrace = window.__chatTrace || []);
+                buf.push(e);
+                if (buf.length > 200) buf.shift();
+                if (window.localStorage && window.localStorage.getItem("chatTrace") === "1" && window.console && console.debug) console.debug("chat_trace", JSON.stringify(e));
+            } catch (x) { /* tracing never breaks the chat */ }
+        }
+        function sharedRead() {
+            try { var j = JSON.parse(window.localStorage.getItem("chatAckDone") || "{}"); return (j && typeof j === "object") ? j : {}; } catch (e) { return {}; }
+        }
+        function sharedMark(k) {                  // other tabs of the same browser skip what this tab already got accepted
+            try {
+                var j = sharedRead(), keys = Object.keys(j);
+                keys.forEach(function (x) { if (now() - j[x] > SHARED_TTL) delete j[x]; });
+                keys = Object.keys(j);
+                if (keys.length > 300) keys.sort(function (a, b) { return j[a] - j[b]; }).slice(0, keys.length - 300).forEach(function (x) { delete j[x]; });
+                j[k] = now();
+                window.localStorage.setItem("chatAckDone", JSON.stringify(j));
+            } catch (e) { /* private mode: every tab simply asks for itself */ }
+        }
+        // Is this state already stored by the engine (or can it never be stored)?
+        function isDone(action, id) {
+            var k = rk(action, id);
+            if (S.done[k] || S.dead[k]) return true;
+            if (action === "delivered" && S.done[rk("seen", id)]) return true;           // a lower state after a higher one is pointless
+            if (S.rank[id] !== undefined && S.rank[id] >= RANK[action]) return true;      // the engine already shows this state or higher
+            var t = sharedRead()[k];
+            return !!t && now() - t < SHARED_TTL;
+        }
+        function finish(w) { var k = rk(w.action, w.id); delete S.wait[k]; S.done[k] = 1; sharedMark(k); }
+        function drop(w) { delete S.wait[rk(w.action, w.id)]; }                          // engine off / read-only: nothing to retry
+        function kill(w) { drop(w); S.dead[rk(w.action, w.id)] = 1; }                    // the server refused for good
+        function later(w) { return S.wait[rk(w.action, w.id)] === w; }
+        function empty(w) {                                                              // SQLite has not reached that state yet
+            w.empty++; w.last = now();
+            if (w.empty > T.emptyLimit) { w.parked = true; return; }
+            w.due = now() + Math.min(T.emptyMax, T.emptyBase * Math.pow(2, w.empty - 1));
+        }
+        function fail(w, minDelay) {                                                     // transient problem
+            w.fail++; w.last = now();
+            if (w.fail > T.failLimit) { w.parked = true; return; }
+            var d = Math.max(Math.min(T.failMax, T.failBase * Math.pow(2, w.fail - 1)), minDelay || 0);
+            w.due = now() + d + Math.floor(Math.random() * d * 0.2);
+        }
+        function spend() {                                                               // request budget: at most T.budget per minute
+            var t = now();
+            S.calls = S.calls.filter(function (x) { return t - x < 60000; });
+            if (S.calls.length >= T.budget) return false;
+            S.calls.push(t);
+            return true;
+        }
+        // Like call() for /api/receipts/events but it tells WHY it failed, so the right retry rule can be chosen.
+        function postDetailed(tokens, retried) {
+            return token().then(function (tok) {
+                if (!tok || !S.cfg) return { state: S.off ? "off" : "retry", after: Math.max(0, S.retryAt - now()) };
+                if (now() < S.retryAt) return { state: "retry", after: S.retryAt - now() };
+                var init = { method: "POST", mode: "cors", credentials: "omit", cache: "no-store",
+                             headers: { Accept: "application/json", Authorization: "Bearer " + tok, "Content-Type": "application/json" },
+                             body: JSON.stringify({ events: tokens }) };
+                var ctl = (typeof AbortController === "function") ? new AbortController() : null, timer = null;
+                if (ctl) {
+                    init.signal = ctl.signal;
+                    timer = setTimeout(function () { try { ctl.abort(); } catch (e) { /* ignore */ } }, Math.max(2, Math.min(30, S.cfg.request_timeout_seconds || 8)) * 1000);
+                }
+                return fetch(S.cfg.api_url + "/api/receipts/events", init).then(function (res) {
+                    if (timer) clearTimeout(timer);
+                    return res.json().catch(function () { return null; }).then(function (j) {
+                        if (res.status === 401 && !retried) { S.token = null; return postDetailed(tokens, true); }      // expired status token -> a fresh one
+                        if (res.status === 429) {
+                            var ra = parseInt(res.headers && res.headers.get ? res.headers.get("retry-after") : "", 10);
+                            failed();
+                            return { state: "retry", after: ra > 0 ? Math.min(120, ra) * 1000 : 0 };
+                        }
+                        if (res.status >= 500 || res.status === 401) { failed(); return { state: "retry", after: 0 }; }      // incl. 503 db_unavailable
+                        if (res.ok && j && j.ok && j.data && j.data.results) { healthy(); return { state: "ok", results: j.data.results }; }
+                        if (j && j.error === "disabled") { S.off = true; return { state: "off" }; }
+                        return { state: "fatal" };
                     });
+                }).catch(function () { if (timer) clearTimeout(timer); failed(); return { state: "retry", after: 0 }; });
+            });
+        }
+        function apply(items, res) {                                                       // items[i] <-> res.results[i]
+            if (res.state === "off") { items.forEach(drop); return; }
+            if (res.state === "fatal") { items.forEach(kill); return; }
+            if (res.state === "retry") { items.forEach(function (w) { if (later(w)) fail(w, res.after); }); return; }
+            var changed = false;
+            items.forEach(function (w, i) {
+                var it = res.results[i];
+                if (it && it.ok) { if (it.receipt && noteRank(it.receipt.message_id, it.receipt.status)) changed = true; finish(w); }
+                else if (it && it.error === "token_expired") {                              // ask SQLite for a fresh signed event
+                    w.expired++;
+                    if (w.expired > T.expiredLimit) fail(w); else w.due = now() + T.minTick;
+                } else if (it && (it.error === "invalid_event" || it.error === "forbidden" || it.error === "conflict")) kill(w);
+                else fail(w);
+            });
+            if (changed && S.onReceipts) S.onReceipts();
+        }
+        // One round for ONE action: ask SQLite for signed events, then hand them to the engine. Never rejects.
+        function run(cid, action, items) {
+            return token().then(function (t) {
+                if (S.off || S.readonly) { items.forEach(drop); return; }
+                if (!t) { items.forEach(function (w) { fail(w, Math.max(0, S.retryAt - now())); }); return; }
+                if (!spend()) { items.forEach(function (w) { w.due = now() + 5000; }); return; }
+                return api("/api/chat/c/" + cid + "/receipt-events", { body: { action: action, ids: items.map(function (w) { return w.id; }) } }).then(function (r) {
+                    if (!r || !r.ok || !r.data || !r.data.events) {
+                        var code = r && r.error && r.error.code;
+                        if (code === "unauthenticated" || code === "forbidden" || code === "not_found" || code === "bad_request") items.forEach(kill);
+                        else items.forEach(function (w) { fail(w); });                      // offline, 429, 5xx ...
+                        return;
+                    }
+                    var byId = {}, have = [], toks = [];
+                    r.data.events.forEach(function (e) { byId[e.id] = e.token; });
+                    items.forEach(function (w) { if (byId[w.id]) { have.push(w); toks.push(byId[w.id]); } else empty(w); });
+                    if (!have.length) return;
+                    return postDetailed(toks).then(function (res) { apply(have, res); });
                 });
             });
         }
+        function queueRun(cid, action, items) {                                            // single queue: delivered always before seen
+            items.forEach(function (w) { S.flight[rk(w.action, w.id)] = 1; });
+            S.chain = S.chain.then(function () { return run(cid, action, items); }).catch(function () {
+                items.forEach(function (w) { if (later(w)) fail(w); });
+            }).then(function () {
+                items.forEach(function (w) { delete S.flight[rk(w.action, w.id)]; });
+                schedule();
+            });
+            return S.chain;
+        }
+        function schedule() {                                                              // ONE timer, for the earliest waiting pair
+            if (S.timer) { clearTimeout(S.timer); S.timer = null; }
+            var next = null;
+            Object.keys(S.wait).forEach(function (k) { var w = S.wait[k]; if (!w.parked && !S.flight[k] && (next === null || w.due < next)) next = w.due; });
+            if (next !== null) S.timer = setTimeout(flush, Math.max(T.minTick, next - now()));
+        }
+        function flush() {
+            S.timer = null;
+            if (!visible() || (typeof navigator !== "undefined" && navigator.onLine === false)) return;   // woken up by visibilitychange / online
+            var t = now(), groups = {};
+            Object.keys(S.wait).forEach(function (k) {
+                var w = S.wait[k];
+                if (S.flight[k] || w.parked || w.due > t) return;
+                if (isDone(w.action, w.id)) { delete S.wait[k]; return; }                  // got covered meanwhile (higher state, other tab)
+                var g = w.action + "|" + w.cid;
+                (groups[g] = groups[g] || []).push(w);
+            });
+            ["sent", "delivered", "seen"].forEach(function (action) {
+                Object.keys(groups).forEach(function (g) {
+                    if (g.split("|")[0] !== action) return;
+                    var arr = groups[g].slice(0, 50);
+                    queueRun(arr[0].cid, action, arr);
+                });
+            });
+            schedule();
+        }
+        // The tab came back, the network came back or the engine token worked again: give parked pairs another go (not more than every 5 s).
+        function revive() {
+            var t = now();
+            if (t - S.lastRevive < 5000) { schedule(); return; }
+            S.lastRevive = t;
+            Object.keys(S.wait).forEach(function (k) {
+                var w = S.wait[k];
+                if (S.flight[k]) return;
+                if (w.parked) { w.parked = false; w.empty = 0; w.fail = 0; w.expired = 0; }
+                w.due = t;
+            });
+            flush();
+        }
+        // action: "delivered" | "seen" (the recipient reporting) or "sent" (the author reporting after a reconnect).
+        // opts.fresh: the caller just saw SQLite reach this state, so a pair that was waiting for SQLite is asked again soon.
+        function ack(cid, action, ids, opts) {
+            if (READONLY || !ids || !ids.length) return Promise.resolve();
+            opts = opts || {};
+            var t = now(), todo = [];
+            ids.slice(0, 200).forEach(function (id) {
+                var k = rk(action, id);
+                if (S.flight[k] || isDone(action, id)) return;
+                var w = S.wait[k];
+                if (!w) w = S.wait[k] = { cid: cid, action: action, id: id, empty: 0, fail: 0, expired: 0, due: 0, parked: false, last: 0 };
+                if (w.parked) return;
+                if (opts.fresh && w.empty && !w.fail && t - w.last >= 1000) w.due = Math.min(w.due, t);
+                if (w.due <= t && todo.length < 50) todo.push(w);
+            });
+            if (!todo.length) { schedule(); return Promise.resolve(); }
+            return queueRun(cid, action, todo);
+        }
         // Right after a send: the response carries signed tokens. Report "sent", and (only when the operator handed chat push to
         // the Vercel sender) ask it to notify the recipient. Failures are harmless: SQLite already has the message.
-        function afterSend(m) {
+        function notifyRecipient(ev, mid, attempt) {
+            var t1 = now();
+            trace("enqueue_start", mid, { attempt: attempt });
+            call("/api/notifications/enqueue", "POST", { event: ev }).then(function (d) {
+                trace("enqueue_done", mid, { attempt: attempt, ok: !!d, ms: now() - t1, server: (d && d.timing_ms) || null, sent_now: d ? d.sent_now : null });
+                // The server side is idempotent (one job per message and device), so a repeat can never notify twice.
+                if (!d && attempt < 2 && !S.off) setTimeout(function () { notifyRecipient(ev, mid, attempt + 1); }, attempt === 0 ? 1500 : 5000);
+            });
+        }
+        function afterSend(m, cid) {
             var eng = m && m.engine;
             if (!eng) return;
             delete m.engine;
-            if (READONLY || !eng.sent) return;
-            S.acked["sent:" + m.id] = 1;
-            token().then(function (t) {
-                if (!t) return;
-                postEvents([eng.sent]).then(function (d) {
-                    if (d && d.results && d.results[0] && d.results[0].ok) noteRank(m.id, "sent");
+            if (READONLY) return;
+            var saved = Date.parse(m.created_at);
+            trace("after_send", m.id, { since_saved_ms: isNaN(saved) ? null : now() - saved });
+            if (eng.notify) notifyRecipient(eng.notify, m.id, 0);          // first: the phone push must not wait for the receipt
+            if (eng.sent && !isDone("sent", m.id)) {
+                var k = rk("sent", m.id), w = S.wait[k] = S.wait[k] || { cid: cid, action: "sent", id: m.id, empty: 0, fail: 0, expired: 0, due: 0, parked: false, last: 0 };
+                if (S.flight[k]) return;
+                S.flight[k] = 1;
+                postDetailed([eng.sent]).then(function (res) {
+                    delete S.flight[k];
+                    if (res.state === "ok" && res.results[0] && res.results[0].ok) { noteRank(m.id, "sent"); finish(w); }
+                    else if (!cid && res.state !== "ok") drop(w);                  // no conversation id to ask SQLite again: nothing to retry with
+                    else apply([w], res);
+                    schedule();
                 });
-                if (eng.notify) call("/api/notifications/enqueue", "POST", { event: eng.notify });
-            });
+            }
         }
         function syncReceipts() {
             if (!visible() || !S.syncIds || S.off) return;
@@ -331,7 +533,9 @@
             });
             document.addEventListener("visibilitychange", function () {
                 if (visible() && S.cfg && !S.off) { beat(); refreshPresence(); syncReceipts(); }
+                if (visible()) revive();
             });
+            window.addEventListener("online", function () { if (S.cfg && !S.off) { beat(); syncReceipts(); } revive(); });
             window.addEventListener("pagehide", function () {     // best-effort "this tab closed" (the connection also expires on its own)
                 if (S.readonly || !S.cfg || !S.token) return;
                 try {
@@ -343,7 +547,7 @@
         }
         return {
             start: start, mergePeer: mergePeer, status: statusOf, ack: ack, afterSend: afterSend, refreshPresence: refreshPresence,
-            syncReceipts: syncReceipts, online: function (peerId, fallback) { var e = S.presence[peerId]; return !!(fallback || (e && e.visible && e.online && now() - e.at <= 60000)); },
+            syncReceipts: syncReceipts, revive: revive, online: function (peerId, fallback) { var e = S.presence[peerId]; return !!(fallback || (e && e.visible && e.online && now() - e.at <= 60000)); },
             set: function (k, fn) { S[k] = fn; }
         };
     })();
@@ -925,7 +1129,7 @@
         if (typing && was && room.stick) toBottom();
     }
     // Tell the status engine what SQLite already stored: incoming messages that are delivered / seen. Silent no-op when the engine is off.
-    function ackIncoming() {
+    function ackIncoming(fresh) {
         if (!room || READONLY) return;
         var del = [], seen = [];
         Object.keys(room.byId).forEach(function (k) {
@@ -934,8 +1138,8 @@
             if (m.status === "delivered" || m.status === "seen") del.push(m.id);
             if (m.status === "seen") seen.push(m.id);
         });
-        if (del.length) Engine.ack(room.id, "delivered", del.slice(-50));
-        if (seen.length) Engine.ack(room.id, "seen", seen.slice(-50));
+        if (del.length) Engine.ack(room.id, "delivered", del.slice(-50), { fresh: !!fresh });
+        if (seen.length) Engine.ack(room.id, "seen", seen.slice(-50), { fresh: !!fresh });
     }
     // After a reconnect / page reload the author re-reports "sent" for recent own messages (idempotent on the engine).
     function ackOwnSent() {
@@ -957,7 +1161,7 @@
             api("/api/chat/c/" + room.id + "/seen", { body: { upto: maxIn } }).then(function (r) {
                 if (r.ok && room) {
                     Object.keys(room.byId).forEach(function (k) { var m = room.byId[k]; if (!m.mine && m.id <= maxIn) m.status = "seen"; });
-                    ackIncoming();
+                    ackIncoming(true);                      // SQLite has just stored "seen": ask for the signed event again if it was early
                     loadList();
                 }
             });
@@ -1048,7 +1252,7 @@
             renderPeer(d.peer);
             if (changed) render();
             markSeenIfNeeded();
-            if (changed) ackIncoming();
+            if (changed) ackIncoming(true);
         });
     }
     document.addEventListener("visibilitychange", function () { if (visible()) { pollRoom(); markSeenIfNeeded(); } });
@@ -1072,7 +1276,7 @@
         var m = r.data.message;
         room.pending = room.pending.filter(function (x) { return x !== p; });
         if (p.attachment && p.attachment.blob) URL.revokeObjectURL(p.attachment.blob);
-        Engine.afterSend(m);                       // signed "sent" (+ optional notify) events; strips them from the message
+        Engine.afterSend(m, cid);                     // signed "sent" (+ optional notify) events; strips them from the message
         room.byId[m.id] = m;
         if (typeof m.id === "number" && m.id > room.after) room.after = m.id;
         render("bottom");

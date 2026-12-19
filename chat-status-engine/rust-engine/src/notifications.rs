@@ -25,6 +25,15 @@ const STALE_CLAIM_SECONDS: i64 = 300;
 const PIGGYBACK_JOBS: u32 = 5;
 const WORKER_BUDGET_SECONDS: u64 = 20;
 
+/// One structured, secret-free line per stage (message id + conversation id + a short correlation id + milliseconds). Never
+/// the token, the push endpoint, the keys, the title or the message text. Appears in the Vercel function logs.
+fn trace(stage: &str, mid: i64, corr: &str, fields: &str) {
+    eprintln!("chat_push_trace stage={stage} mid={mid} corr={corr} {fields}");
+}
+fn corr_of(jti: &str) -> String {
+    jti.chars().filter(|c| c.is_ascii_alphanumeric()).take(8).collect()
+}
+
 fn ms(secs: i64) -> DateTime {
     DateTime::from_millis(secs * 1000)
 }
@@ -113,7 +122,7 @@ pub async fn enqueue(db: &Database, cfg: &Config, ev: &NotifyEvent) -> Result<Ve
         let job = doc! {
             "idem_key": format!("chat:{}:{}", ev.message_id, sub_id.to_hex()),
             "student_id": ev.recipient, "subscription_id": sub_id, "message_id": ev.message_id, "conversation_id": ev.conversation_id,
-            "kind": "chat", "title": &ev.title, "body": "You have a new message.", "url": format!("/chat/{}", ev.conversation_id),
+            "kind": "chat", "corr": corr_of(&ev.jti), "title": &ev.title, "body": "You have a new message.", "url": format!("/chat/{}", ev.conversation_id),
             "status": "pending", "attempts": 0, "next_attempt_at": ms(now),
             "created_at": ms(now), "updated_at": ms(now),
             "expires_at": ms(now + cfg.notification_ttl_seconds as i64),
@@ -208,12 +217,23 @@ async fn deliver(db: &Database, cfg: &Config, job: &Document, rep: &mut WorkerRe
     let payload = json!({"title": job.get_str("title").unwrap_or("New message"), "body": job.get_str("body").unwrap_or(""),
                          "url": job.get_str("url").unwrap_or("/"), "tag": format!("chat-{}", job.get_i64("conversation_id").unwrap_or(0))}).to_string();
     let ttl = (job.get_datetime("expires_at").unwrap().timestamp_millis() / 1000 - now).max(1) as u64;
+    let push_started = Instant::now();
+    let mid_for_trace = job.get_i64("message_id").unwrap_or(0);
+    trace("push_start", mid_for_trace, &corr_of(job.get_str("corr").unwrap_or("-")), &format!("attempt={attempts}"));
     let outcome = webpush::send(
         sub.get_str("endpoint").unwrap_or(""), sub.get_str("p256dh").unwrap_or(""), sub.get_str("auth").unwrap_or(""), payload.as_bytes(), ttl,
         &Vapid { private: &cfg.vapid_private, public: &cfg.vapid_public, email: &cfg.vapid_email },
         Duration::from_secs(cfg.send_timeout_seconds), now,
     )
     .await;
+    let push_ms = push_started.elapsed().as_millis();
+    let outcome_name = match &outcome {
+        PushOutcome::Sent => "accepted",
+        PushOutcome::Gone => "gone",
+        PushOutcome::Transient { .. } => "transient_error",
+        PushOutcome::Permanent(_) => "permanent_error",
+    };
+    trace("push_response", mid_for_trace, &corr_of(job.get_str("corr").unwrap_or("-")), &format!("attempt={attempts} outcome={outcome_name} push_ms={push_ms}"));
     let subs = db.collection::<Document>("device_subscriptions");
     match outcome {
         PushOutcome::Sent => {
@@ -252,14 +272,22 @@ async fn deliver(db: &Database, cfg: &Config, job: &Document, rep: &mut WorkerRe
 }
 
 /// Atomically take ONE due job (or one whose worker died > 5 minutes ago). Two workers can never get the same job.
-async fn claim(db: &Database) -> Result<Option<Document>, mongodb::error::Error> {
+///
+/// `only`: when given, ONLY these jobs can be claimed. The "first attempt right after enqueue" step must never claim (and
+/// then hand back) an older overdue job instead of the brand-new one - that used to leave the new notification waiting for
+/// the next retry run.
+async fn claim(db: &Database, only: Option<&[mongodb::bson::oid::ObjectId]>) -> Result<Option<Document>, mongodb::error::Error> {
     let now = now_secs();
+    let mut filter = doc! {"$or": [
+        {"status": "pending", "next_attempt_at": {"$lte": ms(now)}},
+        {"status": "processing", "claimed_at": {"$lt": ms(now - STALE_CLAIM_SECONDS)}},
+    ]};
+    if let Some(ids) = only {
+        filter.insert("_id", doc! {"$in": ids.iter().map(|i| Bson::ObjectId(*i)).collect::<Vec<Bson>>()});
+    }
     db.collection::<Document>("notification_queue")
         .find_one_and_update(
-            doc! {"$or": [
-                {"status": "pending", "next_attempt_at": {"$lte": ms(now)}},
-                {"status": "processing", "claimed_at": {"$lt": ms(now - STALE_CLAIM_SECONDS)}},
-            ]},
+            filter,
             doc! {"$set": {"status": "processing", "claimed_at": ms(now), "updated_at": ms(now)}, "$inc": {"attempts": 1}},
         )
         .sort(doc! {"next_attempt_at": 1})
@@ -289,7 +317,7 @@ pub async fn run_due(db: &Database, cfg: &Config, limit: u32, only: Option<&[mon
         cleanup(db, cfg).await?;
     }
     while rep.processed < limit && started.elapsed().as_secs() < WORKER_BUDGET_SECONDS {
-        let Some(job) = claim(db).await? else { break };
+        let Some(job) = claim(db, only).await? else { break };
         if let Some(ids) = only {
             // not one of ours: put it straight back, untouched
             if !ids.contains(&job.get_object_id("_id").unwrap()) {
@@ -349,6 +377,7 @@ async fn open_db(cfg: &Config, db_override: Option<Database>) -> Result<Database
 }
 
 async fn route(req: Incoming, cfg: &Config, db_override: Option<Database>) -> Outgoing {
+    let t0 = Instant::now();
     let problems = cfg.validate();
     if !problems.is_empty() {
         log::error!("notifications: invalid configuration: {}", problems.join("; "));
@@ -426,6 +455,11 @@ async fn route(req: Incoming, cfg: &Config, db_override: Option<Database>) -> Ou
                 Err(NotifyError::Forbidden) => return Outgoing::error(403, "forbidden", "Not allowed."),
                 Err(_) => return Outgoing::error(400, "invalid_event", "The event is not valid."),
             };
+            let db_ready_ms = t0.elapsed().as_millis();
+            let corr = corr_of(&ev.jti);
+            // stage 4: the function received the request. since_issue_ms = time since Math Class signed the event (right after the message was saved)
+            trace("received", ev.message_id, &corr, &format!("since_issue_ms={} db_ready_ms={db_ready_ms}", (Utc::now().timestamp() - ev_claims.iat).max(0) * 1000));
+            let enq_started = Instant::now();
             let ids = match enqueue(&db, cfg, &ev).await {
                 Ok(i) => i,
                 Err(e) => {
@@ -434,11 +468,17 @@ async fn route(req: Incoming, cfg: &Config, db_override: Option<Database>) -> Ou
                 }
             };
             // first attempt right away for the new jobs; then (piggyback) a few overdue retries, so retries also happen without any scheduler
+            let enqueue_ms = enq_started.elapsed().as_millis();
+            trace("queued", ev.message_id, &corr, &format!("jobs={} enqueue_ms={enqueue_ms}", ids.len()));
+            let first_started = Instant::now();
             let first = run_due(&db, cfg, ids.len() as u32, Some(&ids)).await.unwrap_or_default();
-            let _ = ev.jti;
+            let first_ms = first_started.elapsed().as_millis();
             let _ = ev.sender;
             let extra = if cfg.retry_enabled { run_due(&db, cfg, PIGGYBACK_JOBS, None).await.unwrap_or_default() } else { WorkerReport::default() };
-            Outgoing::ok(json!({"queued": ids.len(), "sent_now": first.sent, "retry_processed": extra.processed}))
+            trace("done", ev.message_id, &corr, &format!("sent_now={} first_attempt_ms={first_ms} total_ms={}", first.sent, t0.elapsed().as_millis()));
+            // timing_ms: numbers only (no secrets), so the browser's trace can show where the time went even without access to the Vercel logs
+            Outgoing::ok(json!({"queued": ids.len(), "sent_now": first.sent, "retry_processed": extra.processed,
+                                "timing_ms": {"db_ready": db_ready_ms as u64, "enqueue": enqueue_ms as u64, "first_attempt": first_ms as u64, "total": t0.elapsed().as_millis() as u64}}))
         }
     }
 }
