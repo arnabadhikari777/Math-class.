@@ -2,12 +2,19 @@
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 
-<div class="page-head">
-  <div>
-    <h1>Hello, {{ student.name }}</h1>
-    <p>Class {{ class_display(student.class_name) }}{% if student.roll %} · Roll {{ student.roll }}{% endif %}</p>
+<section class="sd-profile" aria-label="Student profile">
+  <div class="sd-avatar{% if student.profile_image_url %} has-img{% endif %}" aria-hidden="true">
+    {% if student.profile_image_url %}
+    <img src="{{ student.profile_image_url|cdn_thumb(160) }}" alt="" width="72" height="72" loading="lazy" decoding="async">
+    {% else %}
+    <span>{{ (student.name or '?')[:1]|upper }}</span>
+    {% endif %}
   </div>
-</div>
+  <div class="sd-identity">
+    <h1 class="sd-name">Hello, {{ student.name }}</h1>
+    <p class="sd-meta">Class {{ class_display(student.class_name) }}{% if student.roll %} · Roll {{ student.roll }}{% endif %}</p>
+  </div>
+</section>
 
 <nav class="sd-actions" aria-label="Quick actions">
   <a class="sd-act" href="{{ url_for('doubt_new') }}"><span class="sd-ic"><i class="fa-solid fa-circle-question" aria-hidden="true"></i></span><span class="sd-t">Ask a Doubt</span></a>
@@ -16,7 +23,7 @@
   <a class="sd-act" href="{{ url_for('student_settings') }}"><span class="sd-ic amber"><i class="fa-solid fa-gear" aria-hidden="true"></i></span><span class="sd-t">Settings</span></a>
 </nav>
 
-<div class="stats">
+<div class="stats sd-stats">
   <div class="stat"><span class="stat-ic"><i class="fa-solid fa-file-pen" aria-hidden="true"></i></span><div class="label">Open tests</div><div class="num">{{ tests|length - (attempted_test_ids|length) if tests|length >= attempted_test_ids|length else 0 }}</div></div>
   <div class="stat"><span class="stat-ic green"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span><div class="label">Tests taken</div><div class="num">{{ attempted_test_ids|length }}</div></div>
   <div class="stat"><span class="stat-ic amber"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></span><div class="label">Average score</div><div class="num">{% if total_attempted %}{{ avg_pct|round|int }}%{% else %}&mdash;{% endif %}</div></div>

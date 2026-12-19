@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=12">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=13">
 {% if session.get('is_teacher') and not session.get('student_id') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher.css') }}?v=1">{% endif %}
 {% if session.get('student_id') or session.get('is_teacher') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/mathpad.css') }}?v=1">{% endif %}
 {% block extra_head %}{% endblock %}
@@ -52,15 +52,21 @@
     <a href="{{ url_for('doubt_box') }}" class="{{ 'active' if ep.startswith('doubt_') }}">Doubt</a>
   </nav>
   {% elif not is_teacher %}
-  <nav class="top-links keep" aria-label="Main">
-    <a href="{{ url_for('login') }}" class="{{ 'active' if ep == 'login' }}"><span class="lg-x">Student </span>Login</a>
-    <a href="{{ url_for('register') }}" class="{{ 'active' if ep == 'register' }}">Register</a>
-    <a href="{{ url_for('contact') }}" class="pub-contact {{ 'active' if ep == 'contact' }}"{% if ep == 'contact' %} aria-current="page"{% endif %}><i class="fa-solid fa-envelope" aria-hidden="true"></i> Contact</a>
-    <a href="{{ url_for('teacher_login') }}" class="pub-extra {{ 'active' if ep == 'teacher_login' }}">Teacher</a>
+  <nav class="top-links keep pub-nav" aria-label="Main">
+    <a href="{{ url_for('login') }}" class="pub-link {{ 'active' if ep == 'login' }}"><span class="lg-x">Student </span>Login</a>
+    <a href="{{ url_for('register') }}" class="pub-link {{ 'active' if ep == 'register' }}">Register</a>
+    <a href="{{ url_for('contact') }}" class="pub-link pub-contact {{ 'active' if ep == 'contact' }}"{% if ep == 'contact' %} aria-current="page"{% endif %}><i class="fa-solid fa-envelope" aria-hidden="true"></i> <span class="pub-contact-txt">Contact</span></a>
+    <a href="{{ url_for('teacher_login') }}" class="btn-teacher-login {{ 'active' if ep == 'teacher_login' }}"{% if ep == 'teacher_login' %} aria-current="page"{% endif %}>
+      <i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i>
+      <span class="tl-label">Teacher Login</span>
+      <span class="tl-short">Teacher</span>
+    </a>
     <div class="pub-more" data-menu>
       <button type="button" class="icon-btn" data-menu-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="pubMenu" aria-label="More links"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></button>
       <div class="acct-menu" id="pubMenu" role="menu" data-menu-panel hidden>
-        <a role="menuitem" href="{{ url_for('teacher_login') }}"><i class="fa-solid fa-user-tie" aria-hidden="true"></i> Teacher login</a>
+        <a role="menuitem" href="{{ url_for('login') }}"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Student Login</a>
+        <a role="menuitem" href="{{ url_for('register') }}"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Register</a>
+        <a role="menuitem" href="{{ url_for('contact') }}"><i class="fa-solid fa-envelope" aria-hidden="true"></i> Contact</a>
         <a role="menuitem" href="{{ url_for('download_app') }}"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> Get the App</a>
       </div>
     </div>

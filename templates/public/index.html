@@ -2,16 +2,17 @@
 {% block title %}Home{% endblock %}
 {% block content %}
 <div class="hero">
+  <p class="hero-eyebrow">Premium learning platform</p>
   <h1>Welcome to <strong>Unpredictable Class</strong></h1>
-  <p>Notes, timed tests and clear results in one place. Know your weak chapters, track your rank and get ready for JEE Main.</p>
+  <p class="hero-lead">Notes, timed tests and clear results in one place. Know your weak chapters, track your rank and get ready for JEE Main.</p>
   <div class="hero-actions">
     {% if session.get('student_id') %}
-      <a href="{{ url_for('student_dashboard') }}" class="btn btn-primary">Go to Dashboard</a>
+      <a href="{{ url_for('student_dashboard') }}" class="btn btn-primary btn-lg">Go to Dashboard</a>
     {% else %}
-      <a href="{{ url_for('register') }}" class="btn btn-primary">Register as Student</a>
+      <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg">Register as Student</a>
       <a href="{{ url_for('login') }}" class="btn btn-outline">Student Login</a>
     {% endif %}
-    <a href="{{ url_for('download_app') }}" class="btn btn-outline"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> Get the App</a>
+    <a href="{{ url_for('download_app') }}" class="btn btn-ghost"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> Get the App</a>
   </div>
 </div>
 

@@ -2,23 +2,23 @@
 {% block title %}Teacher Login{% endblock %}
 {% block content %}
 <div class="auth-wrap">
-  <div class="auth-card">
+  <div class="auth-card auth-card-teacher">
     <div class="auth-head">
       <div class="auth-badge"><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i></div>
-      <h1>Teacher login</h1>
-      <p>Manage students, tests, notes and notices.</p>
+      <h1>Teacher Login</h1>
+      <p>Sign in to manage students, tests, notes and notices.</p>
     </div>
     <form method="POST" action="{{ url_for('teacher_login') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label for="tlUser">Username</label>
       <div class="field">
         <i class="fa-regular fa-user fi" aria-hidden="true"></i>
-        <input id="tlUser" type="text" name="username" required autocomplete="username" placeholder="Username">
+        <input id="tlUser" type="text" name="username" required autocomplete="username" placeholder="Enter your username">
       </div>
 
       <label for="tlPass">Password</label>
       <div class="field has-eye">
         <i class="fa-solid fa-lock fi" aria-hidden="true"></i>
-        <input id="tlPass" type="password" name="password" required autocomplete="current-password" placeholder="Password">
+        <input id="tlPass" type="password" name="password" required autocomplete="current-password" placeholder="Enter your password">
         <button type="button" class="eye" data-toggle-pass="tlPass" aria-label="Show password"><i class="fa-regular fa-eye" aria-hidden="true"></i></button>
       </div>
 
