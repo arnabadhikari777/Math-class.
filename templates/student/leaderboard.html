@@ -5,7 +5,7 @@
   <h2><i class="fa-solid fa-trophy" aria-hidden="true"></i> Leaderboard — {{ test.title }}</h2>
   <p class="text-muted mb-1">Ranked by score (higher is better), then by earliest submission.</p>
   {% if rows %}
-  <table>
+  <div class="table-wrap"><table>
     <thead>
       <tr>
         <th>#</th>
@@ -38,7 +38,7 @@
       </tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   {% else %}
   <p class="text-muted">No submissions yet. Be the first!</p>
   {% endif %}

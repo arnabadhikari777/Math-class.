@@ -10,7 +10,7 @@
 
 <div class="card">
   <h3>Database overview</h3>
-  <table>
+  <div class="table-wrap"><table>
     <tr><th>Item</th><th>Count</th></tr>
     <tr><td>Students</td><td>{{ counts.students }}</td></tr>
     <tr><td>Tests</td><td>{{ counts.tests }} (active: {{ counts.active_tests }}, inactive: {{ counts.inactive_tests }})</td></tr>
@@ -23,7 +23,7 @@
     <tr><td>Login history</td><td>{{ counts.login_history }}</td></tr>
     <tr><td>OTP codes</td><td>{{ counts.otp }}</td></tr>
     <tr><td>Activity log</td><td>{{ counts.activity }}</td></tr>
-  </table>
+  </table></div>
 </div>
 
 <div class="card">

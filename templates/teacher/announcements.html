@@ -21,7 +21,7 @@
 <div class="card">
   <h2>All Announcements</h2>
   {% if announcements %}
-  <table>
+  <div class="table-wrap"><table>
     <thead>
       <tr><th>Title</th><th>Class</th><th>Status</th><th>Date</th><th>Actions</th></tr>
     </thead>
@@ -52,7 +52,7 @@
       </tr>
       {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   {% else %}
   <p class="text-muted">No announcements yet.</p>
   {% endif %}

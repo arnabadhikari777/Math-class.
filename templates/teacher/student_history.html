@@ -12,7 +12,7 @@
 <div class="card">
   <h3><i class="fa-solid fa-clock" aria-hidden="true"></i> Login History ({{ history|length }})</h3>
   {% if history %}
-    <table>
+    <div class="table-wrap"><table>
       <tr><th>Login Time</th><th>IP Address</th></tr>
       {% for h in history %}
         <tr>
@@ -20,7 +20,7 @@
           <td>{{ h.ip_address }}</td>
         </tr>
       {% endfor %}
-    </table>
+    </table></div>
   {% else %}
     <div class="empty-state">No login history available for this student yet.</div>
   {% endif %}
@@ -29,7 +29,7 @@
 <div class="card">
   <h3><i class="fa-solid fa-chart-column" aria-hidden="true"></i> Test Results</h3>
   {% if results %}
-    <table>
+    <div class="table-wrap"><table>
       <tr><th>Test Name</th><th>Score</th><th>Submission Time</th></tr>
       {% for r in results %}
         <tr>
@@ -38,7 +38,7 @@
           <td>{{ r.submitted_at|ist }}</td>
         </tr>
       {% endfor %}
-    </table>
+    </table></div>
   {% else %}
     <div class="empty-state">This student has not attempted any tests yet.</div>
   {% endif %}

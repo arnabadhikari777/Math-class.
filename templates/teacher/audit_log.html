@@ -4,7 +4,7 @@
 <div class="page-head"><div><h1>Audit log</h1><p>Password resets, permission changes and other account-security events (latest 200).{% if student %} Showing one student. <a href="{{ url_for('teacher_audit_log') }}">Show all</a>{% endif %}</p></div></div>
 <div class="card" style="overflow-x:auto">
   {% if rows %}
-  <table class="table">
+  <div class="table-wrap"><table class="table">
     <thead><tr><th>When</th><th>What</th><th>Student</th><th>By</th><th>Details</th></tr></thead>
     <tbody>
     {% for r in rows %}
@@ -17,7 +17,7 @@
       </tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   {% else %}<p>Nothing recorded yet.</p>{% endif %}
 </div>
 {% endblock %}

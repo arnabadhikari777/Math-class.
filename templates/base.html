@@ -27,6 +27,7 @@
 {% if session.get('is_teacher') and not session.get('student_id') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher.css') }}?v=1">{% endif %}
 {% if session.get('student_id') or session.get('is_teacher') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/mathpad.css') }}?v=1">{% endif %}
 {% block extra_head %}{% endblock %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ds.css') }}?v=9">
 </head>
 {% set ep = request.endpoint or '' %}
 {% set is_student = session.get('student_id') and not session.get('is_teacher') %}
@@ -66,7 +67,7 @@
       <div class="acct-menu" id="pubMenu" role="menu" data-menu-panel hidden>
         <a role="menuitem" href="{{ url_for('login') }}"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Student Login</a>
         <a role="menuitem" href="{{ url_for('register') }}"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Register</a>
-        <a role="menuitem" href="{{ url_for('contact') }}"><i class="fa-solid fa-envelope" aria-hidden="true"></i> Contact</a>
+        <a role="menuitem" href="{{ url_for('teacher_login') }}"><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i> Teacher login</a>
         <a role="menuitem" href="{{ url_for('download_app') }}"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> Get the App</a>
       </div>
     </div>

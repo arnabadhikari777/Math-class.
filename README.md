@@ -57,3 +57,7 @@ Where to put new code: see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Docs
 [Local testing guide](LOCAL_TESTING_GUIDE.md) · [Implementation & test report](IMPLEMENTATION_AND_TEST_REPORT.md) · [Architecture](docs/ARCHITECTURE.md) · [Database & migrations](docs/DATABASE.md) · [Deploy](docs/DEPLOY.md) · [JSON API](docs/API.md) · [AI assistant](docs/AI.md)
+
+
+## Phase 3 UI redesign
+See `Doc/PHASE3_UI_REDESIGN_REPORT.md`. Visual checks: `python tests/browser/design_shots.py` (screenshots) and `python tests/browser/design_audit.py` (layout audit, needs Playwright + Chromium).

@@ -9,22 +9,35 @@
 {% block content %}
 <style>
   .sm-table { width: 100%; }
-  .sm-table td { vertical-align: top; overflow-wrap: anywhere; }
+  .sm-table td { vertical-align: middle; overflow-wrap: anywhere; }
   .sm-user { display: block; color: var(--text-muted); font-size: .85rem; }
   .sm-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: flex-start; }
   .sm-actions form { margin: 0; }
   .sm-actions .btn, .sm-more summary { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
-  .sm-more summary { cursor: pointer; list-style: none; min-width: 44px; padding: 0 .7rem; border: 1px solid var(--border); border-radius: 10px; }
+  .sm-more summary { cursor: pointer; list-style: none; min-width: 44px; padding: 0 .7rem; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-weight: 600; font-size: .86rem; }
   .sm-more summary::-webkit-details-marker { display: none; }
   .sm-more[open] { flex-basis: 100%; }
   .sm-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; margin-top: .4rem; }
   .sm-menu .btn { width: 100%; }
+  .sm-filter { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-top: .9rem; }
+  .sm-filter input, .sm-filter select { margin: 0; width: 100%; min-height: 44px; }
+  .sm-filter input[type="search"] { grid-column: 1 / -1; }
+  .sm-filter .btn { grid-column: 1 / -1; min-height: 44px; }
+  @media (min-width: 801px) {
+    .sm-filter { display: flex; flex-wrap: wrap; align-items: center; }
+    .sm-filter input[type="search"] { flex: 1 1 260px; width: auto; }
+    .sm-filter select { width: auto; }
+    .sm-filter .btn { min-height: 44px; }
+  }
   @media (max-width: 800px) {
     .sm-table, .sm-table tbody, .sm-table tr, .sm-table td { display: block; width: 100%; box-sizing: border-box; }
     .sm-table thead { display: none; }
-    .sm-table tr { border: 1px solid var(--border); border-radius: 14px; padding: .8rem; margin-bottom: .7rem; }
-    .sm-table td { border: 0; padding: .15rem 0; }
-    .sm-table td[data-label]::before { content: attr(data-label) ": "; color: var(--text-muted); }
+    .sm-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: .8rem; row-gap: .25rem; border: 1px solid var(--border); border-radius: 14px; padding: .9rem; margin-bottom: .7rem; background: var(--surface); }
+    .sm-table td { border: 0; padding: .1rem 0; min-width: 0; }
+    .sm-table td.sm-who, .sm-table td:nth-child(4), .sm-table td:nth-child(5), .sm-table td:nth-child(6), .sm-table td:last-child { grid-column: 1 / -1; }
+    .sm-table td.sm-who { padding-bottom: .5rem; margin-bottom: .25rem; border-bottom: 1px solid var(--border); }
+    .sm-table td:last-child { padding-top: .6rem; }
+    .sm-table td[data-label]::before { content: attr(data-label); display: block; color: var(--text-muted); font-size: .72rem; font-weight: 500; }
   }
 </style>
 <div class="card">
@@ -35,15 +48,15 @@
       <a href="{{ url_for('export_students') }}" class="btn btn-outline btn-sm">Export CSV</a>
     </div>
   </div>
-  <form method="GET" class="flex gap-1 flex-wrap mt-2 items-center">
-    <input type="search" name="q" value="{{ q or '' }}" placeholder="Search name, username, email, mobile, roll…" aria-label="Search students" style="flex:1;min-width:180px;margin:0">
-    <select name="class" aria-label="Class" style="width:auto;margin:0">
+  <form method="GET" class="sm-filter">
+    <input type="search" name="q" value="{{ q or '' }}" placeholder="Search name, username, email, mobile, roll…" aria-label="Search students">
+    <select name="class" aria-label="Class">
       <option value="">All classes</option>
       {% for c in classes %}
       <option value="{{ c }}" {% if class_filter==c %}selected{% endif %}>{{ c }}</option>
       {% endfor %}
     </select>
-    <select name="status" aria-label="Status" style="width:auto;margin:0">
+    <select name="status" aria-label="Status">
       {% for value, label in [('all','All'),('verified','Verified'),('pending','Pending OTP'),('blocked','Blocked'),('archived','Archived')] %}
       <option value="{{ value }}" {% if status==value %}selected{% endif %}>{{ label }}</option>
       {% endfor %}
@@ -59,7 +72,7 @@
     <tbody>
       {% for s in students %}
       <tr>
-        <td><strong style="white-space:pre-wrap">{{ s.name }}</strong>{% if s.username %}<span class="sm-user">@{{ s.username }}</span>{% endif %}</td>
+        <td class="sm-who"><span class="sm-av{% if s.profile_image_url %} has-img{% endif %}">{% if s.profile_image_url %}<img src="{{ s.profile_image_url|cdn_thumb(96) }}" alt="" width="44" height="44" loading="lazy" decoding="async">{% else %}<span aria-hidden="true">{{ (s.name or '?')[:1]|upper }}</span>{% endif %}</span><span class="sm-nm"><strong style="white-space:pre-wrap">{{ s.name }}</strong>{% if s.username %}<span class="sm-user">@{{ s.username }}</span>{% endif %}</span></td>
         <td data-label="Class">{{ s.class_name }}</td>
         <td data-label="Roll">{{ s.roll or '—' }}</td>
         <td data-label="Email">{{ s.email }}</td>

@@ -2,17 +2,21 @@
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 
-<section class="sd-profile" aria-label="Student profile">
-  <div class="sd-avatar{% if student.profile_image_url %} has-img{% endif %}" aria-hidden="true">
+<section class="sdh" aria-label="Student profile">
+  <div class="sdh-avatar{% if student.profile_image_url %} has-img{% endif %}">
     {% if student.profile_image_url %}
-    <img src="{{ student.profile_image_url|cdn_thumb(160) }}" alt="" width="72" height="72" loading="lazy" decoding="async">
+    <img src="{{ student.profile_image_url|cdn_thumb(240) }}" alt="Profile picture of {{ student.name }}" width="104" height="104" decoding="async">
     {% else %}
-    <span>{{ (student.name or '?')[:1]|upper }}</span>
+    <span aria-hidden="true">{{ (student.name or '?')[:1]|upper }}</span>
     {% endif %}
   </div>
-  <div class="sd-identity">
-    <h1 class="sd-name">Hello, {{ student.name }}</h1>
-    <p class="sd-meta">Class {{ class_display(student.class_name) }}{% if student.roll %} · Roll {{ student.roll }}{% endif %}</p>
+  <div class="sdh-id">
+    <p class="sdh-hello">Hello,</p>
+    <h1 class="sdh-name">{{ student.name }}</h1>
+    <ul class="sdh-chips" aria-label="Class and roll number">
+      <li><span class="k">Class</span> {{ class_display(student.class_name) }}</li>
+      {% if student.roll %}<li><span class="k">Roll</span> {{ student.roll }}</li>{% endif %}
+    </ul>
   </div>
 </section>
 
@@ -23,11 +27,11 @@
   <a class="sd-act" href="{{ url_for('student_settings') }}"><span class="sd-ic amber"><i class="fa-solid fa-gear" aria-hidden="true"></i></span><span class="sd-t">Settings</span></a>
 </nav>
 
-<div class="stats sd-stats">
-  <div class="stat"><span class="stat-ic"><i class="fa-solid fa-file-pen" aria-hidden="true"></i></span><div class="label">Open tests</div><div class="num">{{ tests|length - (attempted_test_ids|length) if tests|length >= attempted_test_ids|length else 0 }}</div></div>
-  <div class="stat"><span class="stat-ic green"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span><div class="label">Tests taken</div><div class="num">{{ attempted_test_ids|length }}</div></div>
-  <div class="stat"><span class="stat-ic amber"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></span><div class="label">Average score</div><div class="num">{% if total_attempted %}{{ avg_pct|round|int }}%{% else %}&mdash;{% endif %}</div></div>
-</div>
+<section class="sdh-kpis" aria-label="Your progress">
+  <div class="kpi"><span class="kpi-ic"><i class="fa-solid fa-file-pen" aria-hidden="true"></i></span><span class="num">{{ tests|length - (attempted_test_ids|length) if tests|length >= attempted_test_ids|length else 0 }}</span><span class="label">Open tests</span></div>
+  <div class="kpi"><span class="kpi-ic green"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span><span class="num">{{ attempted_test_ids|length }}</span><span class="label">Tests taken</span></div>
+  <div class="kpi"><span class="kpi-ic amber"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></span><span class="num">{% if total_attempted %}{{ avg_pct|round|int }}%{% else %}&mdash;{% endif %}</span><span class="label">Average score</span></div>
+</section>
 
 {% if announcements %}
 <div class="card">
