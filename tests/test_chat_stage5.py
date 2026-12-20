@@ -443,5 +443,39 @@ class ChatStage5(AppCase):
         self.assertIn("CHAT SELECT OK", r.stdout)
 
 
+    def test_72_reply_to_photo_and_file_is_stored_serialized_and_survives_deletes(self):
+        """Swipe-to-reply sends reply_to = the swiped message id; photos get a small thumb in the quote, files their name; history stays intact."""
+        st, d = self.attach(self.b, "pic.png", PNG)
+        self.assertEqual(st, 201, d)
+        pic = d["data"]["message"]
+        st, d = self.attach(self.b, "notes.pdf", PDF)
+        self.assertEqual(st, 201, d)
+        doc = d["data"]["message"]
+        r1 = self.say(self.a, "nice picture", reply_to=pic["id"])
+        r2 = self.say(self.a, "thanks for the notes", reply_to=doc["id"])
+        self.assertEqual(self.q("SELECT reply_to_id FROM chat_messages WHERE id=?", r1["id"])[0][0], pic["id"], "the swiped id is what is stored")
+        self.assertEqual(self.q("SELECT reply_to_id FROM chat_messages WHERE id=?", r2["id"])[0][0], doc["id"])
+        self.assertEqual((r1["reply"]["kind"], r1["reply"]["text"], r1["reply"]["mine"]), ("image", "Photo", False))
+        self.assertTrue(r1["reply"]["thumb"].startswith("https://res.cloudinary.com/demo/image/upload/"), r1["reply"])
+        self.assertIsNone(r2["reply"]["thumb"])
+        self.assertEqual((r2["reply"]["kind"], r2["reply"]["text"]), ("file", "notes.pdf"))
+        # both students see the same quotes after a reload (reply history intact)
+        for cl in (self.a, self.b):
+            st, d = self.js(cl, "get", "/api/chat/c/%d/messages" % self.cid)
+            got = {m["id"]: m for m in d["data"]["messages"]}
+            self.assertEqual(got[r1["id"]]["reply"]["id"], pic["id"])
+            self.assertEqual(got[r2["id"]]["reply"]["id"], doc["id"])
+        # the author deletes the photo for everyone: the quote loses text AND picture, the reply itself stays
+        st, _ = self.js(self.b, "post", "/api/chat/messages/%d/delete" % pic["id"])
+        self.assertEqual(st, 200)
+        st, d = self.js(self.a, "get", "/api/chat/c/%d/messages" % self.cid)
+        q = [m for m in d["data"]["messages"] if m["id"] == r1["id"]][0]
+        self.assertEqual(q["body"], "nice picture")
+        self.assertTrue(q["reply"]["deleted"]); self.assertEqual(q["reply"]["text"], ""); self.assertIsNone(q["reply"]["thumb"])
+        # cannot reply to a deleted message any more
+        st, d = self.js(self.a, "post", "/api/chat/c/%d/messages" % self.cid, {"uuid": "rr-gone-abcdefgh", "body": "x", "reply_to": pic["id"]})
+        self.assertEqual(st, 400)
+
+
 if __name__ == "__main__":
     unittest.main()

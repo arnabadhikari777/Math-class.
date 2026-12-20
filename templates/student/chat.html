@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Chat{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}?v=8">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}?v=9">{% endblock %}
 {% block content %}
 <div id="chatApp" class="chat-app" data-conv="{{ conv_id or '' }}" data-tab="{{ tab }}" data-readonly="{{ 1 if readonly else 0 }}">
   <section class="chat-side" id="chatSide">

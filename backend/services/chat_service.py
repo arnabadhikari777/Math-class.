@@ -291,13 +291,21 @@ def _attachment(row):
             "size": row["attachment_size"], "mime": row["attachment_mime"]}
 
 
+def _reply_thumb(p):
+    """Small picture for a quoted photo (None for everything else) so a reply to an image shows what it is about."""
+    if p is None or p["deleted_for_all"] or p["kind"] != "image" or not p["attachment_url"]:
+        return None
+    return image_store.thumb(p["attachment_url"], 120)
+
+
 def _serialize(row, me, reply_row=None):
     deleted = bool(row["deleted_for_all"])
     reply = None
     if row["reply_to_id"]:
         reply = {"id": row["reply_to_id"], "mine": bool(reply_row and reply_row["sender_id"] == me),
                  "kind": reply_row["kind"] if reply_row else "text",
-                 "text": _preview_text(reply_row), "deleted": reply_row is None or bool(reply_row["deleted_for_all"])}
+                 "text": _preview_text(reply_row), "deleted": reply_row is None or bool(reply_row["deleted_for_all"]),
+                 "thumb": _reply_thumb(reply_row)}
     return {
         "id": row["id"], "mine": row["sender_id"] == me, "kind": row["kind"],
         "body": "" if deleted else row["body"], "deleted": deleted,
@@ -313,7 +321,7 @@ def _serialize_many(conn, rows, me):
     prev = {}
     if ids:
         marks = ",".join("?" * len(ids))
-        for p in conn.execute("SELECT id, sender_id, body, kind, attachment_name, deleted_for_all FROM chat_messages "
+        for p in conn.execute("SELECT id, sender_id, body, kind, attachment_name, attachment_url, deleted_for_all FROM chat_messages "
                               "WHERE id IN (%s)" % marks, ids):
             prev[p["id"]] = p
     return [_serialize(r, me, prev.get(r["reply_to_id"])) for r in rows]

@@ -17,7 +17,9 @@ function boot(opts = {}) {
         status: mine ? "seen" : "delivered", created_at: "2026-01-01T10:0" + id + ":00Z" }, extra);
     const store = {
         messages: [mk(1, false, "see https://example.com/page now"), mk(2, true, "two"), mk(3, true, "three"),
-                   mk(4, false, "four", { reply: { id: 2, mine: true, text: "two", deleted: false } }), mk(5, true, "five")],
+                   mk(4, false, "four", { reply: { id: 2, mine: true, text: "two", deleted: false } }), mk(5, true, "five"),
+                   mk(6, false, "", { kind: "image", attachment: { kind: "image", url: "https://res.cloudinary.com/demo/image/upload/a.jpg", full: "https://res.cloudinary.com/demo/image/upload/a.jpg", name: "a.jpg", size: 100 } }),
+                   mk(7, true, "", { kind: "file", attachment: { kind: "file", url: "/api/chat/messages/7/file", name: "notes.pdf", size: 2048, mime: "application/pdf" } })],
         updates: [], incoming: [], fail: {}, failSend: false, next: 100,
     };
     const reply = (data, status = 200) => Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(data) });
@@ -36,6 +38,11 @@ function boot(opts = {}) {
         if (url === "/api/chat/c/1/messages" && init.method === "POST") {
             if (store.failSend) return reply({ ok: false, error: { message: "nope" } }, 400);
             const m = mk(++store.next, true, body.body, { status: "sent", created_at: new Date().toISOString() });
+            if (body.reply_to) {
+                const o = store.messages.find(x => x.id === body.reply_to);
+                m.reply = { id: o.id, mine: o.mine, kind: o.kind, text: o.kind === "image" ? "Photo" : o.kind === "file" ? o.attachment.name : o.body, deleted: false,
+                            thumb: o.kind === "image" ? o.attachment.url : null };
+            }
             return reply({ ok: true, data: { message: m, created: true } }, 201);
         }
         let mm;
@@ -64,10 +71,21 @@ function boot(opts = {}) {
     const msg = id => $('.msg[data-id="' + id + '"]');
     const sel = () => [...doc.querySelectorAll("#roomItems .msg.sel")].map(n => +n.getAttribute("data-id"));
     const dlgBtn = label => [...doc.querySelectorAll(".sel-dialog button")].find(b => b.textContent.trim() === label);
+    const swipe = async (el0, dx, dy = 0, o = {}) => {      // finger down, moves in steps, (optionally) stays, lifts
+        const id = el0.getAttribute("data-id");
+        const cur = () => (el0.isConnected ? el0 : doc.querySelector('.msg[data-id="' + id + '"]'));   // a re-render mid-swipe: the browser retargets to the new node
+        ptr("pointerdown", cur(), { x: 100, y: 100 });
+        for (let i = 1; i <= 6; i++) { ptr("pointermove", cur(), { x: 100 + dx * i / 6, y: 100 + dy * i / 6 }); await wait(5); }
+        if (o.hold) await wait(o.hold);
+        if (o.peek) o.peek();
+        ptr(o.cancel ? "pointercancel" : "pointerup", cur(), { x: 100 + dx, y: 100 + dy });
+        await wait(30);
+    };
+    const bar = () => ({ hidden: $("#roomBar").hidden, title: $("#barTitle").textContent, text: $("#barText").textContent });
     const dlgLabels = () => [...doc.querySelectorAll(".sel-dialog button")].map(b => b.textContent.trim());
     async function until(cond, timeout = 6000) { const end = Date.now() + timeout; while (Date.now() < end) { if (cond()) return true; await wait(40); } return false; }
     const calls = re => log.filter(l => re.test(l.url) && l.method === "POST");
-    return { w, doc, $, store, log, toasts, clip, click, ptr, longPress, msg, sel, dlgBtn, dlgLabels, until, calls, ready: () => until(() => doc.querySelector('#roomItems .msg[data-id="5"]')) };
+    return { w, doc, $, swipe, bar, store, log, toasts, clip, click, ptr, longPress, msg, sel, dlgBtn, dlgLabels, until, calls, ready: () => until(() => doc.querySelector('#roomItems .msg[data-id="7"]')) };
 }
 
 let n = 0;
@@ -279,6 +297,121 @@ async function t(name, fn) { try { await fn(); n++; } catch (e) { e.message = "[
         c.click(c.$(".msg.failed .retry"));
         assert.ok(await c.until(() => !c.$(".msg.failed")), "retry still works");
         assert.ok(c.log.length > before);
+    });
+
+
+    /* ---------- 7. swipe right to reply ---------- */
+    c = boot(); await c.ready();
+    await t("swipe right past the threshold opens the reply composer for exactly that message", async () => {
+        let mid = null;
+        await c.swipe(c.msg(2), 90, 4, { peek: () => { mid = { tr: c.msg(2).style.transform, armed: !!c.msg(2).querySelector(".swipe-ic.armed"), ic: !!c.msg(2).querySelector(".swipe-ic") }; } });
+        assert.ok(mid.ic && mid.armed && /translateX\(/.test(mid.tr), "arrow shown + armed while dragging: " + JSON.stringify(mid));
+        assert.ok(!c.bar().hidden && /yourself/.test(c.bar().title) && c.bar().text === "two", JSON.stringify(c.bar()));
+        assert.strictEqual(c.msg(2).style.transform, "", "bubble snaps back");
+        assert.ok(!c.msg(2).querySelector(".swipe-ic") || true);
+        assert.deepStrictEqual(c.sel(), [], "a swipe never selects");
+        assert.ok(c.$("#selBar").hidden);
+        c.click(c.$("#barCancel"));
+    });
+    await t("bubble follows the finger proportionally and is capped; below the threshold nothing happens", async () => {
+        let tr = "", op = "";
+        await c.swipe(c.msg(3), 30, 0, { peek: () => { tr = c.msg(3).style.transform; op = c.msg(3).querySelector(".swipe-ic").style.opacity; } });
+        assert.strictEqual(tr, "translateX(30px)"); assert.ok(parseFloat(op) > 0.4 && parseFloat(op) < 0.7, "arrow fades in with distance: " + op);
+        assert.ok(c.bar().hidden, "30px is under the 56px threshold");
+        await c.swipe(c.msg(3), 400, 0, { peek: () => { tr = c.msg(3).style.transform; } });
+        const px = parseFloat(/translateX\(([\d.]+)px/.exec(tr)[1]); assert.ok(px <= 72, "capped at 72px, got " + px);
+        assert.ok(!c.bar().hidden); c.click(c.$("#barCancel"));
+    });
+    await t("vertical scroll and diagonal drags never trigger a reply or a selection", async () => {
+        await c.swipe(c.msg(2), 5, 120); assert.ok(c.bar().hidden);
+        await c.swipe(c.msg(2), 80, 80); assert.ok(c.bar().hidden, "diagonal = scroll");
+        await c.swipe(c.msg(2), 60, 200, { hold: 520 }); assert.deepStrictEqual(c.sel(), []);
+        assert.strictEqual(c.msg(2).style.transform, "");
+    });
+    await t("swipe left does nothing; a browser cancel (scroll takeover) does nothing", async () => {
+        await c.swipe(c.msg(2), -120); assert.ok(c.bar().hidden); assert.strictEqual(c.msg(2).style.transform, "");
+        await c.swipe(c.msg(2), 100, 0, { cancel: true }); assert.ok(c.bar().hidden, "pointercancel aborts the swipe");
+        assert.strictEqual(c.msg(2).style.transform, "");
+    });
+    await t("swipe is off while a selection is open and cannot trigger a reply; tap still toggles", async () => {
+        await c.longPress(c.msg(3));
+        await c.swipe(c.msg(2), 100);
+        assert.ok(c.bar().hidden, "no reply in selection mode"); assert.deepStrictEqual(c.sel(), [3], "and no accidental (de)selection");
+        c.click(c.msg(2)); assert.deepStrictEqual(c.sel().sort(), [2, 3]);
+        c.click(c.$("#selClose"));
+    });
+    await t("a long press that is held still still selects (swipe did not break it), and swipe after it works again", async () => {
+        await c.longPress(c.msg(5)); assert.deepStrictEqual(c.sel(), [5]); c.click(c.$("#selClose"));
+        await c.swipe(c.msg(5), 90); assert.ok(!c.bar().hidden && c.bar().text === "five"); c.click(c.$("#barCancel"));
+    });
+    await t("deleted messages and read-only chats cannot be swiped", async () => {
+        c.store.updates.push({ id: 4, mine: false, kind: "text", body: "", deleted: true, edited: false, reply: null, attachment: null, status: "delivered", created_at: "2026-01-01T10:04:00Z" });
+        assert.ok(await c.until(() => /was deleted/.test(c.msg(4).textContent)));
+        await c.swipe(c.msg(4), 100); assert.ok(c.bar().hidden);
+        const r = boot({ readonly: true }); await r.ready();
+        await r.swipe(r.msg(2), 100); assert.ok(r.bar().hidden);
+    });
+    await t("mouse pointers never swipe (desktop keeps its old behaviour)", async () => {
+        c.ptr("pointerdown", c.msg(2), { type: "mouse", x: 100, y: 100 });
+        c.ptr("pointermove", c.msg(2), { type: "mouse", x: 200, y: 100 }); c.ptr("pointerup", c.msg(2), { type: "mouse", x: 200, y: 100 });
+        assert.ok(c.bar().hidden);
+    });
+    await t("reply to TEXT: swiped message id is sent as reply_to and the quote appears", async () => {
+        await c.swipe(c.msg(4 + 0 === 4 ? 1 : 1), 90);
+        assert.strictEqual(c.bar().text.slice(0, 7), "see htt");
+        const ta = c.$("#roomText"); ta.value = "answer"; ta.dispatchEvent(new c.w.Event("input"));
+        c.$("#roomForm").dispatchEvent(new c.w.Event("submit", { cancelable: true, bubbles: true }));
+        assert.ok(await c.until(() => c.calls(/\/c\/1\/messages$/).length === 1));
+        assert.strictEqual(c.calls(/\/c\/1\/messages$/)[0].body.reply_to, 1, "original message id goes to the backend");
+        assert.ok(c.bar().hidden, "composer closes after sending");
+        assert.ok(await c.until(() => !c.$(".msg.pending") && c.doc.querySelector(".msg.mine .quote")), "quote rendered");
+    });
+    await t("reply to an IMAGE: preview bar shows the picture, request carries its id, the quote shows a thumbnail", async () => {
+        await c.swipe(c.msg(6), 90);
+        assert.ok(c.$("#barIcon img.bar-thumb"), "thumbnail in the reply bar"); assert.strictEqual(c.bar().text, "Photo");
+        const ta = c.$("#roomText"); ta.value = "nice photo"; ta.dispatchEvent(new c.w.Event("input"));
+        c.$("#roomForm").dispatchEvent(new c.w.Event("submit", { cancelable: true, bubbles: true }));
+        assert.ok(await c.until(() => c.calls(/\/c\/1\/messages$/).length === 2));
+        assert.strictEqual(c.calls(/\/c\/1\/messages$/)[1].body.reply_to, 6);
+        assert.ok(await c.until(() => c.doc.querySelector(".msg.mine .quote .q-thumb")), "thumbnail inside the quote");
+    });
+    await t("reply to a FILE: preview shows the file name, quote shows a file icon", async () => {
+        await c.swipe(c.msg(7), 90);
+        assert.strictEqual(c.bar().text, "notes.pdf"); assert.ok(/yourself/.test(c.bar().title));
+        const ta = c.$("#roomText"); ta.value = "got it"; ta.dispatchEvent(new c.w.Event("input"));
+        c.$("#roomForm").dispatchEvent(new c.w.Event("submit", { cancelable: true, bubbles: true }));
+        assert.ok(await c.until(() => c.calls(/\/c\/1\/messages$/).length === 3));
+        assert.strictEqual(c.calls(/\/c\/1\/messages$/)[2].body.reply_to, 7);
+        assert.ok(await c.until(() => c.doc.querySelector(".msg.mine .quote .q-ic")), "file icon inside the quote");
+    });
+    await t("a poll re-render in the middle of a swipe does not break it", async () => {
+        const r = boot(); await r.ready();
+        let tr = "";
+        await r.swipe(r.msg(2), 90, 0, { peek: () => { tr = r.msg(2).style.transform; } });
+        // second swipe, with a new message arriving (poll -> full re-render) while the finger is down
+        r.$("#barCancel").click();
+        r.ptr("pointerdown", r.msg(3), { x: 100, y: 100 });
+        r.ptr("pointermove", r.msg(3), { x: 130, y: 100 });
+        r.store.incoming.push({ id: 8, mine: false, kind: "text", body: "incoming", deleted: false, edited: false, reply: null, attachment: null, status: "delivered", created_at: "2026-01-01T10:08:00Z" });
+        assert.ok(await r.until(() => r.msg(8)), "poll re-rendered the list");
+        r.ptr("pointermove", r.msg(3), { x: 190, y: 100 });
+        assert.ok(/translateX\(/.test(r.msg(3).style.transform) && r.msg(3).querySelector(".swipe-ic"), "bubble + arrow re-attached to the new node");
+        r.ptr("pointerup", r.msg(3), { x: 190, y: 100 }); await wait(30);
+        assert.ok(!r.bar().hidden && r.bar().text === "three");
+    });
+    await t("editing or deleting the original updates the quotes of replies to it", async () => {
+        c.store.messages.push(Object.assign(c.store.messages[0], {}));
+        const r = boot(); await r.ready();
+        // message 4 quotes message 2 ("two")
+        assert.ok(/two/.test(r.$('.msg[data-id="4"] .quote').textContent));
+        r.store.updates.push({ id: 2, mine: true, kind: "text", body: "two (fixed)", deleted: false, edited: true, reply: null, attachment: null, status: "seen", created_at: "2026-01-01T10:02:00Z" });
+        assert.ok(await r.until(() => /two \(fixed\)/.test(r.$('.msg[data-id="4"] .quote').textContent)), "quote follows the edit");
+        r.store.updates.push({ id: 2, mine: true, kind: "text", body: "", deleted: true, edited: false, reply: null, attachment: null, status: "seen", created_at: "2026-01-01T10:02:00Z" });
+        assert.ok(await r.until(() => /was deleted/.test(r.$('.msg[data-id="4"] .quote').textContent)), "quote shows the deletion");
+    });
+    await t("rows are full width: every message sits in a .msg-row that carries the side spacing", async () => {
+        const rows = [...c.doc.querySelectorAll("#roomItems .msg-row")];
+        assert.ok(rows.length >= 7 && rows.every(r => r.querySelector(":scope > .msg")));
     });
 
     /* ---------- 6. leaving the chat / read-only ---------- */

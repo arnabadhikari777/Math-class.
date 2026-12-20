@@ -47,6 +47,7 @@
         "trash": ["M5 7h14", "M10 11v6", "M14 11v6", "M6 7l1 13h10l1-13", "M9 7V4h6v3"],
         "dots": ["M12 5h.01", "M12 12h.01", "M12 19h.01"],
         "close": ["M6 6l12 12", "M18 6L6 18"],
+        "image": ["M4 5h16v14H4z", "M8.5 10h.01", "M4 17l5-5 4 4 3-3 4 4"],
         "file-lines": ["M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z", "M14 3v5h5", "M9 13h6", "M9 17h6"]
     };
     function ic(name) {
@@ -876,8 +877,15 @@
     function quoteBlock(m) {
         var r = m.reply;
         var q = el("div", "quote" + (r.mine ? " q-mine" : ""));
-        q.appendChild(el("strong", null, r.mine ? "You" : (room.peerName || "Classmate")));
-        q.appendChild(el("span", null, r.deleted ? "This message was deleted" : (r.text || "")));
+        var tx = el("div", "q-txt");
+        tx.appendChild(el("strong", null, r.mine ? "You" : (room.peerName || "Classmate")));
+        tx.appendChild(el("span", null, r.deleted ? "This message was deleted" : (r.text || "")));
+        q.appendChild(tx);
+        if (!r.deleted) {                                  // photo -> small picture, document -> file icon
+            var th = r.kind === "image" ? (safeUrl(r.thumb) || (/^blob:/.test(r.thumb || "") ? r.thumb : "")) : "";
+            if (th) { var im = el("img", "q-thumb"); im.src = th; im.alt = ""; im.loading = "lazy"; im.draggable = false; q.appendChild(im); }
+            else if (r.kind === "image" || r.kind === "file") { var qi = el("div", "q-ic"); qi.appendChild(ic(r.kind === "image" ? "fa-image" : "fa-file-lines")); q.appendChild(qi); }
+        }
         q.addEventListener("click", function (e) { e.stopPropagation(); jumpTo(r.id); });
         return q;
     }
@@ -952,9 +960,11 @@
         if (m.attachment) return m.attachment.kind === "image" ? "Photo" : (m.attachment.name || "File");
         return (m.body || "").slice(0, 100);
     }
-    function showBar(icon, title, txt) {
+    function showBar(icon, title, txt, thumb) {
         barIcon.textContent = "";
-        barIcon.appendChild(ic(icon));
+        var tsrc = thumb ? (safeUrl(thumb) || "") : "";
+        if (tsrc) { var ti = el("img", "bar-thumb"); ti.src = tsrc; ti.alt = ""; ti.draggable = false; barIcon.appendChild(ti); }
+        else barIcon.appendChild(ic(icon));
         barTitle.textContent = title;
         barText.textContent = txt;
         bar.hidden = false;
@@ -968,7 +978,8 @@
     function startReply(m) {
         if (room.editing) { text.value = ""; grow(); room.editing = null; }
         room.reply = m;
-        showBar("fa-reply", m.mine ? "Replying to yourself" : "Replying to " + (room.peerName || "classmate"), previewOf(m));
+        showBar("fa-reply", m.mine ? "Replying to yourself" : "Replying to " + (room.peerName || "classmate"), previewOf(m),
+                m.attachment && m.attachment.kind === "image" ? m.attachment.url : null);
         attachBtn.disabled = READONLY;
         text.focus();
     }
@@ -1029,7 +1040,7 @@
     var selBar = document.getElementById("selBar"), selCount = document.getElementById("selCount");
     var selReply = document.getElementById("selReply"), selEdit = document.getElementById("selEdit"), selDelete = document.getElementById("selDelete");
     var selMore = document.getElementById("selMore"), selMenu = document.getElementById("selMenu"), selCopy = document.getElementById("selCopy");
-    var press = null, suppressClick = false, suppressTimer = null, selDialog = null;
+    var g = null, suppressClick = false, suppressTimer = null, selDialog = null;
 
     function selectable(m) { return !!m && !READONLY && !m.pending && typeof m.id === "number"; }
     function isSel(id) { return !!room && room.sel.indexOf(id) >= 0; }
@@ -1097,40 +1108,104 @@
         var id = parseInt(row.getAttribute("data-id"), 10);
         return isNaN(id) ? null : { row: row, id: id };
     }
-    function cancelPress() { if (press && press.timer) clearTimeout(press.timer); press = null; }
+    function cancelPress() { endGesture(false); }
     function eatNextClick() {                                  // the click that follows a long press must not open links / images
         suppressClick = true;
         clearTimeout(suppressTimer);
         suppressTimer = setTimeout(function () { suppressClick = false; }, 700);
     }
+    /* One touch gesture engine for the whole message list. A finger that stays put for 450 ms = long press (select).
+       A finger that moves right, mostly sideways = swipe to reply. A finger that moves up/down is plain scrolling (the rows have
+       touch-action: pan-y, so the browser keeps the vertical scroll and we never fight it). Moving left does nothing. While a
+       selection is open the swipe is off and a tap toggles instead. */
+    var SWIPE_START = 8, SWIPE_TRIGGER = 56, SWIPE_MAX = 72;
+    function swipable(m) { return selectable(m) && !m.deleted; }
+    function swipeNodes() {                                  // (re)find the bubble + arrow, also after a re-render mid-swipe
+        if (!g || g.mode !== "h") return;
+        if (!g.bubble || !g.bubble.isConnected) {
+            var row = items.querySelector('.msg-row[data-id="' + g.id + '"]');
+            g.bubble = row ? row.querySelector(".msg") : null;
+            g.arrow = null;
+            if (g.bubble) g.bubble.classList.add("swiping");
+        }
+        if (g.bubble && !g.arrow) {
+            var a = el("div", "swipe-ic"); a.appendChild(ic("fa-reply")); a.setAttribute("aria-hidden", "true");
+            g.bubble.appendChild(a); g.arrow = a;
+        }
+    }
+    function paintSwipe(dx) {
+        swipeNodes();
+        if (!g || !g.bubble) return;
+        var x = Math.max(0, dx), shown = x <= SWIPE_TRIGGER ? x : Math.min(SWIPE_MAX, SWIPE_TRIGGER + (x - SWIPE_TRIGGER) * 0.35);
+        var prog = Math.min(1, x / SWIPE_TRIGGER);
+        g.bubble.style.transform = "translateX(" + shown + "px)";
+        if (g.arrow) {
+            g.arrow.style.opacity = String(prog);
+            g.arrow.style.transform = "translateY(-50%) scale(" + (0.55 + 0.45 * prog) + ")";
+            var armed = x >= SWIPE_TRIGGER;
+            g.arrow.classList.toggle("armed", armed);
+            if (armed && !g.armed) { try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) { /* optional */ } }
+            g.armed = armed;
+        }
+    }
+    function endGesture(commit) {
+        var cur = g;
+        if (!cur) return;
+        g = null;
+        if (cur.timer) clearTimeout(cur.timer);
+        window.removeEventListener("pointermove", gMove);
+        window.removeEventListener("pointerup", gUp);
+        window.removeEventListener("pointercancel", gCancel);
+        if (cur.mode === "h") {
+            var b = cur.bubble, a = cur.arrow;
+            if (b) { b.classList.remove("swiping"); b.style.transform = ""; }
+            if (a) { a.style.opacity = "0"; setTimeout(function () { if (a.parentNode) a.remove(); }, 240); }
+            if (commit && cur.dx >= SWIPE_TRIGGER && room) {
+                var m = room.byId[cur.id];
+                if (swipable(m) && !room.sel.length) startReply(m);
+            }
+        }
+    }
+    function gMove(e) {
+        if (!g || e.pointerId !== g.pid) return;
+        var dx = e.clientX - g.x, dy = e.clientY - g.y;
+        if (g.mode === "") {
+            if (Math.abs(dx) < SWIPE_START && Math.abs(dy) < SWIPE_START) return;       // still a finger resting
+            if (g.timer) { clearTimeout(g.timer); g.timer = null; }                      // moved: never a long press
+            var m = room && room.byId[g.id];
+            if (room && !room.sel.length && swipable(m) && dx > 0 && dx > Math.abs(dy) * 1.5) { g.mode = "h"; g.bubble = null; swipeNodes(); }
+            else g.mode = "x";                                                           // scrolling, left swipe, or selection mode: nothing to do
+        }
+        if (g.mode === "h") { g.dx = dx; paintSwipe(dx); }
+    }
+    function gUp(e) { if (g && e.pointerId === g.pid) endGesture(true); }
+    function gCancel(e) { if (g && e.pointerId === g.pid) endGesture(false); }
     items.addEventListener("pointerdown", function (e) {
-        cancelPress();
+        endGesture(false);
         if (READONLY || !room || room.deleting) return;
-        if (e.pointerType === "mouse") return;                 // mouse: right click / Ctrl+click instead (below)
+        if (e.pointerType === "mouse") return;                 // mouse: right click / Ctrl+click instead (below); no swipe on desktop
         if (e.isPrimary === false) return;
         var hit = rowOf(e.target);
         if (!hit || !selectable(room.byId[hit.id])) return;
-        var p = { id: hit.id, x: e.clientX, y: e.clientY, timer: null };
+        var p = { id: hit.id, pid: e.pointerId, x: e.clientX, y: e.clientY, mode: "", dx: 0, timer: null, bubble: null, arrow: null, armed: false };
         p.timer = setTimeout(function () {
-            if (press !== p) return;
-            press = null;
+            if (g !== p) return;
+            p.timer = null; p.mode = "x";
             ensureSel(p.id);
             eatNextClick();
         }, LONG_PRESS_MS);
-        press = p;
+        g = p;
+        window.addEventListener("pointermove", gMove);
+        window.addEventListener("pointerup", gUp);
+        window.addEventListener("pointercancel", gCancel);
     });
-    items.addEventListener("pointermove", function (e) {
-        if (!press) return;
-        if (Math.abs(e.clientX - press.x) > MOVE_LIMIT || Math.abs(e.clientY - press.y) > MOVE_LIMIT) cancelPress();     // scrolling
-    });
-    ["pointerup", "pointercancel", "pointerleave"].forEach(function (n) { items.addEventListener(n, cancelPress); });
     items.addEventListener("contextmenu", function (e) {      // no browser menu on a message; right click / Android long press selects
         var hit = rowOf(e.target);
         if (!hit || READONLY) return;
         e.preventDefault();
         if (room && selectable(room.byId[hit.id])) { cancelPress(); ensureSel(hit.id); eatNextClick(); }
     });
-    items.addEventListener("selectstart", function (e) { if ((room && room.sel.length) || press || suppressClick) e.preventDefault(); });
+    items.addEventListener("selectstart", function (e) { if ((room && room.sel.length) || g || suppressClick) e.preventDefault(); });
     items.addEventListener("dragstart", function (e) { if (e.target && e.target.closest && e.target.closest(".msg-row")) e.preventDefault(); });
     items.addEventListener("click", function (e) {
         if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopPropagation(); return; }
@@ -1218,7 +1293,7 @@
         return api(url, { post: true }).then(function (r) {
             if (!r.ok) return { ok: false, message: errMsg(r, "Could not delete") };
             if (!room) return { ok: true };
-            if (mode === "all") { m.deleted = true; m.body = ""; m.attachment = null; m.reply = null; if (room.editing === m) cancelBar(); }
+            if (mode === "all") { m.deleted = true; m.body = ""; m.attachment = null; m.reply = null; syncQuotes(m); if (room.editing === m) cancelBar(); }
             else delete room.byId[m.id];
             return { ok: true };
         });
@@ -1426,6 +1501,18 @@
         if (m) openRoom(parseInt(m[1], 10), false); else closeRoom(true);
     });
 
+    function syncQuotes(orig) {                              // a message was edited / deleted -> every quote of it follows
+        var any = false;
+        Object.keys(room.byId).forEach(function (k) {
+            var m = room.byId[k];
+            if (m && m.reply && m.reply.id === orig.id) {
+                if (orig.deleted) { m.reply.deleted = true; m.reply.text = ""; m.reply.thumb = null; }
+                else if (orig.kind === "text") m.reply.text = (orig.body || "").slice(0, 120);
+                any = true;
+            }
+        });
+        return any;
+    }
     function pollRoom() {
         if (!room || !room.loaded || !visible() || room.busy) return;
         var cid = room.id;
@@ -1445,7 +1532,7 @@
             });
             d.updates.forEach(function (m) {
                 if (m.hidden) { if (room.byId[m.id]) { delete room.byId[m.id]; changed = true; } return; }
-                if (room.byId[m.id]) { room.byId[m.id] = m; changed = true; }
+                if (room.byId[m.id]) { room.byId[m.id] = m; changed = true; syncQuotes(m); }
             });
             room.since = d.server_time;
             if (incoming && !room.stick) room.unseenBelow += incoming;
@@ -1518,7 +1605,9 @@
         p.uuid = p.id.slice(2);
         if (room.reply) {
             p.reply_to = room.reply.id;
-            p.reply = { id: room.reply.id, mine: room.reply.mine, text: previewOf(room.reply), deleted: false };
+            var rm = room.reply, ra = rm.attachment;
+            p.reply = { id: rm.id, mine: rm.mine, kind: ra ? ra.kind : "text", text: previewOf(rm), deleted: false,
+                        thumb: ra && ra.kind === "image" ? (safeUrl(ra.url) || null) : null };
         }
         if (fileObj) {
             p.file = fileObj.file;
@@ -1540,7 +1629,7 @@
         sendBtn.disabled = true;
         api("/api/chat/messages/" + m.id + "/edit", { body: { body: body } }).then(function (r) {
             if (!room) return;
-            if (r.ok) { room.byId[m.id] = r.data.message; cancelBar(); render(); loadList(); }
+            if (r.ok) { room.byId[m.id] = r.data.message; syncQuotes(r.data.message); cancelBar(); render(); loadList(); }
             else { toast("error", errMsg(r, "Could not edit")); syncSend(); }
         });
     }

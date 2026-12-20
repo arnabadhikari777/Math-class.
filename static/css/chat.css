@@ -18,7 +18,7 @@ body:has(#chatApp) .container { margin-bottom: 0; padding-bottom: 0; animation: 
 
 /* ───────── shell ───────── */
 .chat-app {
-    --bubble-mine: linear-gradient(135deg, #3358e8 0%, #5b46e0 100%);
+    --bubble-mine: #3358e8;
     display: grid; grid-template-columns: 350px minmax(0, 1fr); height: calc(100dvh - var(--topbar-h) - 2.4rem);
     min-height: 440px; background: var(--surface); border: 1px solid var(--border);
     border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow-md);
@@ -144,7 +144,7 @@ body:has(#chatApp) .container { margin-bottom: 0; padding-bottom: 0; animation: 
 
 .room-wrap { position: relative; flex: 1; min-height: 0; display: flex; }
 .room-msgs {
-    flex: 1; overflow-y: auto; padding: .9rem 1rem 1rem; min-height: 0; min-width: 0; overscroll-behavior: contain; scrollbar-width: thin;
+    flex: 1; overflow-y: auto; overflow-x: hidden; padding: .9rem 0 1rem; min-height: 0; min-width: 0; overscroll-behavior: contain; scrollbar-width: thin;
     background-color: var(--bg);
     background-image: radial-gradient(color-mix(in srgb, var(--primary) 9%, transparent) 1px, transparent 1.6px);
     background-size: 22px 22px;
@@ -160,13 +160,13 @@ body:has(#chatApp) .container { margin-bottom: 0; padding-bottom: 0; animation: 
 
 /* bubbles */
 .msg {
-    position: relative; width: fit-content; max-width: min(76%, 520px); margin: 2px 0; padding: .45rem .75rem .3rem; border-radius: 16px;
+    position: relative; width: fit-content; max-width: min(78%, 540px); margin: 2px 0; padding: .45rem .8rem .3rem; border-radius: 18px;
     word-wrap: break-word; overflow-wrap: anywhere; line-height: 1.42; font-size: .96rem;
 }
 .msg.fresh { animation: chat-pop .18s ease both; }
 @keyframes chat-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
 .msg.theirs { background: var(--surface); color: var(--text); border: 1px solid var(--border); margin-right: auto; box-shadow: var(--shadow); }
-.msg.mine { background: var(--bubble-mine); color: #fff; margin-left: auto; box-shadow: 0 2px 8px rgba(51, 88, 232, .22); }
+.msg.mine { background: var(--bubble-mine); color: #fff; margin-left: auto; box-shadow: none; }
 .msg.g-first, .msg.g-single { margin-top: 8px; }
 .msg.theirs:not(.g-first):not(.g-single) { border-top-left-radius: 6px; }
 .msg.theirs:not(.g-last):not(.g-single) { border-bottom-left-radius: 6px; }
@@ -328,6 +328,7 @@ body:has(#chatApp) .container { margin-bottom: 0; padding-bottom: 0; animation: 
 
 /* ───────── message selection (long press / right click) + top selection toolbar ───────── */
 .chat-app {
+    --bubble-mine: #3358e8;                       /* one flat blue in both themes: white text always readable */
     --sel-row: color-mix(in srgb, var(--primary) 16%, transparent);
     --sel-ring: var(--primary);
 }
@@ -335,7 +336,7 @@ body:has(#chatApp) .container { margin-bottom: 0; padding-bottom: 0; animation: 
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chat-app { --sel-row: color-mix(in srgb, var(--primary) 30%, transparent); } }
 
 /* every message sits in a full-width row, so a selected message tints the whole line like WhatsApp */
-.msg-row { display: flow-root; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; transition: background .12s; }
+.msg-row { display: flow-root; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
 .msg-row .msg { margin-top: 2px; margin-bottom: 0; }
 .msg-row .msg.g-first, .msg-row .msg.g-single { margin-top: 8px; }
 .msg-row:last-child { padding-bottom: 2px; }
@@ -404,3 +405,36 @@ body:has(#chatApp) .container { margin-bottom: 0; padding-bottom: 0; animation: 
     .sel-dialog { width: 100%; border-radius: 18px 18px 0 0; padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) { .msg-row, .sel-btn { transition: none; } }
+
+/* ───────── phase 2: full-width rows, swipe to reply, reply previews ───────── */
+.chat-app .msg.mine, .chat-app .send-btn { background: #3358e8; color: #fff; }
+.chat-app .send-btn:disabled { background: #3358e8; }
+/* the row is the unit: it carries the side spacing, so a selected row is tinted edge to edge */
+.msg-row { position: relative; padding: 0 1rem 2px; touch-action: pan-y; transition: background-color .18s ease; }
+.msg-row .msg { margin-top: 0; margin-bottom: 0; transition: transform .22s cubic-bezier(.2, .8, .2, 1), box-shadow .18s ease, filter .18s ease; }
+.msg-row .msg.g-first, .msg-row .msg.g-single { margin-top: 6px; }
+.msg-row:last-child { padding-bottom: 4px; }
+.msg-row .msg.swiping { transition: none; will-change: transform; }
+#roomItems > .msg.sk-bubble { margin-left: 1rem; margin-right: 1rem; }
+#roomItems > .msg.sk-bubble.mine { margin-left: auto; }
+.typing-bubble { margin-left: 1rem; }
+.msg .swipe-ic {
+    position: absolute; left: -46px; top: 50%; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%;
+    background: color-mix(in srgb, var(--text) 14%, var(--surface)); color: var(--text-muted); opacity: 0; pointer-events: none;
+    transform: translateY(-50%) scale(.55); transition: background-color .12s, color .12s;
+}
+.msg .swipe-ic .chat-svg { width: 1.15rem; height: 1.15rem; vertical-align: middle; }
+.msg .swipe-ic.armed { background: var(--primary); color: #fff; }
+/* quoted photo / file inside a reply */
+.msg .quote { flex-direction: row; align-items: center; gap: .5rem; }
+.msg .q-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.msg .q-thumb { flex: none; width: 40px; height: 40px; object-fit: cover; border-radius: 6px; background: var(--bg-soft); display: block; margin: -.1rem 0; }
+.msg .q-ic { flex: none; display: grid; place-items: center; width: 34px; height: 34px; opacity: .75; }
+.msg .q-ic .chat-svg { width: 1.4rem; height: 1.4rem; vertical-align: middle; }
+.room-bar .bar-thumb { width: 38px; height: 38px; object-fit: cover; border-radius: 6px; display: block; }
+.sel-head { background: color-mix(in srgb, var(--primary) 6%, var(--surface)); }
+@media (prefers-reduced-motion: reduce) { .msg-row .msg { transition: none; } }
+.chat-app .msg.sel { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--sel-ring); }
+.chat-app { --sel-row: color-mix(in srgb, var(--primary) 20%, transparent); }
+:root[data-theme="dark"] .chat-app { --sel-row: color-mix(in srgb, var(--primary) 30%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chat-app { --sel-row: color-mix(in srgb, var(--primary) 30%, transparent); } }
