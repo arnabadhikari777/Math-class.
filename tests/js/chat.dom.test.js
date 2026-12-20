@@ -59,7 +59,14 @@ async function until(cond, timeout = 8000) {          // poll instead of guessin
 }
 const $ = s => doc.querySelector(s);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
-const menuBtn = label => [...doc.querySelectorAll(".msg-menu button")].find(b => b.textContent.trim() === label);
+// Selection helpers: a real long press (touch pointer held for 450 ms+) selects, the toolbar buttons replace the old tap menu.
+function ptr(type, el, o = {}) {
+    const e = new w.MouseEvent(type, { bubbles: true, cancelable: true, clientX: o.x || 0, clientY: o.y || 0, button: o.button || 0 });
+    Object.defineProperty(e, "pointerType", { value: o.type || "touch" }); Object.defineProperty(e, "isPrimary", { value: true });
+    el.dispatchEvent(e); return e;
+}
+async function longPress(el) { ptr("pointerdown", el); await wait(520); ptr("pointerup", el); click(el); }   // the browser's click after a long press
+const dlgBtn = label => [...doc.querySelectorAll(".sel-dialog button")].find(b => b.textContent.trim() === label);
 let n = 0;
 async function t(name, fn) { await fn(); n++; }
 
@@ -71,15 +78,27 @@ async function t(name, fn) { await fn(); n++; }
         assert.ok($(".msg.mine .tick.seen"), "red double tick comes from status 'seen'");
         assert.ok($(".msg.theirs .meta .tick") === null);
     });
-    await t("tapping a message shows Reply / Copy / Edit(own) / Delete for me / Delete for everyone(own)", async () => {
+    await t("a plain tap no longer opens a menu; a long press selects and shows the selection toolbar", async () => {
         click($('.msg[data-id="2"]'));
-        const labels = [...doc.querySelectorAll(".msg-menu button")].map(b => b.textContent.trim());
-        assert.deepStrictEqual(labels, ["Reply", "Copy", "Edit", "Delete for me", "Delete for everyone"]);
+        assert.ok(!$(".msg.sel") && $("#selBar").hidden && !$(".msg-menu"), "tap does nothing");
+        await longPress($('.msg[data-id="2"]'));
+        assert.ok($('.msg[data-id="2"]').classList.contains("sel"));
+        assert.ok(!$("#selBar").hidden && $("#selCount").textContent === "1");
+        assert.ok(!$("#selReply").disabled && !$("#selEdit").disabled && !$("#selDelete").disabled);
+        click($('.msg[data-id="1"]'));                       // multi select by tapping
+        assert.strictEqual($("#selCount").textContent, "2");
+        assert.ok($("#selReply").disabled && $("#selEdit").disabled && !$("#selDelete").disabled);
         click($('.msg[data-id="1"]'));
-        assert.deepStrictEqual([...doc.querySelectorAll(".msg-menu button")].map(b => b.textContent.trim()), ["Reply", "Copy", "Delete for me"]);
+        assert.strictEqual($("#selCount").textContent, "1");
+        click($("#selClose"));
+        assert.ok($("#selBar").hidden && !$(".msg.sel"));
+        await longPress($('.msg[data-id="1"]'));             // someone else's message: Reply yes, Edit no
+        assert.ok(!$("#selReply").disabled && $("#selEdit").disabled);
+        click($("#selClose"));
     });
     await t("reply: bar appears, the sent message carries reply_to and shows the quote", async () => {
-        click(menuBtn("Reply"));
+        await longPress($('.msg[data-id="1"]')); click($("#selReply"));
+        assert.ok($("#selBar").hidden, "selection closes after Reply");
         assert.ok(!$("#roomBar").hidden);
         assert.ok($("#barTitle").textContent.includes("Replying to Noah"));
         const ta = $("#roomText"); ta.value = "It is 4"; ta.dispatchEvent(new w.Event("input"));
@@ -91,8 +110,8 @@ async function t(name, fn) { await fn(); n++; }
         assert.ok($(".msg.mine .quote span").textContent.includes("What is 2+2?"));
     });
     await t("edit: text goes back into the box, saving calls the edit endpoint and shows 'edited'", async () => {
-        click($('.msg[data-id="2"]'));
-        click(menuBtn("Edit"));
+        await longPress($('.msg[data-id="2"]'));
+        click($("#selEdit"));
         assert.strictEqual($("#roomText").value, "four");
         assert.ok($("#barTitle").textContent === "Editing message");
         assert.ok($("#roomAttachBtn").disabled);
@@ -106,7 +125,7 @@ async function t(name, fn) { await fn(); n++; }
         assert.ok($("#roomBar").hidden);
     });
     await t("cancelling an edit restores an empty composer", async () => {
-        click($('.msg[data-id="2"]')); click(menuBtn("Edit"));
+        await longPress($('.msg[data-id="2"]')); click($("#selEdit"));
         click($("#barCancel"));
         assert.strictEqual($("#roomText").value, "");
         assert.ok($("#roomBar").hidden);
@@ -143,11 +162,16 @@ async function t(name, fn) { await fn(); n++; }
         assert.strictEqual(log.slice(before).filter(l => /attachments/.test(l.url)).length, 0);
     });
     await t("delete for me removes the bubble; delete for everyone shows the deleted label", async () => {
-        click($('.msg[data-id="1"]')); click(menuBtn("Delete for me"));
+        await longPress($('.msg[data-id="1"]')); click($("#selDelete"));
+        assert.ok(dlgBtn("Delete for me") && dlgBtn("Cancel") && !dlgBtn("Delete for everyone"), "never offered for someone else's message");
+        click(dlgBtn("Delete for me"));
         assert.ok(await until(() => !$('.msg[data-id="1"]')));
-        click($('.msg[data-id="2"]')); click(menuBtn("Delete for everyone"));
+        assert.ok($("#selBar").hidden, "the deleted message leaves the selection");
+        await longPress($('.msg[data-id="2"]')); click($("#selDelete"));
+        assert.ok(dlgBtn("Delete for everyone"));
+        click(dlgBtn("Delete for everyone"));
         assert.ok(await until(() => $('.msg[data-id="2"]') && $('.msg[data-id="2"]').textContent.includes("This message was deleted")));
-        assert.ok(!$('.msg[data-id="2"] .msg-menu'));
+        assert.ok($("#selBar").hidden && !$(".msg.sel"));
     });
     await t("a hidden-update from another device removes the message", async () => {
         store.updates = [{ id: 2, hidden: true }];

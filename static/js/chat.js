@@ -45,6 +45,8 @@
         "pen": ["M4 20h4L19 9l-4-4L4 16v4z"],
         "eye-slash": ["M3 3l18 18", "M10.6 6.1A10 10 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3.2 3.7", "M6.6 6.6A16.6 16.6 0 0 0 3 12s4 6 9 6a9 9 0 0 0 3.4-.7"],
         "trash": ["M5 7h14", "M10 11v6", "M14 11v6", "M6 7l1 13h10l1-13", "M9 7V4h6v3"],
+        "dots": ["M12 5h.01", "M12 12h.01", "M12 19h.01"],
+        "close": ["M6 6l12 12", "M18 6L6 18"],
         "file-lines": ["M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z", "M14 3v5h5", "M9 13h6", "M9 17h6"]
     };
     function ic(name) {
@@ -832,12 +834,13 @@
 
     function resetRoom(cid) {
         room = { id: cid, byId: {}, pending: [], fresh: {}, after: 0, firstId: 0, since: null, peerName: "", hasMore: false,
-                 busy: false, seenSent: 0, selId: null, stick: true, unseenBelow: 0, loaded: false, reply: null, editing: null, file: null };
+                 busy: false, seenSent: 0, sel: [], deleting: false, stick: true, unseenBelow: 0, loaded: false, reply: null, editing: null, file: null };
         items.textContent = "";
         clearComposerState();
         typingBox.hidden = true;
         jump.hidden = true;
         older.hidden = true;
+        syncSelUI();
     }
     function nearBottom() { return msgsBox.scrollHeight - msgsBox.scrollTop - msgsBox.clientHeight < 120; }
     function toBottom() {
@@ -904,7 +907,7 @@
         var cls = "msg " + (m.mine ? "mine" : "theirs") + " g-" + pos + (m.deleted ? " deleted" : "");
         if (m.pending) cls += m.failed ? " failed" : " pending";
         if (room.fresh[m.id]) cls += " fresh";
-        if (room.selId === m.id) cls += " sel";
+        if (isSel(m.id)) cls += " sel";
         var b = el("div", cls);
         b.setAttribute("data-id", m.id);
         if (m.reply && !m.deleted) b.appendChild(quoteBlock(m));
@@ -930,34 +933,7 @@
             retry.addEventListener("click", function (e) { e.stopPropagation(); m.failed = false; render(); attempt(room.id, m, 0); });
             b.appendChild(retry);
         }
-        if (!READONLY && !m.pending && typeof m.id === "number") {
-            if (room.selId === m.id) b.appendChild(actionMenu(m));
-            b.addEventListener("click", function (e) {         // tap any message to show its actions
-                if (e.target.closest("a, button")) return;
-                room.selId = room.selId === m.id ? null : m.id;
-                render();
-            });
-        }
         return b;
-    }
-    function actionMenu(m) {
-        var menu = el("div", "msg-menu");
-        function add(icon, label, fn, danger) {
-            var bt = el("button", danger ? "danger" : "", "");
-            bt.type = "button";
-            bt.appendChild(ic(icon));
-            bt.appendChild(document.createTextNode(" " + label));
-            bt.addEventListener("click", function (e) { e.stopPropagation(); room.selId = null; fn(); render(); });
-            menu.appendChild(bt);
-        }
-        if (!m.deleted) add("fa-reply", "Reply", function () { startReply(m); });
-        if (!m.deleted && m.body) add("fa-copy", "Copy", function () {
-            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(m.body).then(function () { toast("success", "Copied"); }, function () {});
-        });
-        if (m.mine && !m.deleted && (m.kind || "text") === "text") add("fa-pen", "Edit", function () { startEdit(m); });
-        add("fa-eye-slash", "Delete for me", function () { confirmHide(m); });
-        if (m.mine && !m.deleted) add("fa-trash", "Delete for everyone", function () { confirmDelete(m); }, true);
-        return menu;
     }
     function jumpTo(id) {
         var n = items.querySelector('.msg[data-id="' + id + '"]');
@@ -965,24 +941,6 @@
         n.scrollIntoView({ block: "center", behavior: "smooth" });
         n.classList.add("flash");
         setTimeout(function () { n.classList.remove("flash"); }, 1400);
-    }
-    function confirmHide(m) {
-        api("/api/chat/messages/" + m.id + "/hide", { post: true }).then(function (r) {
-            if (r.ok && room) { delete room.byId[m.id]; render(); loadList(); }
-            else toast("error", errMsg(r, "Could not delete"));
-        });
-    }
-    function confirmDelete(m) {
-        var ask = window.AMC && window.AMC.confirm
-            ? window.AMC.confirm({ title: "Delete message?", message: "It will be deleted for everyone in this chat.", confirmText: "Delete", danger: true })
-            : Promise.resolve(window.confirm("Delete this message for everyone?"));
-        ask.then(function (yes) {
-            if (!yes || !room) return;
-            api("/api/chat/messages/" + m.id + "/delete", { post: true }).then(function (r) {
-                if (r.ok) { m.deleted = true; m.body = ""; m.attachment = null; m.reply = null; if (room.editing === m) cancelBar(); room.selId = null; render(); loadList(); }
-                else toast("error", errMsg(r, "Could not delete"));
-            });
-        });
     }
     /* ---------- reply / edit bar and attachment chip ---------- */
     var bar = document.getElementById("roomBar"), barTitle = document.getElementById("barTitle"), barText = document.getElementById("barText");
@@ -1060,12 +1018,247 @@
     fileInput.addEventListener("change", function () { pickFile(fileInput.files && fileInput.files[0]); });
     document.getElementById("attachRemove").addEventListener("click", function () { clearFile(); syncSend(); });
     document.getElementById("barCancel").addEventListener("click", cancelBar);
+
+    /* ======================= message selection (WhatsApp style) =======================
+       Long press (touch / pen) or right click / Ctrl+click (mouse) selects a message. While at least one message is selected a plain
+       tap (or click) on any message toggles it, and the selection toolbar replaces the chat header. The selection lives in room.sel
+       (message ids in the order they were selected), NOT in the DOM, so polling and re-renders never lose it. Only messages that the
+       server knows (numeric id) can be selected: pending / failed ones are skipped, so no backend call can ever use a fake id.
+       Everything uses the existing endpoints (/hide, /delete, /edit) and the existing reply / edit composer. */
+    var LONG_PRESS_MS = 450, MOVE_LIMIT = 10;              // a finger that moves more than 10 px is a scroll, not a long press
+    var selBar = document.getElementById("selBar"), selCount = document.getElementById("selCount");
+    var selReply = document.getElementById("selReply"), selEdit = document.getElementById("selEdit"), selDelete = document.getElementById("selDelete");
+    var selMore = document.getElementById("selMore"), selMenu = document.getElementById("selMenu"), selCopy = document.getElementById("selCopy");
+    var press = null, suppressClick = false, suppressTimer = null, selDialog = null;
+
+    function selectable(m) { return !!m && !READONLY && !m.pending && typeof m.id === "number"; }
+    function isSel(id) { return !!room && room.sel.indexOf(id) >= 0; }
+    function selMsgs() {                                      // selected messages, in selection order
+        if (!room) return [];
+        return room.sel.map(function (id) { return room.byId[id]; }).filter(Boolean);
+    }
+    function paintSel() {                                     // update classes in place (the nodes stay alive during a gesture)
+        var on = {};
+        if (room) room.sel.forEach(function (id) { on[id] = true; });
+        items.querySelectorAll(".msg-row").forEach(function (row) {
+            var id = parseInt(row.getAttribute("data-id"), 10), v = !!on[id];
+            row.classList.toggle("sel", v);
+            var b = row.querySelector(".msg");
+            if (b) b.classList.toggle("sel", v);
+        });
+    }
+    function copyTexts(list) {
+        var sorted = list.filter(function (m) { return !m.deleted && m.body; }).sort(function (a, b) { return a.id - b.id; });
+        if (!sorted.length) return "";
+        if (sorted.length === 1) return sorted[0].body;
+        return sorted.map(function (m) { return "[" + clock(m.created_at) + "] " + (m.mine ? "You" : (room.peerName || "Classmate")) + ": " + m.body; }).join("\n");
+    }
+    function closeSelMenu() { selMenu.hidden = true; selMore.setAttribute("aria-expanded", "false"); }
+    function syncSelUI() {                                    // toolbar visibility + which buttons are enabled
+        var list = selMsgs(), n = list.length, one = n === 1 ? list[0] : null;
+        var on = n > 0 && !!room;
+        roomBox.classList.toggle("selecting", on);
+        selBar.hidden = !on;
+        if (!on) { closeSelMenu(); return; }
+        selCount.textContent = String(n);
+        selBar.setAttribute("aria-label", n + " selected");
+        function setOn(btn, enabled) { btn.disabled = !enabled || room.deleting; }
+        setOn(selReply, !!one && !one.deleted);
+        setOn(selEdit, !!one && one.mine && !one.deleted && (one.kind || "text") === "text");
+        setOn(selDelete, n > 0);
+        setOn(selMore, true);
+        selCopy.hidden = !copyTexts(list);
+        if (selCopy.hidden) closeSelMenu();
+    }
+    function setSel(ids) {
+        if (!room) return;
+        room.sel = ids;
+        paintSel();
+        syncSelUI();
+    }
+    function clearSel() { setSel([]); closeSelDialog(); }
+    function toggleSel(id) {
+        if (!room || room.deleting) return;
+        var i = room.sel.indexOf(id);
+        setSel(i >= 0 ? room.sel.filter(function (x) { return x !== id; }) : room.sel.concat([id]));
+    }
+    function ensureSel(id) {
+        if (!room || room.deleting || isSel(id)) return;
+        var m = room.byId[id];
+        if (!selectable(m)) return;
+        if (document.activeElement === text) text.blur();    // WhatsApp hides the keyboard when selecting
+        try { var g = window.getSelection && window.getSelection(); if (g && g.removeAllRanges) g.removeAllRanges(); } catch (e) { /* ignore */ }
+        setSel(room.sel.concat([id]));
+        try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) { /* optional */ }
+    }
+    function rowOf(target) {
+        var row = target && target.closest ? target.closest(".msg-row") : null;
+        if (!row || !items.contains(row)) return null;
+        var id = parseInt(row.getAttribute("data-id"), 10);
+        return isNaN(id) ? null : { row: row, id: id };
+    }
+    function cancelPress() { if (press && press.timer) clearTimeout(press.timer); press = null; }
+    function eatNextClick() {                                  // the click that follows a long press must not open links / images
+        suppressClick = true;
+        clearTimeout(suppressTimer);
+        suppressTimer = setTimeout(function () { suppressClick = false; }, 700);
+    }
+    items.addEventListener("pointerdown", function (e) {
+        cancelPress();
+        if (READONLY || !room || room.deleting) return;
+        if (e.pointerType === "mouse") return;                 // mouse: right click / Ctrl+click instead (below)
+        if (e.isPrimary === false) return;
+        var hit = rowOf(e.target);
+        if (!hit || !selectable(room.byId[hit.id])) return;
+        var p = { id: hit.id, x: e.clientX, y: e.clientY, timer: null };
+        p.timer = setTimeout(function () {
+            if (press !== p) return;
+            press = null;
+            ensureSel(p.id);
+            eatNextClick();
+        }, LONG_PRESS_MS);
+        press = p;
+    });
+    items.addEventListener("pointermove", function (e) {
+        if (!press) return;
+        if (Math.abs(e.clientX - press.x) > MOVE_LIMIT || Math.abs(e.clientY - press.y) > MOVE_LIMIT) cancelPress();     // scrolling
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(function (n) { items.addEventListener(n, cancelPress); });
+    items.addEventListener("contextmenu", function (e) {      // no browser menu on a message; right click / Android long press selects
+        var hit = rowOf(e.target);
+        if (!hit || READONLY) return;
+        e.preventDefault();
+        if (room && selectable(room.byId[hit.id])) { cancelPress(); ensureSel(hit.id); eatNextClick(); }
+    });
+    items.addEventListener("selectstart", function (e) { if ((room && room.sel.length) || press || suppressClick) e.preventDefault(); });
+    items.addEventListener("dragstart", function (e) { if (e.target && e.target.closest && e.target.closest(".msg-row")) e.preventDefault(); });
+    items.addEventListener("click", function (e) {
+        if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopPropagation(); return; }
+        if (READONLY || !room) return;
+        var hit = rowOf(e.target);
+        if (!hit || !selectable(room.byId[hit.id])) return;
+        if (e.target.closest("a, button, .quote")) return;     // links, attachments, retry and reply quotes keep their normal click
+        if (room.sel.length) toggleSel(hit.id);
+        else if (e.ctrlKey || e.metaKey) ensureSel(hit.id);   // desktop shortcut for "start selecting"
+    }, true);
+
+    /* ---------- toolbar actions ---------- */
+    document.getElementById("selClose").addEventListener("click", clearSel);
+    selReply.addEventListener("click", function () {
+        var l = selMsgs();
+        if (l.length !== 1 || l[0].deleted) return;
+        var m = l[0];
+        clearSel();
+        startReply(m);
+    });
+    selEdit.addEventListener("click", function () {
+        var l = selMsgs();
+        if (l.length !== 1 || !l[0].mine || l[0].deleted || (l[0].kind || "text") !== "text") return;
+        var m = l[0];
+        clearSel();
+        startEdit(m);
+    });
+    selMore.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var open = selMenu.hidden;
+        selMenu.hidden = !open;
+        selMore.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    selCopy.addEventListener("click", function () {
+        var t = copyTexts(selMsgs());
+        closeSelMenu();
+        if (!t) return;
+        function ok() { toast("success", "Copied"); clearSel(); }
+        function legacy() {
+            try {
+                var ta = el("textarea"); ta.value = t; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+                document.body.appendChild(ta); ta.select();
+                var done = document.execCommand && document.execCommand("copy");
+                ta.remove();
+                if (done) ok(); else toast("error", "Could not copy");
+            } catch (e) { toast("error", "Could not copy"); }
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, legacy); else legacy();
+    });
+    document.addEventListener("click", function (e) { if (!selMenu.hidden && !(e.target.closest && e.target.closest("#selMenu, #selMore"))) closeSelMenu(); });
+    document.addEventListener("keydown", function (e) {
+        if (e.key !== "Escape" || !room) return;
+        if (selDialog) { closeSelDialog(); return; }
+        if (!selMenu.hidden) { closeSelMenu(); return; }
+        if (room.sel.length) clearSel();
+    });
+
+    /* ---------- delete (one or many) ---------- */
+    function closeSelDialog() { if (selDialog) { selDialog.remove(); selDialog = null; } }
+    function askDelete(list) {                                // resolves "me", "all" or null (cancel)
+        closeSelDialog();
+        return new Promise(function (resolve) {
+            var everyone = list.every(function (m) { return m.mine && !m.deleted; });    // never offered for someone else's message
+            var ov = el("div", "sel-dialog-ov"), card = el("div", "sel-dialog");
+            ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true");
+            var title = list.length === 1 ? "Delete message?" : "Delete " + list.length + " messages?";
+            var h = el("h3", null, title); h.id = "selDialogTitle"; ov.setAttribute("aria-labelledby", "selDialogTitle");
+            card.appendChild(h);
+            function finish(v) { closeSelDialog(); resolve(v); }
+            function btn(label, cls, v) { var b = el("button", cls, label); b.type = "button"; b.addEventListener("click", function () { finish(v); }); card.appendChild(b); return b; }
+            var first = null;
+            if (everyone) first = btn("Delete for everyone", "danger", "all");
+            var me = btn("Delete for me", everyone ? "" : "danger", "me");
+            if (!first) first = me;
+            btn("Cancel", "cancel", null);
+            ov.appendChild(card);
+            ov.addEventListener("click", function (e) { if (e.target === ov) finish(null); });
+            document.body.appendChild(ov);
+            selDialog = ov;
+            try { first.focus(); } catch (e) { /* ignore */ }
+        });
+    }
+    function deleteOne(m, mode) {                             // same endpoints and same local effect as the old single-message menu
+        var url = "/api/chat/messages/" + m.id + (mode === "all" ? "/delete" : "/hide");
+        return api(url, { post: true }).then(function (r) {
+            if (!r.ok) return { ok: false, message: errMsg(r, "Could not delete") };
+            if (!room) return { ok: true };
+            if (mode === "all") { m.deleted = true; m.body = ""; m.attachment = null; m.reply = null; if (room.editing === m) cancelBar(); }
+            else delete room.byId[m.id];
+            return { ok: true };
+        });
+    }
+    selDelete.addEventListener("click", function () {
+        var list = selMsgs();
+        if (!list.length || !room || room.deleting) return;
+        var r0 = room;
+        askDelete(list).then(function (mode) {
+            if (!mode || room !== r0 || r0.deleting) return;
+            var targets = selMsgs().filter(function (m) { return mode === "me" || (m.mine && !m.deleted); });     // re-checked: "everyone" only for own messages
+            if (!targets.length) return;
+            r0.deleting = true;
+            syncSelUI();
+            var failed = 0, firstErr = "";
+            targets.reduce(function (chain, m) {                // one request at a time, in order
+                return chain.then(function () {
+                    if (room !== r0) return null;
+                    return deleteOne(m, mode).then(function (res) {
+                        if (res.ok) r0.sel = r0.sel.filter(function (x) { return x !== m.id; });
+                        else { failed++; if (!firstErr) firstErr = res.message; }
+                    });
+                });
+            }, Promise.resolve()).then(function () {
+                r0.deleting = false;
+                if (room !== r0) return;
+                render();
+                loadList();
+                if (failed) toast("error", failed === targets.length ? firstErr : failed + " of " + targets.length + " messages could not be deleted");
+            });
+        });
+    });
+
     /* Rebuild the whole message list (grouping + day chips are computed here, so older/new/updated all look right).
        mode: "bottom" = jump to latest, "anchor" = keep what the reader is looking at (older messages loaded above). */
     function render(mode) {
         if (!room) return;
         var stick = mode === "bottom" || room.stick, prevH = msgsBox.scrollHeight, prevTop = msgsBox.scrollTop;
         var msgs = allMessages(), frag = document.createDocumentFragment(), lastDay = "";
+        if (room.sel.length) room.sel = room.sel.filter(function (id) { return selectable(room.byId[id]); });   // gone (hidden elsewhere) -> leave selection
         if (!msgs.length && room.loaded) {
             var hi = el("div", "room-hello");
             hi.appendChild(ic("fa-hand"));
@@ -1086,7 +1279,10 @@
             }
             var withPrev = joins(prev, m), withNext = joins(m, next);
             var pos = withPrev ? (withNext ? "mid" : "last") : (withNext ? "first" : "single");
-            frag.appendChild(bubble(m, pos));
+            var row = el("div", "msg-row" + (isSel(m.id) ? " sel" : "") + (selectable(m) ? " pick" : ""));
+            row.setAttribute("data-id", m.id);
+            row.appendChild(bubble(m, pos));
+            frag.appendChild(row);
         });
         items.textContent = "";
         items.appendChild(frag);
@@ -1095,6 +1291,7 @@
         else if (stick) toBottom();
         else msgsBox.scrollTop = prevTop;
         updateJump();
+        syncSelUI();
     }
     function setPeerAvatar(name, url) {
         var av = document.getElementById("roomAvatar");
@@ -1214,6 +1411,9 @@
     }
     function closeRoom(skipHistory) {
         clearInterval(pollTimer);
+        if (room && room.sel.length) clearSel();
+        closeSelDialog();
+        cancelPress();
         room = null;
         state.conv = null;
         setView(false);

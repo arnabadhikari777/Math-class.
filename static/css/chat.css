@@ -302,18 +302,6 @@ body:has(#chatApp) .container { margin-bottom: 0; padding-bottom: 0; animation: 
 .msg .att-t strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; }
 .msg .att-t small { opacity: .75; }
 .msg .meta .edited { font-style: italic; opacity: .8; margin-right: .3rem; }
-.msg-menu {
-    display: flex; flex-direction: column; margin-top: .35rem; padding: .25rem; border-radius: 12px; background: var(--surface);
-    border: 1px solid var(--border); box-shadow: var(--shadow-md); color: var(--text); min-width: 190px;
-}
-.msg.mine .msg-menu { margin-left: auto; }
-.msg-menu button {
-    border: 0; background: none; color: inherit; text-align: left; padding: .6rem .7rem; border-radius: 8px; font: inherit; font-size: .9rem;
-    cursor: pointer; display: flex; gap: .6rem; align-items: center; min-height: 44px;
-}
-.msg-menu button i { width: 1.1rem; text-align: center; }
-.msg-menu button:hover, .msg-menu button:active { background: var(--bg-soft); }
-.msg-menu button.danger { color: var(--danger); }
 .room-bar, .room-attach {
     display: flex; align-items: center; gap: .6rem; padding: .45rem .7rem; margin-bottom: .4rem; border-radius: 12px; background: var(--bg-soft);
     border-left: 3px solid var(--primary); min-width: 0;
@@ -331,10 +319,88 @@ body:has(#chatApp) .container { margin-bottom: 0; padding-bottom: 0; animation: 
 
 .chat-svg { width: 1.1em; height: 1.1em; vertical-align: -0.2em; flex: none; }
 .tick .chat-svg { width: 1.5em; height: 1.5em; vertical-align: -0.35em; }
-.msg-menu button .chat-svg { width: 1.05rem; height: 1.05rem; }
 .msg .att-file .chat-svg { width: 1.7rem; height: 1.7rem; }
 .room-back .chat-svg, .send-btn .chat-svg, .attach-btn .chat-svg, .room-bar button .chat-svg, .room-attach button .chat-svg { width: 1.25rem; height: 1.25rem; vertical-align: middle; }
 .send-btn .chat-svg { width: 1.15rem; height: 1.15rem; }
 .room-jump .chat-svg { width: 1.2rem; height: 1.2rem; vertical-align: middle; }
 .room-bar .bar-ic, .room-attach .bar-ic { color: var(--primary); display: inline-flex; }
 .room-bar .bar-ic .chat-svg, .room-attach .bar-ic .chat-svg { width: 1.4rem; height: 1.4rem; }
+
+/* ───────── message selection (long press / right click) + top selection toolbar ───────── */
+.chat-app {
+    --sel-row: color-mix(in srgb, var(--primary) 16%, transparent);
+    --sel-ring: var(--primary);
+}
+:root[data-theme="dark"] .chat-app { --sel-row: color-mix(in srgb, var(--primary) 30%, transparent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .chat-app { --sel-row: color-mix(in srgb, var(--primary) 30%, transparent); } }
+
+/* every message sits in a full-width row, so a selected message tints the whole line like WhatsApp */
+.msg-row { display: flow-root; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; transition: background .12s; }
+.msg-row .msg { margin-top: 2px; margin-bottom: 0; }
+.msg-row .msg.g-first, .msg-row .msg.g-single { margin-top: 8px; }
+.msg-row:last-child { padding-bottom: 2px; }
+.msg-row.sel { background: var(--sel-row); }
+.msg .att-img img, .msg-row img { -webkit-user-drag: none; user-drag: none; }
+.msg.sel { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--sel-ring); }
+.msg.theirs.sel { border-color: var(--sel-ring); }
+.msg.mine.sel { filter: brightness(.93) saturate(1.08); }
+/* no accidental text selection while pressing: always on touch screens, and for every device while a selection is open */
+@media (hover: none), (pointer: coarse) { .msg-row .msg { -webkit-user-select: none; user-select: none; } }
+.chat-room.selecting .msg-row .msg { -webkit-user-select: none; user-select: none; }
+.chat-room.selecting .msg-row.pick { cursor: pointer; }
+.chat-room.selecting .msg-row:not(.pick) .msg { opacity: .6; }       /* sending / failed messages cannot be selected */
+
+/* the toolbar takes the place of the chat header while something is selected */
+.chat-room.selecting > .room-head:not(.sel-head) { display: none; }
+.sel-head { z-index: 4; gap: .25rem; }
+.sel-head[hidden] { display: none; }
+.sel-btn {
+    flex: none; width: 44px; height: 44px; display: inline-grid; place-items: center; border: 0; border-radius: 50%;
+    background: none; color: var(--text); cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent;
+    transition: background .12s, opacity .12s;
+}
+.sel-btn .chat-svg { width: 1.3rem; height: 1.3rem; vertical-align: middle; }
+.sel-btn:hover:not(:disabled), .sel-btn:active:not(:disabled) { background: var(--bg-soft); }
+.sel-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.sel-btn:disabled { opacity: .32; cursor: default; }
+.sel-btn.sel-danger:not(:disabled) { color: var(--danger); }
+#selClose { margin-left: -.4rem; }
+.sel-count { font-size: 1.15rem; font-weight: 750; min-width: 1.6ch; font-variant-numeric: tabular-nums; margin-left: .15rem; }
+.sel-spacer { flex: 1; }
+.sel-more { position: relative; flex: none; }
+.sel-menu {
+    position: absolute; right: 0; top: calc(100% + 4px); min-width: 170px; padding: .25rem; border-radius: 12px;
+    background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg); z-index: 6;
+}
+.sel-menu[hidden] { display: none; }
+.sel-menu button {
+    display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 44px; padding: .55rem .7rem; border: 0; border-radius: 8px;
+    background: none; color: var(--text); font: inherit; font-size: .92rem; text-align: left; cursor: pointer;
+}
+.sel-menu button[hidden] { display: none; }
+.sel-menu button:hover, .sel-menu button:active { background: var(--bg-soft); }
+.sel-menu .chat-svg { width: 1.05rem; height: 1.05rem; }
+
+/* delete dialog: Delete for everyone (own messages only) / Delete for me / Cancel */
+.sel-dialog-ov {
+    position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 1rem;
+    background: rgba(8, 12, 24, .5);
+}
+.sel-dialog {
+    display: flex; flex-direction: column; gap: .35rem; width: min(100%, 340px); padding: 1rem; border-radius: 16px;
+    background: var(--surface); color: var(--text); border: 1px solid var(--border); box-shadow: var(--shadow-lg);
+}
+.sel-dialog h3 { margin: 0 0 .4rem; font-size: 1.05rem; }
+.sel-dialog button {
+    min-height: 46px; padding: .6rem .9rem; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface);
+    color: var(--primary); font: inherit; font-weight: 650; cursor: pointer; text-align: center;
+}
+.sel-dialog button.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
+.sel-dialog button.cancel { border-color: transparent; color: var(--text-muted); }
+.sel-dialog button:hover, .sel-dialog button:active { background: var(--bg-soft); }
+.sel-dialog button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (max-width: 768px) {
+    .sel-dialog-ov { align-items: end; padding: 0; }
+    .sel-dialog { width: 100%; border-radius: 18px 18px 0 0; padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) { .msg-row, .sel-btn { transition: none; } }

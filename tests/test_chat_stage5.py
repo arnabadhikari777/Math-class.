@@ -425,5 +425,23 @@ class ChatStage5(AppCase):
         self.assertIn("CHAT DOM OK", r.stdout)
 
 
+    def test_71_message_selection_in_jsdom(self):
+        """WhatsApp-style selection (long press / right click, multi select, toolbar, bulk delete) against the real chat.html."""
+        import shutil, subprocess, tempfile
+        node = shutil.which("node")
+        jsdom = next((p for p in (_os.environ.get("NODE_PATH", ""), "/tmp/jsd/node_modules") if p and _os.path.isdir(_os.path.join(p, "jsdom"))), None)
+        if not node or not jsdom:
+            self.skipTest("node + jsdom are needed (npm install jsdom)")
+        html = self.a.get("/chat/%d" % self.cid).get_data(as_text=True)
+        html = html.replace('data-conv="%d"' % self.cid, 'data-conv="1"')
+        with tempfile.NamedTemporaryFile("w", suffix=".html", delete=False, encoding="utf-8") as f:
+            f.write(html)
+        root = _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+        r = subprocess.run([node, _os.path.join(root, "tests", "js", "chat_select.dom.test.js"), f.name], capture_output=True, text=True,
+                           timeout=180, env=dict(_os.environ, NODE_PATH=jsdom))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("CHAT SELECT OK", r.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Chat{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}?v=7">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}?v=8">{% endblock %}
 {% block content %}
 <div id="chatApp" class="chat-app" data-conv="{{ conv_id or '' }}" data-tab="{{ tab }}" data-readonly="{{ 1 if readonly else 0 }}">
   <section class="chat-side" id="chatSide">
@@ -26,6 +26,20 @@
       <button type="button" class="room-back" id="roomBack" aria-label="Back to chats"><svg class="chat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></button>
       <div class="avatar" id="roomAvatar" aria-hidden="true"></div>
       <div class="room-who"><strong id="roomName"></strong><span id="roomStatus" class="room-status"></span></div>
+    </header>
+    <header class="room-head sel-head" id="selBar" role="toolbar" aria-label="Selected messages" hidden>
+      <button type="button" class="sel-btn" id="selClose" aria-label="Close selection" title="Close selection"><svg class="chat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
+      <span class="sel-count" id="selCount" aria-live="polite">0</span>
+      <span class="sel-spacer"></span>
+      <button type="button" class="sel-btn" id="selReply" aria-label="Reply" title="Reply" disabled><svg class="chat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg></button>
+      <button type="button" class="sel-btn" id="selEdit" aria-label="Edit" title="Edit" disabled><svg class="chat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg></button>
+      <button type="button" class="sel-btn sel-danger" id="selDelete" aria-label="Delete" title="Delete" disabled><svg class="chat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 7h14"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg></button>
+      <div class="sel-more">
+        <button type="button" class="sel-btn" id="selMore" aria-label="More options" title="More" aria-haspopup="true" aria-expanded="false"><svg class="chat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5h.01"/><path d="M12 12h.01"/><path d="M12 19h.01"/></svg></button>
+        <div class="sel-menu" id="selMenu" role="menu" hidden>
+          <button type="button" id="selCopy" role="menuitem"><svg class="chat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 9h11v11H9z"/><path d="M5 15V4h11"/></svg><span>Copy</span></button>
+        </div>
+      </div>
     </header>
     <div class="room-wrap">
       <div class="room-msgs" id="roomMsgs" aria-live="polite">
