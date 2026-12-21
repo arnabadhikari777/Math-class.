@@ -35,7 +35,7 @@ class UiCleanup(AppCase):
     def test_public_header_contact_is_direct_single_and_menu_keeps_teacher(self):
         for url in ("/", "/login", "/register", "/contact"):
             b = self.app.test_client().get(url).get_data(as_text=True); 
-            self.assertNotIn("<footer", b, url)
+            self.assertEqual("<footer" in b, url == "/", url)   # the redesigned landing page has a footer; other public pages do not
             head = b[b.index('<header class="topbar">'):b.index("</header>")]
             self.assertEqual(head.count('class="pub-contact'), 1, url)               # direct button, once
             menu = head[head.index('id="pubMenu"'):]

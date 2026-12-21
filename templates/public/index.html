@@ -1,113 +1,135 @@
 {% extends "base.html" %}
 {% block title %}Home{% endblock %}
 {% block content %}
-<section class="lp-hero" aria-labelledby="lpTitle">
-  <div class="lp-hero-copy">
-    <p class="lp-pill"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> Premium learning platform</p>
-    <h1 id="lpTitle">Welcome to <strong>Unpredictable Class</strong></h1>
-    <p class="lp-lead">Notes, timed tests and clear results in one place. Know your weak chapters, track your rank and get ready for JEE Main.</p>
-    <div class="lp-cta">
-      {% if session.get('student_id') %}
-        <a href="{{ url_for('student_dashboard') }}" class="btn btn-primary btn-lg">Go to Dashboard</a>
-      {% else %}
-        <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg">Register as Student</a>
-        <a href="{{ url_for('login') }}" class="btn btn-outline btn-lg">Student Login</a>
-      {% endif %}
+<div class="lp">
+
+  {# ───────── Hero ───────── #}
+  <section class="lp-hero" aria-labelledby="lpTitle">
+    <div class="lp-wrap lp-hero-grid">
+      <div class="lp-hero-copy">
+        <p class="lp-eyebrow"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> Learning platform for students</p>
+        <h1 id="lpTitle">Learn mathematics.<br><span class="lp-grad">Stay ahead of every test.</span></h1>
+        <p class="lp-lead">Notes, timed tests and clear results in one place. Know your weak chapters, track your rank and get ready for JEE Main with <strong>Unpredictable Class</strong>.</p>
+        <div class="lp-cta">
+          {% if session.get('student_id') %}
+            <a href="{{ url_for('student_dashboard') }}" class="btn btn-primary btn-lg">Go to Dashboard</a>
+          {% else %}
+            <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg">Register as Student</a>
+            <a href="{{ url_for('login') }}" class="btn btn-outline btn-lg">Student Login</a>
+          {% endif %}
+        </div>
+      </div>
+
+      <figure class="lp-art-wrap">
+        <svg class="lp-art" viewBox="0 0 400 290" role="img" aria-labelledby="lpArtT" focusable="false">
+          <title id="lpArtT">A curve y = f(x) rising across a coordinate grid, with a tangent line at one point</title>
+          <defs>
+            <linearGradient id="lpg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="var(--primary)"/><stop offset="1" stop-color="var(--primary-2)"/></linearGradient>
+            <linearGradient id="lpa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--primary)" stop-opacity=".28"/><stop offset="1" stop-color="var(--primary)" stop-opacity="0"/></linearGradient>
+          </defs>
+          <g class="lp-art-grid"><path d="M0 48H400M0 96H400M0 144H400M0 192H400M0 240H400M64 0V290M128 0V290M192 0V290M256 0V290M320 0V290"/></g>
+          <g class="lp-art-axes"><path d="M36 262V22M36 262H386"/><path d="M36 22l-5 9M36 22l5 9M386 262l-9-5M386 262l-9 5"/></g>
+          <path class="lp-art-area" d="M44 246C108 238 150 206 204 150S316 60 372 38V262H44Z"/>
+          <path class="lp-art-wave" d="M44 190c22-52 44-52 66 0s44 52 66 0 44-52 66 0 44 52 66 0 44-52 62 0"/>
+          <path class="lp-art-tan" d="M128 232L282 96"/>
+          <path class="lp-art-curve" pathLength="1" d="M44 246C108 238 150 206 204 150S316 60 372 38"/>
+          <circle class="lp-art-ring" cx="204" cy="150" r="13"/>
+          <circle class="lp-art-dot" cx="204" cy="150" r="6.5"/>
+          <g class="lp-art-glyphs" aria-hidden="true">
+            <text x="62" y="76">∑</text><text x="150" y="112">√x</text><text x="300" y="198">π</text><text x="344" y="252">∫</text><text x="262" y="48" class="lp-art-fn">y = f(x)</text>
+          </g>
+        </svg>
+      </figure>
     </div>
-    <div class="lp-sub-cta">
-      <a href="{{ url_for('download_app') }}"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> Get the App</a>
-      {% if not session.get('student_id') %}<a href="{{ url_for('teacher_login') }}"><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i> Teacher Login</a>{% endif %}
+  </section>
+
+  {# ───────── Statistics (real numbers from the database) ───────── #}
+  <section class="lp-stats-band" aria-label="Platform at a glance">
+    <div class="lp-wrap">
+      <dl class="lp-stats">
+        <div class="lp-stat"><dt class="label"><i class="fa-solid fa-users" aria-hidden="true"></i> Registered Students</dt><dd class="num">{{ total_students }}+</dd></div>
+        <div class="lp-stat"><dt class="label"><i class="fa-solid fa-file-pen" aria-hidden="true"></i> Live Tests</dt><dd class="num">{{ total_tests }}+</dd></div>
+        <div class="lp-stat"><dt class="label"><i class="fa-solid fa-book-open" aria-hidden="true"></i> Notes Available</dt><dd class="num">{{ total_notes }}+</dd></div>
+      </dl>
     </div>
-  </div>
-  <svg class="lp-art" viewBox="0 0 360 300" role="img" aria-label="A graph of a curve rising across a coordinate grid" focusable="false">
-    <defs>
-      <linearGradient id="lpg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" style="stop-color:var(--primary)"/><stop offset="1" style="stop-color:var(--accent)"/></linearGradient>
-    </defs>
-    <g class="lp-art-grid">
-      <path d="M0 50H360M0 100H360M0 150H360M0 200H360M0 250H360M60 0V300M120 0V300M180 0V300M240 0V300M300 0V300"/>
-    </g>
-    <g class="lp-art-axes"><path d="M30 270V24M30 270H340"/><path d="M30 24l-5 9M30 24l5 9M340 270l-9-5M340 270l-9 5"/></g>
-    <path class="lp-art-area" d="M40 252C100 244 140 214 190 160S290 70 332 44V270H40Z"/>
-    <path class="lp-art-curve" d="M40 252C100 244 140 214 190 160S290 70 332 44"/>
-    <circle class="lp-art-dot" cx="190" cy="160" r="7"/>
-    <circle class="lp-art-dot-ring" cx="190" cy="160" r="14"/>
-    <g class="lp-art-glyphs" aria-hidden="true">
-      <text x="62" y="86">∑</text><text x="262" y="196">π</text><text x="116" y="132">√x</text><text x="286" y="262">∫</text>
-    </g>
-  </svg>
-</section>
+  </section>
 
-<section class="lp-stats" aria-label="Platform at a glance">
-  <div class="lp-stat"><i class="fa-solid fa-users" aria-hidden="true"></i><div><div class="num">{{ total_students }}+</div><div class="label">Registered Students</div></div></div>
-  <div class="lp-stat"><i class="fa-solid fa-file-pen" aria-hidden="true"></i><div><div class="num">{{ total_tests }}+</div><div class="label">Live Tests</div></div></div>
-  <div class="lp-stat"><i class="fa-solid fa-book-open" aria-hidden="true"></i><div><div class="num">{{ total_notes }}+</div><div class="label">Notes Available</div></div></div>
-</section>
+  {# ───────── Latest notices ───────── #}
+  {% if announcements %}
+  <section class="lp-section" aria-labelledby="lpNotices">
+    <div class="lp-wrap">
+      <h2 class="lp-h2" id="lpNotices">Latest Notices</h2>
+      <ol class="lp-notices">
+        {% for a in announcements %}
+        <li class="lp-notice">
+          <time class="lp-notice-date">{{ a.created_at|ist }}</time>
+          <div class="lp-notice-body">
+            <h3>{{ a.title }}</h3>
+            <p>{{ a.content }}</p>
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+    </div>
+  </section>
+  {% endif %}
 
-{% if announcements %}
-<section class="lp-block" aria-labelledby="lpNotices">
-  <div class="lp-block-head"><h2 id="lpNotices"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Latest Notices</h2></div>
-  <div class="lp-notices">
-    {% for a in announcements %}
-    <article class="lp-notice">
-      <time class="lp-notice-date">{{ a.created_at|ist }}</time>
-      <h3>{{ a.title }}</h3>
-      <p>{{ a.content }}</p>
-    </article>
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
+  {# ───────── Platform features ───────── #}
+  <section class="lp-section lp-section-tint" aria-labelledby="lpFeatures">
+    <div class="lp-wrap">
+      <h2 class="lp-h2" id="lpFeatures">What you get</h2>
+      <ul class="lp-features">
+        <li><span class="lp-fic"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i></span><div><h3>Timed Tests</h3><p>MCQ tests with a live timer, question navigator, instant score and full answer review.</p></div></li>
+        <li><span class="lp-fic"><i class="fa-solid fa-brain" aria-hidden="true"></i></span><div><h3>Smart Insights</h3><p>Your dashboard finds weak subjects, tracks your trend and streak, and suggests what to do next.</p></div></li>
+        <li><span class="lp-fic"><i class="fa-solid fa-book-open" aria-hidden="true"></i></span><div><h3>Class Notes</h3><p>Chapter-wise PDF notes uploaded by Sir. Download anytime, search in seconds.</p></div></li>
+        <li><span class="lp-fic"><i class="fa-solid fa-trophy" aria-hidden="true"></i></span><div><h3>Leaderboard &amp; Rank</h3><p>See your rank and percentile after every test and climb the class leaderboard.</p></div></li>
+        <li><span class="lp-fic"><i class="fa-solid fa-robot" aria-hidden="true"></i></span><div><h3>AI Assistant</h3><p>Stuck on a concept? Ask the built-in assistant. Sir can review the chats.</p></div></li>
+        <li><span class="lp-fic"><i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i></span><div><h3>Light &amp; Dark Mode</h3><p>Switch between light and dark with the moon / sun button in the top bar. Easy on the eyes at night.</p></div></li>
+      </ul>
+    </div>
+  </section>
 
-<section class="lp-block" aria-labelledby="lpFeatures">
-  <div class="lp-block-head"><h2 id="lpFeatures">What you get</h2></div>
-  <div class="lp-features">
-    <article class="lp-feat lp-feat-lead">
-      <span class="feature-ic"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i></span>
-      <h3>Timed Tests</h3>
-      <p>MCQ tests with a live timer, question navigator, instant score and full answer review.</p>
-    </article>
-    <article class="lp-feat lp-feat-lead">
-      <span class="feature-ic"><i class="fa-solid fa-brain" aria-hidden="true"></i></span>
-      <h3>Smart Insights</h3>
-      <p>Your dashboard finds weak subjects, tracks your trend and streak, and suggests what to do next.</p>
-    </article>
-    <article class="lp-feat">
-      <span class="feature-ic"><i class="fa-solid fa-book-open" aria-hidden="true"></i></span>
-      <h3>Class Notes</h3>
-      <p>Chapter-wise PDF notes uploaded by Sir. Download anytime, search in seconds.</p>
-    </article>
-    <article class="lp-feat">
-      <span class="feature-ic"><i class="fa-solid fa-trophy" aria-hidden="true"></i></span>
-      <h3>Leaderboard &amp; Rank</h3>
-      <p>See your rank and percentile after every test and climb the class leaderboard.</p>
-    </article>
-    <article class="lp-feat">
-      <span class="feature-ic"><i class="fa-solid fa-robot" aria-hidden="true"></i></span>
-      <h3>AI Assistant</h3>
-      <p>Stuck on a concept? Ask the built-in assistant. Sir can review the chats.</p>
-    </article>
-    <article class="lp-feat">
-      <span class="feature-ic"><i class="fa-solid fa-circle-half-stroke" aria-hidden="true"></i></span>
-      <h3>Light &amp; Dark Mode</h3>
-      <p>Switch between light and dark with the moon / sun button in the top bar. Easy on the eyes at night.</p>
-    </article>
-  </div>
-</section>
+  {# ───────── Download the app ───────── #}
+  <section class="lp-app" aria-labelledby="lpApp">
+    <div class="lp-wrap lp-app-inner">
+      <span class="lp-app-ic"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i></span>
+      <div class="lp-app-copy">
+        <h2 id="lpApp">Take Unpredictable Class with you</h2>
+        <p>Install the app on your phone for one-tap access to notes, tests and alerts.</p>
+      </div>
+      <a href="{{ url_for('download_app') }}" class="btn btn-lg lp-app-btn"><i class="fa-solid fa-download" aria-hidden="true"></i> Download / Install App</a>
+    </div>
+  </section>
 
-<section class="lp-app" aria-labelledby="lpApp">
-  <span class="lp-app-ic"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i></span>
-  <div class="lp-app-copy">
-    <h2 id="lpApp">Take Unpredictable Class With You</h2>
-    <p>Install the app on your phone for one-tap access to notes, tests and alerts.</p>
-  </div>
-  <a href="{{ url_for('download_app') }}" class="btn btn-primary"><i class="fa-solid fa-download" aria-hidden="true"></i> Download / Install App</a>
-</section>
+  {# ───────── Contact ───────── #}
+  <section class="lp-section lp-contact" aria-labelledby="lpContact">
+    <div class="lp-wrap lp-contact-inner">
+      <div>
+        <h2 class="lp-h2" id="lpContact">Questions? Write to Sir</h2>
+        <p class="lp-sub">Send a message from the contact page and you will get a reply soon.</p>
+      </div>
+      <a href="{{ url_for('contact') }}" class="btn btn-outline btn-lg"><i class="fa-solid fa-envelope" aria-hidden="true"></i> Contact</a>
+    </div>
+  </section>
 
-<section class="lp-contact" aria-labelledby="lpContact">
-  <div>
-    <h2 id="lpContact">Questions? Write to Sir</h2>
-    <p>Send a message from the contact page and you will get a reply soon.</p>
-  </div>
-  <a href="{{ url_for('contact') }}" class="btn btn-outline"><i class="fa-solid fa-envelope" aria-hidden="true"></i> Contact</a>
-</section>
+  {# ───────── Footer ───────── #}
+  <footer class="lp-foot">
+    <div class="lp-wrap lp-foot-inner">
+      <div class="lp-foot-brand">
+        <img src="{{ url_for('static', filename='icons/icon-48.png') }}" alt="" width="28" height="28">
+        <span>Unpredictable Class</span>
+      </div>
+      <nav class="lp-foot-links" aria-label="Footer">
+        {% if session.get('student_id') %}
+        <a href="{{ url_for('student_dashboard') }}">Dashboard</a>
+        {% else %}
+        <a href="{{ url_for('login') }}">Student Login</a>
+        <a href="{{ url_for('register') }}">Register</a>
+        {% endif %}
+        <a href="{{ url_for('download_app') }}">Get the App</a>
+        <a href="{{ url_for('contact') }}">Contact</a>
+      </nav>
+    </div>
+  </footer>
+</div>
 {% endblock %}

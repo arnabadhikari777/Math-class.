@@ -1,37 +1,11 @@
 {% extends "base.html" %}
 {% block title %}{{ test.title }}{% endblock %}
 {% block content %}
-<style>
-  .ex-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 1rem; align-items: start; }
-  .ex-side { position: sticky; top: calc(var(--nav-h) + 86px); }
-  .pal { display: grid; grid-template-columns: repeat(5, 1fr); gap: .4rem; }
-  .pal button { height: 40px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-weight: 700; cursor: pointer; position: relative; }
-  .pal button.visited { background: var(--warning-soft); border-color: var(--warning); }          /* seen, not answered */
-  .pal button.done { background: var(--success); border-color: var(--success); color: #fff; }       /* answered */
-  .pal button.cur { outline: 3px solid var(--primary); outline-offset: 1px; }
-  .legend { display: flex; flex-wrap: wrap; gap: .35rem .9rem; font-size: .78rem; color: var(--text-muted); margin-top: .7rem; }
-  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 4px; border: 1px solid var(--border-strong); vertical-align: -1px; margin-right: .3rem; }
-  .ex-nav { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin-top: .9rem; }
-  .ex-nav .grow { flex: 1; }
-  #saveState { font-size: .78rem; font-weight: 600; }
-  #saveState.saving { color: var(--text-muted); } #saveState.saved { color: var(--success); } #saveState.failed { color: var(--danger); }
-  #banner { display: none; margin: .6rem 0; padding: .55rem .8rem; border-radius: 10px; font-weight: 600; font-size: .9rem; }
-  #banner.warn { display: block; background: var(--warning-soft); color: var(--warning); }
-  #banner.crit { display: block; background: var(--danger-soft); color: var(--danger); }
-  .ex-q { display: none; } .ex-q.on { display: block; }
-  .modal-back { position: fixed; inset: 0; background: rgba(8, 12, 30, .55); display: none; align-items: center; justify-content: center; z-index: 400; padding: 1rem; }
-  .modal-back.on { display: flex; }
-  .modal-box { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 1.3rem; max-width: 420px; width: 100%; box-shadow: var(--shadow-md); }
-  .modal-box .sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; text-align: center; margin: .9rem 0; }
-  .modal-box .sum b { display: block; font-size: 1.5rem; }
-  .modal-box .sum .u b { color: var(--danger); }
-  @media (max-width: 820px) { .ex-wrap { grid-template-columns: 1fr; } .ex-side { position: static; order: -1; } .pal { grid-template-columns: repeat(8, 1fr); } }
-</style>
 
 <div id="timer-bar">
-  <div style="min-width:0">
+  <div class="tb-info">
     <strong>{{ test.title }}</strong>
-    <div class="text-muted" style="font-size:.78rem"><span id="answeredCount">0</span> / {{ questions|length }} answered · <span id="saveState" class="saving">Saving…</span></div>
+    <div class="tb-sub"><span id="answeredCount">0</span> / {{ questions|length }} answered · <span id="saveState" class="saving">Saving…</span></div>
   </div>
   <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:100%"></div></div>
   <div id="timer" aria-live="off">--:--</div>
@@ -45,19 +19,25 @@
     <div>
       {% for q in questions %}
       <div class="q-card ex-q" id="qc{{ q.id }}" data-id="{{ q.id }}" data-idx="{{ loop.index0 }}">
-        <div style="font-weight:700;margin-bottom:.6rem;font-family:'Noto Sans Bengali',Inter,sans-serif">
-          Q{{ loop.index }}. {{ q.question_text }}
+        <div class="q-head">
+          <span class="q-no">Question {{ loop.index }} of {{ questions|length }}</span>
           <span class="badge badge-info">{{ q.marks|marks }} mark{{ 's' if q.marks != 1 else '' }}</span>
           {% if q.negative_marks and q.negative_marks > 0 %}<span class="badge badge-danger">−{{ q.negative_marks|marks }} if wrong</span>{% endif %}
         </div>
-        {% if q.image_url %}<img src="{{ q.image_url }}" alt="Question image" loading="lazy" style="max-width:100%;height:auto;border-radius:8px;margin:0 0 .8rem;background:#fff">{% endif %}
+        <p class="q-text">{{ q.question_text }}</p>
+        {% if q.image_url %}<img class="q-img" src="{{ q.image_url }}" alt="Question image" loading="lazy">{% endif %}
+        <div role="radiogroup" aria-label="Answer options for question {{ loop.index }}">
         {% for opt, letter in [('option_a','A'),('option_b','B'),('option_c','C'),('option_d','D')] %}
-        <label class="option-label" style="font-family:'Noto Sans Bengali',Inter,sans-serif">
+        <label class="option-label">
           <input type="radio" name="q_{{ q.id }}" value="{{ letter }}">
           <span><strong>{{ letter }}.</strong> {{ q[opt] }}</span>
         </label>
         {% endfor %}
-        <div style="margin-top:.5rem"><button type="button" class="btn btn-sm btn-outline" data-clear="{{ q.id }}">Clear answer</button></div>
+        </div>
+        <div class="q-tools">
+          <button type="button" class="btn btn-sm btn-outline" data-review="{{ q.id }}" aria-pressed="false"><i class="fa-regular fa-flag" aria-hidden="true"></i> <span>Mark for review</span></button>
+          <button type="button" class="btn btn-sm btn-outline" data-clear="{{ q.id }}">Clear answer</button>
+        </div>
       </div>
       {% endfor %}
       <div class="ex-nav">
@@ -67,15 +47,16 @@
         <span class="grow"></span>
         <button type="button" class="btn btn-primary" id="submitBtn"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Submit Test</button>
       </div>
-      <p class="text-muted" style="font-size:.8rem;margin-top:.7rem">You do not have to answer every question: unanswered questions score 0 (no negative marks). Your answers are saved on the server as you go; the timer runs on the server too.</p>
+      <p class="ex-note">You do not have to answer every question: unanswered questions score 0 (no negative marks). Your answers are saved on the server as you go; the timer runs on the server too.</p>
     </div>
-    <aside class="card ex-side">
-      <h4 style="margin:0 0 .6rem">Questions</h4>
+    <aside class="ex-side" aria-label="Question navigator">
+      <h4>Questions</h4>
       <div class="pal" id="pal">{% for q in questions %}<button type="button" data-go="{{ loop.index0 }}" aria-label="Question {{ loop.index }}">{{ loop.index }}</button>{% endfor %}</div>
       <div class="legend">
-        <span><i style="background:var(--success)"></i>Answered</span>
-        <span><i style="background:var(--warning-soft);border-color:var(--warning)"></i>Not answered</span>
+        <span><i class="l-done"></i>Answered</span>
+        <span><i class="l-seen"></i>Not answered</span>
         <span><i></i>Not visited</span>
+        <span><i class="l-review"></i>Marked for review</span>
       </div>
     </aside>
   </div>
@@ -83,14 +64,15 @@
 
 <div class="modal-back" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="cmTitle">
   <div class="modal-box">
-    <h3 id="cmTitle" style="margin:0">Submit your test?</h3>
+    <h3 id="cmTitle">Submit your test?</h3>
     <div class="sum">
       <div><b id="cmTotal">0</b><span class="text-muted">Total</span></div>
       <div><b id="cmDone">0</b><span class="text-muted">Answered</span></div>
       <div class="u"><b id="cmLeft">0</b><span class="text-muted">Unanswered</span></div>
+      <div class="r"><b id="cmReview">0</b><span class="text-muted">For review</span></div>
     </div>
-    <p class="text-muted" style="font-size:.88rem">Once submitted, the test is locked and cannot be attempted again. Unanswered questions score 0.</p>
-    <div class="flex gap-2" style="justify-content:flex-end;flex-wrap:wrap">
+    <p class="modal-note">Once submitted, the test is locked and cannot be attempted again. Unanswered questions score 0.</p>
+    <div class="modal-actions">
       <button type="button" class="btn btn-outline" id="cmBack">Go Back</button>
       <button type="button" class="btn btn-primary" id="cmGo">Yes, Submit</button>
     </div>
@@ -110,6 +92,7 @@
   const SAVE_URL = {{ url_for('save_test_progress', test_id=test.id)|tojson }};
   const PEND = 'tt_{{ session.get("student_id") }}_{{ attempt.id }}_pending';   // unsent changes only, never a source of truth
   const SEEN = 'tt_{{ session.get("student_id") }}_{{ attempt.id }}_seen';
+  const REVIEW = 'tt_{{ session.get("student_id") }}_{{ attempt.id }}_review';   // personal bookmarks only: never sent, never graded
   const form = document.getElementById('testForm');
   const cards = Array.prototype.slice.call(document.querySelectorAll('.ex-q'));
   const palBtns = Array.prototype.slice.call(document.querySelectorAll('#pal button'));
@@ -128,6 +111,8 @@
   try { pending = JSON.parse(store.get(PEND) || '{}') || {}; } catch (e) { pending = {}; }
   let seen = {};
   try { seen = JSON.parse(store.get(SEEN) || '{}') || {}; } catch (e) { seen = {}; }
+  let review = {};
+  try { review = JSON.parse(store.get(REVIEW) || '{}') || {}; } catch (e) { review = {}; }
   let cur = 0, finishing = false, finalizing = false;
 
   function setRadio(id, v) {
@@ -156,9 +141,27 @@
       b.classList.toggle('done', done);
       b.classList.toggle('visited', !done && !!seen[id]);
       b.classList.toggle('cur', i === cur);
+      b.classList.toggle('review', !!review[id]);
+      b.setAttribute('aria-label', 'Question ' + (i + 1) + (done ? ', answered' : '') + (review[id] ? ', marked for review' : ''));
     });
+    paintReview();
     el('answeredCount').textContent = n;
   }
+  function paintReview() {
+    document.querySelectorAll('[data-review]').forEach(function (b) {
+      const on = !!review[b.dataset.review];
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.classList.toggle('btn-primary', on); b.classList.toggle('btn-outline', !on);
+      b.querySelector('span').textContent = on ? 'Marked for review' : 'Mark for review';
+    });
+  }
+  document.querySelectorAll('[data-review]').forEach(function (b) {
+    b.onclick = function () {
+      const id = b.dataset.review;
+      if (review[id]) delete review[id]; else review[id] = 1;
+      store.set(REVIEW, JSON.stringify(review)); paint();
+    };
+  });
   const saveEl = el('saveState');
   function status(kind, text) { saveEl.className = kind; saveEl.textContent = text; }
 
@@ -266,7 +269,7 @@
     const go = function () {
       finishing = true;                           // the page is leaving: no more autosaves
       el('answersJson').value = JSON.stringify(collect());
-      store.del(PEND); store.del(SEEN);
+      store.del(PEND); store.del(SEEN); store.del(REVIEW);
       form.submit();
     };
     // push unsent changes first (max 6 s; an auto-submit waits at most 1.5 s) - the server merges them by timestamp anyway
@@ -277,6 +280,7 @@
   el('submitBtn').onclick = function () {
     const total = ids.length, done = ids.filter(function (id) { return answers[id]; }).length;
     el('cmTotal').textContent = total; el('cmDone').textContent = done; el('cmLeft').textContent = total - done;
+    el('cmReview').textContent = ids.filter(function (id) { return review[id]; }).length;
     modal.classList.add('on');
   };
   el('cmBack').onclick = function () { modal.classList.remove('on'); };

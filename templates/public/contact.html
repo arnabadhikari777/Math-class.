@@ -136,7 +136,7 @@ extra_head %} {% if not logged_in %}
         display: grid;
         place-items: center;
         font-size: 0.8rem;
-        color: var(--es-or);
+        color: color-mix(in srgb, var(--es-or) 68%, var(--text));
         background: var(--bg-soft);
         border: 1px solid var(--border-strong);
     }
@@ -160,7 +160,7 @@ extra_head %} {% if not logged_in %}
         color: var(--primary);
     }
     .es-brands span {
-        color: var(--es-or);
+        color: color-mix(in srgb, var(--es-or) 68%, var(--text));
     }
     .es-title {
         margin: 0;
@@ -532,7 +532,7 @@ extra_head %} {% if not logged_in %}
         color: var(--primary);
     }
     .es-badge b span {
-        color: var(--es-or);
+        color: color-mix(in srgb, var(--es-or) 68%, var(--text));
     }
 
     @media (max-width: 420px) {

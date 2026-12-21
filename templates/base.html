@@ -23,11 +23,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=13">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=14">
 {% if session.get('is_teacher') and not session.get('student_id') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher.css') }}?v=2">{% endif %}
 {% if session.get('student_id') or session.get('is_teacher') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/mathpad.css') }}?v=1">{% endif %}
 {% block extra_head %}{% endblock %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/ds.css') }}?v=10">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ds.css') }}?v=12">
+{% if not session.get('is_teacher') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}?v=4">{% endif %}
 </head>
 {% set ep = request.endpoint or '' %}
 {% set is_student = session.get('student_id') and not session.get('is_teacher') %}
@@ -35,7 +36,7 @@
 {# Which part of "Tests & Questions" is open (drives the sidebar and the bottom bar) #}
 {% set nav_lib = ep.startswith('studio.library') or ep.startswith('studio.category') or ep.startswith('studio.image') %}
 {% set nav_tests = is_teacher and not nav_lib and (ep in ('manage_tests','create_test','add_questions','delete_test','delete_question','teacher_student_result','release_results','download_student_result_pdf') or ep.startswith('test_') or ep.startswith('studio.')) %}
-<body class="{% if is_student or is_teacher %}has-bottom-nav{% endif %}{% if is_student %} student-shell{% elif is_teacher %} teacher-shell{% endif %}{% if ep == 'test_exam' %} exam-page{% endif %}"{% if ep == 'test_result' %} data-result-test="{{ (request.view_args or {}).get('test_id', '') }}"{% endif %}>
+<body class="{% if is_student or is_teacher %}has-bottom-nav{% endif %}{% if is_student %} student-shell{% elif is_teacher %} teacher-shell{% elif not session.get('is_teacher') and not session.get('student_id') %} public-shell{% endif %}{% if ep == 'test_exam' %} exam-page{% endif %}"{% if ep == 'test_result' %} data-result-test="{{ (request.view_args or {}).get('test_id', '') }}"{% endif %}>
 
 <header class="topbar">
   <div class="flex items-center gap-1 tb-left">
@@ -53,21 +54,16 @@
   </nav>
   {% elif not is_teacher %}
   <nav class="top-links keep pub-nav" aria-label="Main">
-    <a href="{{ url_for('login') }}" class="pub-link {{ 'active' if ep == 'login' }}"><span class="lg-x">Student </span>Login</a>
-    <a href="{{ url_for('register') }}" class="pub-link {{ 'active' if ep == 'register' }}">Register</a>
-    <a href="{{ url_for('contact') }}" class="pub-link pub-contact {{ 'active' if ep == 'contact' }}"{% if ep == 'contact' %} aria-current="page"{% endif %}><i class="fa-solid fa-envelope" aria-hidden="true"></i> <span class="pub-contact-txt">Contact</span></a>
-    <a href="{{ url_for('teacher_login') }}" class="btn-teacher-login {{ 'active' if ep == 'teacher_login' }}"{% if ep == 'teacher_login' %} aria-current="page"{% endif %}>
-      <i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i>
-      <span class="tl-label">Teacher Login</span>
-      <span class="tl-short">Teacher</span>
-    </a>
+    <a href="{{ url_for('contact') }}" class="pub-link pub-contact {{ 'active' if ep == 'contact' }}" aria-label="Contact"{% if ep == 'contact' %} aria-current="page"{% endif %}><i class="fa-solid fa-envelope" aria-hidden="true"></i><span class="pub-contact-txt">Contact</span></a>
+    <a href="{{ url_for('login') }}" class="pub-link pub-login {{ 'active' if ep == 'login' }}"{% if ep == 'login' %} aria-current="page"{% endif %}>Login</a>
+    <a href="{{ url_for('register') }}" class="pub-cta {{ 'active' if ep == 'register' }}"{% if ep == 'register' %} aria-current="page"{% endif %}>Register</a>
     <div class="pub-more" data-menu>
-      <button type="button" class="icon-btn" data-menu-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="pubMenu" aria-label="More links"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></button>
+      <button type="button" class="icon-btn" data-menu-trigger aria-haspopup="menu" aria-expanded="false" aria-controls="pubMenu" aria-label="More"><i class="fa-solid fa-ellipsis" aria-hidden="true"></i></button>
       <div class="acct-menu" id="pubMenu" role="menu" data-menu-panel hidden>
-        <a role="menuitem" href="{{ url_for('login') }}"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Student Login</a>
-        <a role="menuitem" href="{{ url_for('register') }}"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Register</a>
-        <a role="menuitem" href="{{ url_for('teacher_login') }}"><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i> Teacher login</a>
+        <a role="menuitem" class="menu-mobile-only" href="{{ url_for('login') }}"><i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> Student Login</a>
         <a role="menuitem" href="{{ url_for('download_app') }}"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> Get the App</a>
+        <div class="menu-sep" role="separator"></div>
+        <a role="menuitem" href="{{ url_for('teacher_login') }}"{% if ep == 'teacher_login' %} aria-current="page"{% endif %}><i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i> Teacher login</a>
       </div>
     </div>
   </nav>

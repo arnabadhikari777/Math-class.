@@ -31,6 +31,26 @@ AVATAR_SVG = (
     '<circle cx="200" cy="155" r="70" fill="#fff" opacity=".92"/><path d="M60 400c0-92 62-150 140-150s140 58 140 150z" fill="#fff" opacity=".92"/></svg>'
 )
 
+
+CONTRAST_JS = r"""() => {
+  const parse = c => { const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(',').map(x => parseFloat(x)); return {r:p[0],g:p[1],b:p[2],a:p.length>3?p[3]:1}; };
+  const lum = c => { const f = v => { v/=255; return v<=0.03928? v/12.92 : Math.pow((v+0.055)/1.055,2.4); }; return 0.2126*f(c.r)+0.7152*f(c.g)+0.0722*f(c.b); };
+  const over = (top, bot) => ({r: top.r*top.a+bot.r*(1-top.a), g: top.g*top.a+bot.g*(1-top.a), b: top.b*top.a+bot.b*(1-top.a), a:1});
+  const bgOf = el => { const stack=[]; for (let e=el; e; e=e.parentElement) { const cs=getComputedStyle(e); if (cs.backgroundImage && cs.backgroundImage!=='none') return null; const c=parse(cs.backgroundColor); if (c && c.a>0) { stack.push(c); if (c.a>=1) break; } }
+    let base={r:255,g:255,b:255,a:1}; for (let i=stack.length-1;i>=0;i--) base=over(stack[i],base); return base; };
+  const out=[]; const seen=new Set();
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) { const n=w.currentNode; if(!n.textContent.trim()) continue; const el=n.parentElement; if(!el||seen.has(el)) continue; seen.add(el);
+    const cs=getComputedStyle(el); if(cs.visibility==='hidden'||cs.display==='none'||parseFloat(cs.opacity)===0) continue; const r=el.getBoundingClientRect(); if(r.width<2||r.height<2) continue;
+    if (el.closest('[hidden],.amc-pop-back,script,style,noscript')) continue;
+    const fg=parse(cs.color); const bg=bgOf(el); if(!fg||!bg) continue; const f=fg.a<1?over(fg,bg):fg;
+    const L1=lum(f),L2=lum(bg); const ratio=(Math.max(L1,L2)+0.05)/(Math.min(L1,L2)+0.05);
+    const size=parseFloat(cs.fontSize), bold=parseInt(cs.fontWeight)>=700; const need=(size>=24||(size>=18.66&&bold))?3:4.5;
+    if (ratio<need) out.push({t:n.textContent.trim().slice(0,30), ratio:Math.round(ratio*100)/100, cls:(el.className&&el.className.toString().slice(0,40))||el.tagName, fg:cs.color, bg:'rgb('+[bg.r,bg.g,bg.b].map(Math.round)+')'}); }
+  const over2 = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+  return {low: out, hscroll: over2};
+}"""
+
 LONG_NAME = "অর্ণব অধিকারী মুখোপাধ্যায় চট্টোপাধ্যায়"
 
 
@@ -207,6 +227,14 @@ class Shots(AppCase):
                                 pg.wait_for_timeout(500)
                                 if os.environ.get("KEEP_POPUP") != "1":
                                     pg.add_style_tag(content=".amc-pop-back{display:none!important}")
+                                if os.environ.get("PROBE"):
+                                    print("PROBE", name, pg.evaluate(os.environ["PROBE"]))
+                                if os.environ.get("AUDIT") == "1" and role != "teacher":
+                                    res = pg.evaluate(CONTRAST_JS)
+                                    if res["hscroll"] > 1:
+                                        failures.append("%s HSCROLL +%dpx" % (name, res["hscroll"]))
+                                    for x in res["low"][:12]:
+                                        failures.append("%s LOW %s %s fg=%s bg=%s '%s'" % (name, x["ratio"], x["cls"], x["fg"], x["bg"], x["t"]))
                                 if r and r.status >= 400:
                                     failures.append("%s HTTP %d" % (name, r.status))
                                 pg.screenshot(path=os.path.join(OUT, name + ".png"), full_page=True)

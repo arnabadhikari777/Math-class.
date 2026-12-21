@@ -91,7 +91,7 @@ body:has(#chatApp) .container { margin-bottom: 0; padding-bottom: 0; animation: 
 /* avatar: colour comes from the name (--h set by chat.js) */
 .avatar {
     --h: 220; position: relative; flex: none; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
-    background: color-mix(in srgb, hsl(var(--h) 75% 52%) 17%, var(--surface)); color: hsl(var(--h) 62% 44%);
+    background: color-mix(in srgb, hsl(var(--h) 75% 52%) 17%, var(--surface)); color: hsl(var(--h) 72% 26%);
     font-weight: 750; font-size: .95rem; letter-spacing: .02em; user-select: none;
 }
 :root[data-theme="dark"] .avatar { color: hsl(var(--h) 85% 76%); }
@@ -176,7 +176,7 @@ body:has(#chatApp) .container { margin-bottom: 0; padding-bottom: 0; animation: 
 .msg .body a { color: inherit; text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
 .msg.theirs .body a { color: var(--primary); }
 .msg .meta { display: flex; gap: .3rem; justify-content: flex-end; align-items: center; font-size: .68rem; color: var(--text-muted); margin-top: .1rem; user-select: none; }
-.msg.mine .meta { color: rgba(255, 255, 255, .78); }
+.msg.mine .meta { color: rgba(255, 255, 255, .92); }
 /* inside the blue "mine" bubble: light grey for sent/delivered, bright red (with a thin light edge so it stays readable) for seen */
 .msg.mine .tick, .msg.mine .tick.sent, .msg.mine .tick.delivered { color: #d3d8e0; }
 .msg.mine .tick.seen { color: #ff3b30; filter: drop-shadow(0 0 1px rgba(255, 255, 255, .95)); }

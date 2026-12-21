@@ -3,7 +3,7 @@
   background:var(--bg); -webkit-overflow-scrolling:touch; scrollbar-width:none; }
 .set-nav::-webkit-scrollbar { display:none; }
 .set-nav a { flex:0 0 auto; padding:.35rem .8rem; border-radius:999px; border:1px solid var(--border); color:var(--text);
-  background:var(--card, #fff); text-decoration:none; font-size:.85rem; white-space:nowrap; }
+  background:var(--surface); text-decoration:none; font-size:.85rem; white-space:nowrap; }
 .set-nav a:active { background:var(--primary-soft); }
 .set-card { margin-bottom:1rem; scroll-margin-top:3.5rem; }
 .set-card h2 { font-size:1.05rem; margin:0 0 .7rem; display:flex; align-items:center; gap:.5rem; }
@@ -21,4 +21,4 @@
 .set-card form > .btn { margin-top:.8rem; }
 .set-sep { margin-top:1.2rem; padding-top:1rem; border-top:1px solid var(--border); }
 .set-badge { display:inline-block; padding:.15rem .6rem; border-radius:999px; font-size:.8rem; font-weight:700; margin-right:.4rem; }
-.set-badge.on { background:#dcfce7; color:#166534; } .set-badge.off { background:#fee2e2; color:#991b1b; }
+.set-badge.on { background:var(--success-soft); color:var(--success); } .set-badge.off { background:var(--danger-soft); color:var(--danger); }
