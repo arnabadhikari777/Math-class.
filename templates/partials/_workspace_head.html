@@ -1,7 +1,7 @@
 {# Same selected-test header on every page that works on ONE test. Needs: test. Optional: crumb (last breadcrumb text),
    ws_count / ws_marks (question count and total marks), step (1-4: shows the setup progress under the header). #}
 <nav class="tq-crumb" aria-label="Breadcrumb">
-  <a href="{{ url_for('manage_tests') }}">Manage Tests</a> <i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i>
+  <a href="{{ url_for('manage_tests') }}">All Tests</a> <i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i>
   {% if crumb %}<a href="{{ url_for('studio.test_questions', test_id=test.id) }}">{{ test.title }} &middot; Test Workspace</a> <i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i> <span aria-current="page">{{ crumb }}</span>
   {% else %}<span aria-current="page">{{ test.title }} &middot; Test Workspace</span>{% endif %}
 </nav>
@@ -22,7 +22,7 @@
       </div>
     </div>
     <div class="tq-test-head-actions">
-      {% if not hide_review_btn %}<a class="btn btn-sm btn-outline" href="{{ url_for('test_review', test_id=test.id) }}"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> {{ 'Review' if _pub else 'Review & Publish' }}</a>{% endif %}
+      {% if not hide_review_btn %}<button type="button" class="btn btn-sm btn-primary" data-tq-tab="review"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> {{ 'Review' if _pub else 'Review & Publish' }}</button>{% endif %}
     </div>
   </div>
 </div>

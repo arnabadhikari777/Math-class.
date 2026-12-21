@@ -324,3 +324,21 @@
 }
 body.tq-sheet-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .tq-steps *, .tq-menu *, .tq-tabs * { transition: none !important; } }
+
+/* ───── Question Workspace v2 (one page: Questions · Add · Hybrid · Settings · Review) ───── */
+.ws-tabs{display:flex;gap:.4rem;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:.2rem .1rem;margin:.6rem 0 1rem;position:sticky;top:0;z-index:5;background:var(--bg,transparent)}
+.ws-tabs::-webkit-scrollbar{display:none}
+.ws-tabs button{flex:0 0 auto;white-space:nowrap}
+.ws-marks,.ws-allmarks{display:inline-flex;align-items:center;gap:.35rem;margin:0}
+.ws-marks input,.ws-allmarks input{width:4.2rem;padding:.3rem .45rem;min-height:0}
+.ws-allmarks{margin-top:.7rem;flex-wrap:wrap}
+.ws-allmarks label{margin:0;font-size:.85rem;opacity:.8}
+.ws-fieldset{border:0;padding:0;margin:0;min-width:0}
+.linklike{background:none;border:0;padding:0;font:inherit;color:var(--primary,#2563eb);text-decoration:underline;cursor:pointer}
+.hqb-into{font-size:.9rem}
+#hybrid .card{margin-bottom:.85rem}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (max-width:600px){.ws-marks{flex:1 1 100%}.tq-q-actions{flex-wrap:wrap}}
+/* Teacher dashboard: clearer "Recent tests" rows */
+.td-recent .row-item{align-items:center;gap:.6rem}
+.td-recent .row-item .ttl{font-weight:600}

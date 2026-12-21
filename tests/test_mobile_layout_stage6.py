@@ -115,7 +115,7 @@ class MobileLayout(AppCase):
             self.assertGreaterEqual(p["t"], 0, lab); self.assertLessEqual(p["b"], r["vh"] + 0.5, lab)
             self.assertLessEqual(r["title"]["sw"], r["title"]["cw"] + 1, "AI name is cut off at " + lab)
             self.assertGreaterEqual(r["title"]["w"], 80, lab)
-            self.assertEqual([a["label"] for a in r["actions"]], ["Chat history", "New chat", "Minimize", "Close"])
+            self.assertEqual([a["label"] for a in r["actions"]], ["Chat history", "New chat", "Full screen", "Minimize", "Close"])
             for a in r["actions"]:
                 self.assertGreaterEqual(a["l"], p["l"] - 0.5, lab); self.assertLessEqual(a["r"], p["r"] + 0.5, lab)
                 self.assertGreaterEqual(a["w"], 32, lab); self.assertGreaterEqual(a["h"], 32, lab)         # touch size

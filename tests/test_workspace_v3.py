@@ -32,11 +32,29 @@ class V3(AppCase):
 
     # ------------------------------------------------------------ helpers
     def bank_q(self, t, text="Q", correct="A", image_id=None, a="1"):
-        data = {"question_text": text, "option_a": a, "option_b": "2", "option_c": "3", "option_d": "4",
-                "correct_option": correct, "csrf_token": CSRF}
-        if image_id:
-            data["image_id"] = image_id
-        return t.post("/teacher/bank/questions/new", data=data)
+        """The My Questions screens are gone, but bank_questions is still the duplicate-safe staging table of the Hybrid import.
+        Rows are inserted directly, exactly the way routes/teacher/hybrid.py does."""
+        from backend.utils.question_hash import content_hash
+        h = content_hash(text, a, "2", "3", "4", correct, image_id)
+        c = sqlite3.connect(self.db)
+        try:
+            row = c.execute("SELECT id FROM bank_questions WHERE content_hash=?", (h,)).fetchone()
+            if row is None:
+                c.execute("INSERT INTO bank_questions (question_text,image_id,option_a,option_b,option_c,option_d,correct_option,created_at,updated_at,content_hash) "
+                          "VALUES (?,?,?,?,?,?,?,'2026-01-01','2026-01-01',?)", (text, image_id, a, "2", "3", "4", correct, h))
+                c.commit()
+        finally:
+            c.close()
+
+    def import_ids(self, tid, ids, marks=1, by=None):
+        """Run the shared import service (question_library.import_into_test) like the Hybrid route does."""
+        from backend.db import get_db
+        from backend.services import question_library as qlib
+        with get_db() as conn:
+            test = conn.execute("SELECT * FROM tests WHERE id=?", (tid,)).fetchone()
+            res = qlib.import_into_test(conn, test, ids, marks, by or {})
+            conn.commit()
+        return res
 
     def bank_ids(self):
         return [r["id"] for r in self.q("SELECT id FROM bank_questions ORDER BY id")]
@@ -76,21 +94,18 @@ class V3(AppCase):
     # ------------------------------------------------------------ names and navigation
     def test_10_new_names_everywhere_old_names_gone(self):
         t, tid = self.new_test("Nav test")
-        self.bank_q(t, "Nav Q")
-        pages = ["/teacher/dashboard", "/teacher/bank/questions", "/teacher/bank/questions/new", "/teacher/studio/workspace",
-                 "/teacher/studio/library", "/teacher/studio/tests/%d/questions" % tid, "/teacher/bank/import/%d" % tid,
-                 "/teacher/tests"]
+        pages = ["/teacher/dashboard", "/teacher/studio/workspace", "/teacher/studio/library",
+                 "/teacher/studio/tests/%d/questions" % tid, "/teacher/tests"]
         for url in pages:
             r = t.get(url)
             self.assertEqual(r.status_code, 200, url)
-            # "Hybrid Question Bank" is the NEW, separate Hybrid Question Maker section (named by the Phase 3 brief); the old name is still banned
+            # "Hybrid Question Bank" is the separate Hybrid Question Maker section; the old names stay banned
             html = r.get_data(as_text=True).replace("Hybrid Question Bank", "")
-            for old in ("Question Bank", "Question Studio", "Test questions", "Saved questions"):
+            for old in ("Question Bank", "Question Studio", "Test questions", "Saved questions", "My Questions"):
                 self.assertNotIn(old, html, "%s still shows %r" % (url, old))
-        html = t.get("/teacher/bank/questions").get_data(as_text=True)
-        for new in ("My Questions", "Tests", "Image Library"):      # "Tests" = the one entry point to every test workspace
+        html = t.get("/teacher/tests").get_data(as_text=True)
+        for new in ("Tests", "Image Library"):
             self.assertIn(new, html)
-        self.assertIn("<title>My Questions", html.replace("\n", ""))
 
     def test_11_manage_questions_opens_the_selected_test_workspace(self):
         t, tid = self.new_test("Mathematics Chapter 1")
@@ -105,16 +120,14 @@ class V3(AppCase):
         self.assertIn("Selected test", html)
         self.assertIn("Class: TEN", html)
         self.assertIn("Total marks", html)
-        self.assertIn("Manage Tests", html)                           # breadcrumb
-        self.assertIn("Import from My Questions", html)
+        self.assertIn("All Tests", html)                              # breadcrumb back to the (unchanged) All Tests page
+        self.assertIn("Hybrid questions", html)
 
     def test_12_same_workspace_header_on_every_entry_point(self):
         t, tid = self.new_test("Entry points")
-        b = self.bank_ids()
-        for url in ("/teacher/studio/tests/%d/questions" % tid, "/teacher/bank/import/%d" % tid):
-            html = t.get(url).get_data(as_text=True)
-            self.assertIn('id="wsHead"', html, url)
-            self.assertIn("Entry points", html, url)
+        html = t.get("/teacher/studio/tests/%d/questions" % tid).get_data(as_text=True)
+        self.assertIn('id="wsHead"', html)
+        self.assertIn("Entry points", html)
         # the sidebar "Test Workspace" goes to a test picker, never to a page without a selected test
         html = t.get("/teacher/studio/workspace").get_data(as_text=True)
         self.assertIn("Choose a test", html)
@@ -130,12 +143,12 @@ class V3(AppCase):
 
     def test_14_access_control(self):
         t, tid = self.new_test("Locked")
-        urls = ["/teacher/studio/workspace", "/teacher/studio/tests/%d/questions" % tid, "/teacher/bank/import/%d" % tid]
+        urls = ["/teacher/studio/workspace", "/teacher/studio/tests/%d/questions" % tid, "/teacher/hybrid/bank"]
         for u in urls:
             self.assertEqual(self.app.test_client().get(u).status_code, 302, u)
             self.assertEqual(self.student().get(u).status_code, 302, u)
-        r = self.student().post("/teacher/studio/questions/1/save-to-library", data={"csrf_token": CSRF})
-        self.assertEqual(r.status_code, 302)
+        for u in ("/teacher/studio/tests/%d/marks" % tid, "/teacher/hybrid/import/%d" % tid):
+            self.assertIn(self.student().post(u, data={"csrf_token": CSRF}).status_code, (302, 401), u)
 
     # ------------------------------------------------------------ My Questions library
     def test_20_saving_to_my_questions_does_not_touch_any_test(self):
@@ -145,35 +158,14 @@ class V3(AppCase):
         self.assertEqual(self.count("SELECT COUNT(*) FROM questions"), before)
         self.assertEqual(self.count("SELECT COUNT(*) FROM questions WHERE test_id=?", tid), 0)
 
-    def test_21_duplicate_in_my_questions_is_refused(self):
-        t = self.teacher()
-        self.assertEqual(self.bank_q(t, "Dup lib", a="same").status_code, 302)
-        n = len(self.bank_ids())
-        r = self.bank_q(t, "  Dup   lib ", a="same")               # same after trimming spaces
-        self.assertEqual(r.status_code, 409)
-        self.assertIn("already exists in My Questions", r.get_data(as_text=True))
-        self.assertEqual(len(self.bank_ids()), n)
-        self.assertEqual(self.bank_q(t, "Dup lib", a="different").status_code, 302)   # different option = different question
-
-    def test_22_editing_into_an_existing_question_is_refused(self):
-        t = self.teacher()
-        self.bank_q(t, "E1"); self.bank_q(t, "E2")
-        ids = self.bank_ids()[-2:]
-        r = t.post("/teacher/bank/questions/%d/edit" % ids[1], data={"csrf_token": CSRF, "question_text": "E1", "option_a": "1",
-                   "option_b": "2", "option_c": "3", "option_d": "4", "correct_option": "A"})
-        self.assertEqual(r.status_code, 409)
-        self.assertEqual(self.q("SELECT question_text FROM bank_questions WHERE id=?", ids[1])[0][0], "E2")
-
     # ------------------------------------------------------------ import
     def test_30_import_multiple_reports_count_and_keeps_originals(self):
         t, tid = self.new_test("Import multi")
         for i in range(3):
             self.bank_q(t, "IM%d" % i, a="im%d" % i)
         ids = self.bank_ids()[-3:]
-        r = t.post("/teacher/bank/import/%d" % tid, data={"csrf_token": CSRF, "question_id": ids, "marks": "2"}, follow_redirects=True)
-        html = r.get_data(as_text=True)
-        self.assertIn("3 question(s) added to the test", html)
-        self.assertIn("Import multi", html)
+        res = self.import_ids(tid, ids, 2)
+        self.assertEqual((res["added"], res["skipped"]), (3, []))
         rows = self.q("SELECT * FROM questions WHERE test_id=? ORDER BY COALESCE(sort_order,id)", tid)
         self.assertEqual([x["question_text"] for x in rows], ["IM0", "IM1", "IM2"])
         self.assertEqual([x["source_bank_id"] for x in rows], ids)
@@ -184,10 +176,11 @@ class V3(AppCase):
         t, tid = self.new_test("Import twice")
         self.bank_q(t, "Once only", a="once")
         bid = self.bank_ids()[-1]
-        t.post("/teacher/bank/import/%d" % tid, data={"csrf_token": CSRF, "question_id": bid})
-        r = t.post("/teacher/bank/import/%d" % tid, data={"csrf_token": CSRF, "question_id": [bid, bid]}, follow_redirects=True)
+        self.assertEqual(self.import_ids(tid, [bid])["added"], 1)
+        res = self.import_ids(tid, [bid, bid])
+        self.assertEqual(res["added"], 0)
+        self.assertIn("already in this test", res["skipped"][0]["reason"])
         self.assertEqual(self.count("SELECT COUNT(*) FROM questions WHERE test_id=?", tid), 1)
-        self.assertIn("already in this test", r.get_data(as_text=True))
 
     def test_32_database_itself_refuses_a_duplicate_link(self):
         t, tid = self.new_test("DB unique")
@@ -206,17 +199,16 @@ class V3(AppCase):
         self.add_questions(t, tid, [{"text": "Same text", "a": "x", "b": "2", "c": "3", "d": "4", "correct": "A", "marks": 1}])
         self.bank_q(t, "Same text", a="x")
         bid = self.bank_ids()[-1]
-        t.post("/teacher/bank/import/%d" % tid, data={"csrf_token": CSRF, "question_id": bid})
+        res = self.import_ids(tid, [bid])
+        self.assertEqual(res["added"], 0)
         self.assertEqual(self.count("SELECT COUNT(*) FROM questions WHERE test_id=?", tid), 1)
-        html = t.get("/teacher/bank/import/%d" % tid).get_data(as_text=True)
-        self.assertIn("In this test", html)
 
     def test_34_import_nothing_selected_and_unknown_ids(self):
         t, tid = self.new_test("Import none")
-        r = t.post("/teacher/bank/import/%d" % tid, data={"csrf_token": CSRF}, follow_redirects=True)
-        self.assertIn("No questions selected", r.get_data(as_text=True))
-        r = t.post("/teacher/bank/import/%d" % tid, data={"csrf_token": CSRF, "question_id": "987654"}, follow_redirects=True)
-        self.assertIn("not found", r.get_data(as_text=True))
+        self.assertEqual(self.import_ids(tid, [])["added"], 0)
+        res = self.import_ids(tid, [987654])
+        self.assertEqual(res["added"], 0)
+        self.assertIn("not found", res["skipped"][0]["reason"])
         self.assertEqual(self.count("SELECT COUNT(*) FROM questions WHERE test_id=?", tid), 0)
 
     def test_35_import_keeps_image_relation_and_copies_are_independent(self):
@@ -225,7 +217,7 @@ class V3(AppCase):
         img = r.get_json()["images"][0]
         self.bank_q(t, "With picture", image_id=img["id"], a="pic")
         bid = self.bank_ids()[-1]
-        t.post("/teacher/bank/import/%d" % tid, data={"csrf_token": CSRF, "question_id": bid})
+        self.import_ids(tid, [bid])
         row = self.q("SELECT * FROM questions WHERE test_id=?", tid)[0]
         self.assertEqual((row["bank_image_id"], row["image_url"]), (img["id"], img["url"]))
         # editing the test copy leaves the library question untouched
@@ -234,22 +226,19 @@ class V3(AppCase):
             "option_d": "s", "correct_option": "C", "marks": "5", "image_id": img["id"]})
         self.assertEqual(self.q("SELECT question_text FROM bank_questions WHERE id=?", bid)[0][0], "With picture")
         self.assertEqual(self.q("SELECT question_text, marks FROM questions WHERE id=?", row["id"])[0][:], ("EDITED IN TEST", 5))
-        # and editing the library question leaves the test copy untouched
-        t.post("/teacher/bank/questions/%d/edit" % bid, data={"csrf_token": CSRF, "question_text": "LIB CHANGED", "option_a": "pic",
-               "option_b": "2", "option_c": "3", "option_d": "4", "correct_option": "A", "image_id": img["id"]})
-        self.assertEqual(self.q("SELECT question_text FROM questions WHERE id=?", row["id"])[0][0], "EDITED IN TEST")
 
     # ------------------------------------------------------------ published test protection
     def test_40_published_test_cannot_receive_imports(self):
+        from backend.services import question_library as qlib
         t, tid = self.published_test("Pub import", n=1)
         self.bank_q(t, "Late arrival", a="late")
         bid = self.bank_ids()[-1]
         before = self.count("SELECT COUNT(*) FROM questions WHERE test_id=?", tid)
-        r = t.post("/teacher/bank/import/%d" % tid, data={"csrf_token": CSRF, "question_id": bid}, follow_redirects=True)
-        self.assertIn("Published", r.get_data(as_text=True))
+        with self.assertRaises(qlib.PublishedTestError):
+            self.import_ids(tid, [bid])
         self.assertEqual(self.count("SELECT COUNT(*) FROM questions WHERE test_id=?", tid), before)
-        r = t.get("/teacher/bank/import/%d" % tid)                    # the import page itself is not offered
-        self.assertEqual(r.status_code, 302)
+        r = t.post("/teacher/hybrid/import/%d" % tid, json={"questions": []}, headers={"X-CSRFToken": CSRF})
+        self.assertIn(r.status_code, (400, 409))                      # the route refuses too (empty / published)
 
     def test_41_published_test_blocks_every_question_change(self):
         t, tid = self.published_test("Pub locked", n=2)
@@ -319,30 +308,23 @@ class V3(AppCase):
         self.assertEqual(t.post("/teacher/studio/tests/%d/questions/%d/move" % (tid, qid2), data={"csrf_token": CSRF, "dir": "up"}).status_code, 404)
         self.assertEqual(t.post("/teacher/studio/tests/%d/questions/%d/move" % (tid2, qid2), data={"csrf_token": CSRF, "dir": "sideways"}).status_code, 400)
 
-    def test_53_save_to_my_questions_once_and_duplicate_refused(self):
+    def test_53_service_keeps_save_to_library_duplicate_proof(self):
+        """The 'Save to My Questions' button was removed from the UI; the shared service stays safe for any caller."""
+        from backend.db import get_db
+        from backend.services import question_library as qlib
         t, tid = self.new_test("Save lib")
         self.add_questions(t, tid, [{"text": "Keep me", "a": "k1", "b": "2", "c": "3", "d": "4", "correct": "D", "marks": 3}])
         qid = self.q("SELECT id FROM questions WHERE test_id=?", tid)[0][0]
         n = len(self.bank_ids())
-        r = t.post("/teacher/studio/questions/%d/save-to-library" % qid, data={"csrf_token": CSRF}, follow_redirects=True)
-        self.assertIn("saved to My Questions", r.get_data(as_text=True))
+        with get_db() as conn:
+            state, bid = qlib.save_to_my_questions(conn, qid); conn.commit()
+        self.assertEqual(state, "saved")
+        with get_db() as conn:
+            state2, bid2 = qlib.save_to_my_questions(conn, qid); conn.commit()
+        self.assertEqual((state2, bid2), ("exists", bid))
         self.assertEqual(len(self.bank_ids()), n + 1)
-        row = self.q("SELECT * FROM bank_questions ORDER BY id DESC LIMIT 1")[0]
-        self.assertEqual((row["question_text"], row["correct_option"]), ("Keep me", "D"))
-        r = t.post("/teacher/studio/questions/%d/save-to-library" % qid, data={"csrf_token": CSRF}, follow_redirects=True)
-        self.assertIn("already exists in My Questions", r.get_data(as_text=True))
-        self.assertEqual(len(self.bank_ids()), n + 1)
-        self.assertEqual(self.count("SELECT COUNT(*) FROM questions WHERE test_id=?", tid), 1)   # the test is unchanged
-        self.assertIn("In My Questions", t.get("/teacher/studio/tests/%d/questions" % tid).get_data(as_text=True))
-
-    def test_54_save_to_my_questions_also_works_from_a_published_test(self):
-        t, tid = self.published_test("Pub save", n=1)
-        qid = self.q("SELECT id FROM questions WHERE test_id=?", tid)[0][0]
-        before = tuple(self.q("SELECT * FROM questions WHERE id=?", qid)[0])
-        n = len(self.bank_ids())
-        t.post("/teacher/studio/questions/%d/save-to-library" % qid, data={"csrf_token": CSRF})
-        self.assertEqual(len(self.bank_ids()), n + 1)
-        self.assertEqual(tuple(self.q("SELECT * FROM questions WHERE id=?", qid)[0]), before)   # read-only on the test
+        self.assertEqual(self.count("SELECT COUNT(*) FROM questions WHERE test_id=?", tid), 1)
+        self.assertEqual(t.post("/teacher/studio/questions/%d/save-to-library" % qid, data={"csrf_token": CSRF}).status_code, 404)   # route removed
 
     def test_55_preview_and_totals_in_workspace(self):
         t, tid = self.new_test("Totals")

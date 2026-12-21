@@ -395,3 +395,13 @@ def test_leaderboard(test_id):
 @student_login_required
 def go_to_chat():
     return redirect(url_for("chat_home"))
+
+
+@app.route("/ai/fullscreen")
+@student_login_required
+def ai_fullscreen():
+    """Full-screen AI Assistant. It is the SAME widget (static/js/ai-widget.js) in full-screen mode: the conversation,
+    messages, chosen AI and history come from the existing /api/v1/ai endpoints (nothing new is created here).
+    ?c=<conversation id>&m=<ai>&back=<path> only hand the current state over (validated again by the API,
+    which checks that the conversation belongs to the logged-in student)."""
+    return render_template("student/ai_fullscreen.html")

@@ -34,11 +34,19 @@ def _read_rules(form):
     }
 
 
+def _workspace(test_id, anchor=""):
+    """The ONE working page of a test (Question Workspace). Sections are reached with an #anchor."""
+    return url_for("studio.test_questions", test_id=test_id) + (("#" + anchor) if anchor else "")
+
+
 @app.route("/teacher/tests/<int:test_id>/settings", methods=["GET", "POST"])
 @teacher_login_required
 def test_settings(test_id):
     """Duration, late rule, grace, negative marking and result release - editable only while a draft.
-    (A published test must be unpublished first; running attempts keep the rules they started with.)"""
+    (A published test must be unpublished first; running attempts keep the rules they started with.)
+
+    The form itself lives in the Question Workspace ("Settings" section). GET only redirects there, so
+    old links and bookmarks keep working; POST saves and returns to the Review & Publish section."""
     with get_db() as conn:
         test = conn.execute("SELECT * FROM tests WHERE id=?", (test_id,)).fetchone()
         if test is None:
@@ -46,7 +54,7 @@ def test_settings(test_id):
         if request.method == "POST":
             if not publish_service.is_editable(test):
                 flash("This test is published. Unpublish it first, make your changes, then publish again.", "error")
-                return redirect(url_for("test_review", test_id=test_id))
+                return redirect(_workspace(test_id, "review"))
             rules = _read_rules(request.form)
             try:
                 duration = int(request.form.get("duration_minutes", test["duration_minutes"]))
@@ -54,7 +62,7 @@ def test_settings(test_id):
                 duration = 0
             if not 1 <= duration <= 600:
                 flash("Duration must be between 1 and 600 minutes.", "error")
-                return redirect(url_for("test_settings", test_id=test_id))
+                return redirect(_workspace(test_id, "settings"))
             conn.execute(
                 """UPDATE tests SET duration_minutes=?, late_policy=?, grace_seconds=?, negative_marks=?,
                    result_release=? WHERE id=?""",
@@ -62,9 +70,9 @@ def test_settings(test_id):
                  rules["result_release"], test_id))
             conn.commit()
             log_activity("teacher", "test_settings", f"id={test_id} {rules} duration={duration}")
-            flash("Test rules saved.", "success")
-            return redirect(url_for("test_review", test_id=test_id))
-    return render_template("teacher/test_settings.html", test=test)
+            flash("Test settings saved.", "success")
+            return redirect(_workspace(test_id, "review"))
+    return redirect(_workspace(test_id, "settings"))
 
 
 @app.route("/teacher/tests")
@@ -115,9 +123,9 @@ def create_test():
             test_id = cur.lastrowid
             conn.commit()
         log_activity("teacher", "create_test", f"id={test_id} status=draft")
-        flash("Draft test created. Add your questions, then review and publish it. Students are not notified yet.",
+        flash("Draft created. Add your questions below, then review and publish. Students are not notified yet.",
               "success")
-        return redirect(url_for("add_questions", test_id=test_id))
+        return redirect(_workspace(test_id))
     return render_template("teacher/create_test.html")
 
 
@@ -137,12 +145,12 @@ def delete_question(question_id, test_id):
             abort(404)
         if not publish_service.is_editable(test):
             flash("This test is published. Unpublish it before deleting questions.", "error")
-            return redirect(url_for("add_questions", test_id=test_id))
+            return redirect(_workspace(test_id, "questions"))
         # scoped to the test: a question id from another test can never be removed through this URL
         conn.execute("DELETE FROM questions WHERE id=? AND test_id=?", (question_id, test_id))
         conn.commit()
     flash("Question deleted.", "success")
-    return redirect(url_for("add_questions", test_id=test_id))
+    return redirect(_workspace(test_id, "questions"))
 
 
 @app.route("/teacher/tests/<int:test_id>/toggle", methods=["POST"])
@@ -164,16 +172,12 @@ def toggle_test(test_id):
 @app.route("/teacher/tests/<int:test_id>/review")
 @teacher_login_required
 def test_review(test_id):
-    """Step 3: everything the teacher should check before publishing."""
+    """Old address of the review page. Review & Publish is a section of the Question Workspace now;
+    this keeps every old link, redirect and bookmark working."""
     with get_db() as conn:
-        test = conn.execute("SELECT * FROM tests WHERE id=?", (test_id,)).fetchone()
-        if test is None:
+        if conn.execute("SELECT 1 FROM tests WHERE id=?", (test_id,)).fetchone() is None:
             abort(404)
-        questions = conn.execute("SELECT * FROM questions WHERE test_id=? ORDER BY COALESCE(sort_order, id), id", (test_id,)).fetchall()
-        issues = publish_service.problems(conn, test)
-        total = publish_service.total_marks(conn, test_id)
-    return render_template("teacher/test_review.html", test=test, questions=questions, issues=issues,
-                           total_marks=total, editable=publish_service.is_editable(test))
+    return redirect(_workspace(test_id, "review"))
 
 
 @app.route("/teacher/tests/<int:test_id>/publish", methods=["POST"])
@@ -192,7 +196,7 @@ def publish_test(test_id):
     if state == "invalid":
         for msg in detail:
             flash(msg, "error")
-        return redirect(url_for("test_review", test_id=test_id))
+        return redirect(_workspace(test_id, "review"))
     if state == "already":
         flash("This test is already published.", "success")
         return redirect(url_for("manage_tests"))
@@ -215,7 +219,7 @@ def unpublish_test(test_id):
     log_activity("teacher", "unpublish_test", f"id={test_id}")
     flash("Test moved back to draft. Students can no longer see it; no one was notified." if changed else
           "This test is already a draft.", "success")
-    return redirect(url_for("test_review", test_id=test_id))
+    return redirect(_workspace(test_id, "review"))
 
 
 @app.route("/teacher/tests/<int:test_id>/notify", methods=["POST"])

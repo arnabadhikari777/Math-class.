@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}AI Assistant{% endblock %}
+{% block content %}
+{# The page itself is empty on purpose: static/js/ai-widget.js builds the same AI Assistant panel and, because
+   window.AIW_FULLSCREEN is set, fills the whole screen with it and opens it straight away. #}
+<noscript><div class="card"><p>The AI Assistant needs JavaScript. <a href="{{ url_for('student_dashboard') }}">Back to dashboard</a></p></div></noscript>
+<script nonce="{{ csp_nonce() }}">
+(function () {
+  window.AIW_FULLSCREEN = true;
+  // Hand over the conversation id / AI choice given in the URL (same tab: sessionStorage already has them).
+  try {
+    var q = new URLSearchParams(window.location.search);
+    var c = q.get("c"), m = q.get("m");
+    if (c && /^\d+$/.test(c)) sessionStorage.setItem("aiw_conv", c);
+    if (m && /^[a-z0-9_-]{1,30}$/i.test(m)) sessionStorage.setItem("aiw_ai", m);
+  } catch (e) {}
+})();
+</script>
+{% endblock %}

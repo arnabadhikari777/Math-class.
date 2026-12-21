@@ -6,12 +6,14 @@ URL prefix: /teacher/studio
     /tests/<id>/questions           THE Test Workspace of one test (create / import / edit / reorder / preview)
     /tests/<id>/questions/<q>/edit  edit one question of that test (draft only)
     /tests/<id>/questions/<q>/move  move a question up / down (draft only)
-    /questions/<id>/save-to-library copy a test question into My Questions (duplicate-proof)
+    /tests/<id>/questions/<q>/marks set the marks of one question (draft only)
+    /tests/<id>/marks               set the same marks for every question (draft only)
     /questions/<id>/image           set / remove the picture of a test question (draft only)
     /library                        Image Library (categories, upload, delete)
     /api/images, /api/upload        JSON API of the image picker
 
-Old URLs keep working: /teacher/tests/<id>/questions and /teacher/bank/... redirect or render here.
+The Question Workspace is ONE page with sections (Questions, Add manually, Hybrid questions, Settings,
+Review & Publish). Old URLs keep working: /teacher/tests/<id>/questions, /review and /settings redirect here.
 Database tables are the same as before (bank_categories, bank_images, questions.image_url / bank_image_id),
 so every existing image and question is untouched.
 """
@@ -331,20 +333,17 @@ def workspace_home():
 @bp.route("/tests/<int:test_id>/questions")
 @teacher_only
 def test_questions(test_id):
+    """THE working page of one test: questions, manual add, Hybrid picker, settings, review and publish."""
+    from backend.routes.teacher.hybrid import picker_context
     with get_db() as conn:
         test = _get_test(conn, test_id)
         questions = qlib.ordered_questions(conn, test_id)
         total_marks = sum((q["marks"] or 0) for q in questions)
-        hashes = {q["id"]: qlib.test_question_hash(q) for q in questions}
-        saved = set()
-        if hashes:
-            marks = ",".join("?" * len(set(hashes.values())))
-            saved = {r[0] for r in conn.execute(
-                "SELECT content_hash FROM bank_questions WHERE content_hash IN (%s)" % marks, tuple(set(hashes.values())))}
-    in_library = {qid for qid, h in hashes.items() if h in saved}
+        issues = publish_service.problems(conn, test)
+        hybrid = picker_context(conn)
     return render_template("teacher/studio/studio_questions.html", test=test, questions=questions,
                            total_marks=total_marks, editable=publish_service.is_editable(test),
-                           in_library=in_library, problem=store.config_problem(),
+                           issues=issues, hybrid=hybrid, problem=store.config_problem(),
                            max_files=MAX_FILES_PER_UPLOAD, max_mb=store.max_bytes() // (1024 * 1024))
 
 
@@ -376,8 +375,8 @@ def _validate_item(conn, item, n):
 @bp.route("/tests/<int:test_id>/questions/save", methods=["POST"])
 @teacher_only
 def test_questions_save(test_id):
-    """সব প্রশ্ন একসাথে যাচাই; একটিও ভুল থাকলে কিছুই সেভ হয় না (ডেটা হারায় না, ফর্ম খোলা থাকে)।
-    এই প্রশ্নগুলো সরাসরি এই Test-এ যায় (My Questions-এ নয়)।"""
+    """All questions are validated together; if one is wrong nothing is saved (the form stays open, nothing is lost).
+    The questions go straight into this test."""
     payload = request.get_json(silent=True) or {}
     items = payload.get("questions")
     if not isinstance(items, list) or not items:
@@ -408,15 +407,14 @@ def test_questions_save(test_id):
                  c["correct"], c["marks"], c["image_url"], c["image_id"], order))
             order += 1
         conn.commit()
-    flash("%d question(s) added to the test \"%s\" (not to My Questions; click \"Save to My Questions\" next to a question to keep it)."
-          % (len(clean), trow["title"]), "success")
+    flash("%d question(s) added to the test \"%s\"." % (len(clean), trow["title"]), "success")
     return jsonify({"ok": True, "added": len(clean)})
 
 
 @bp.route("/tests/<int:test_id>/questions/<int:qid>/edit", methods=["GET", "POST"])
 @teacher_only
 def question_edit(test_id, qid):
-    """Edit ONE question of this test (a copy: the My Questions original is never touched)."""
+    """Edit ONE question of this test (draft only)."""
     with get_db() as conn:
         test = _get_test(conn, test_id)
         q = conn.execute("SELECT * FROM questions WHERE id=? AND test_id=?", (qid, test_id)).fetchone()
@@ -445,7 +443,7 @@ def question_edit(test_id, qid):
                 (clean["text"], clean["opts"]["a"], clean["opts"]["b"], clean["opts"]["c"], clean["opts"]["d"],
                  clean["correct"], clean["marks"], clean["image_url"], clean["image_id"], qid, test_id))
             conn.commit()
-            flash("Question updated. (The original in My Questions is unchanged.)", "success")
+            flash("Question updated.", "success")
             return redirect(url_for("studio.test_questions", test_id=test_id))
     return render_template("teacher/studio/studio_question_edit.html", test=test, q=q, image_url=q["image_url"],
                            problem=store.config_problem(), max_files=MAX_FILES_PER_UPLOAD,
@@ -477,30 +475,42 @@ def question_move(test_id, qid):
     return redirect(url_for("studio.test_questions", test_id=test_id) + "#q%d" % qid)
 
 
-@bp.route("/questions/<int:qid>/save-to-library", methods=["POST"])
+def _clamp_marks(raw):
+    return max(1, min(100, _int(raw, 1) or 1))
+
+
+@bp.route("/tests/<int:test_id>/questions/<int:qid>/marks", methods=["POST"])
 @teacher_only
-def question_save_to_library(qid):
-    """Test question -> My Questions (a separate copy). Saving the same question twice is refused."""
+def question_marks(test_id, qid):
+    """Change the marks of ONE question of a draft test (inline box in the Questions list)."""
     with get_db() as conn:
-        q = conn.execute("SELECT test_id FROM questions WHERE id=?", (qid,)).fetchone()
-        if q is None:
+        test = _get_test(conn, test_id)
+        if not publish_service.is_editable(test):
+            flash(qlib.PUBLISHED_MESSAGE, "error")
+        elif conn.execute("SELECT 1 FROM questions WHERE id=? AND test_id=?", (qid, test_id)).fetchone() is None:
             abort(404)
-        conn.execute("BEGIN IMMEDIATE")
-        try:
-            state, bank_id = qlib.save_to_my_questions(conn, qid)
+        else:
+            conn.execute("UPDATE questions SET marks=? WHERE id=? AND test_id=?",
+                         (_clamp_marks(request.form.get("marks")), qid, test_id))
             conn.commit()
-        except Exception:
-            conn.rollback()
-            raise
-    if state == "saved":
-        flash("The question was saved to My Questions (question #%d). The test question is unchanged." % bank_id, "success")
-    elif state == "exists":
-        flash("This question already exists in My Questions (question #%d), so it was not saved again." % bank_id, "error")
-    elif state == "no_image":
-        flash("The image of this image-only question is not in the Image Library, so it could not be saved to My Questions.", "error")
-    else:
-        flash("Question not found.", "error")
-    return redirect(url_for("studio.test_questions", test_id=q["test_id"]) + "#q%d" % qid)
+            flash("Marks updated.", "success")
+    return redirect(url_for("studio.test_questions", test_id=test_id) + "#q%d" % qid)
+
+
+@bp.route("/tests/<int:test_id>/marks", methods=["POST"])
+@teacher_only
+def marks_all(test_id):
+    """Give EVERY question of a draft test the same marks (quick way to fix marks after an import)."""
+    with get_db() as conn:
+        test = _get_test(conn, test_id)
+        if not publish_service.is_editable(test):
+            flash(qlib.PUBLISHED_MESSAGE, "error")
+        else:
+            n = conn.execute("UPDATE questions SET marks=? WHERE test_id=?",
+                             (_clamp_marks(request.form.get("marks")), test_id)).rowcount
+            conn.commit()
+            flash("Marks updated for %d question(s)." % n, "success")
+    return redirect(url_for("studio.test_questions", test_id=test_id) + "#questions")
 
 
 @bp.route("/questions/<int:qid>/image", methods=["POST"])

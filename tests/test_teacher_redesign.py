@@ -18,21 +18,22 @@ class Redesign(AppCase):
     def test_01_sidebar_has_one_tests_and_questions_group_with_every_destination(self):
         html = self.teacher().get("/teacher/dashboard").get_data(as_text=True)
         self.assertIn("Tests &amp; Questions", html)
-        for href in ("/teacher/tests", "/teacher/bank/questions", "/teacher/studio/library", "/teacher/hybrid/bank", "/teacher/hybrid/launch"):
+        for href in ("/teacher/tests", "/teacher/studio/library", "/teacher/hybrid/bank", "/teacher/hybrid/launch"):
             self.assertIn('href="%s"' % href, html, href)
+        self.assertNotIn("/teacher/bank/questions", html)                           # My Questions was removed
         group = html.split("Tests &amp; Questions</div>")[1].split("Communication")[0]
         self.assertNotIn("/teacher/studio/workspace", group)                          # the duplicate "Test Workspace" entry is gone
 
-    def test_02_bottom_bar_marks_tests_and_questions(self):
+    def test_02_bottom_bar_marks_tests_and_images(self):
         t = self.teacher()
         tests = t.get("/teacher/tests").get_data(as_text=True)
         self.assertRegex(tests, r'<a href="/teacher/tests" class="active"')
-        qs = t.get("/teacher/bank/questions").get_data(as_text=True)
-        self.assertRegex(qs, r'<a href="/teacher/bank/questions" class="active"')
+        imgs = t.get("/teacher/studio/library").get_data(as_text=True)
+        self.assertRegex(imgs, r'<a href="/teacher/studio/library" class="active"')
 
-    def test_03_three_section_switcher_on_the_three_list_pages(self):
+    def test_03_section_switcher_on_the_list_pages(self):
         t = self.teacher()
-        for url, current in (("/teacher/tests", "Tests"), ("/teacher/bank/questions", "My Questions"), ("/teacher/studio/library", "Image Library")):
+        for url, current in (("/teacher/tests", "Tests"), ("/teacher/studio/library", "Image Library")):
             html = t.get(url).get_data(as_text=True)
             self.assertEqual(len(re.findall(r'class="tq-seg"', html)), 1, url)
             self.assertRegex(html, r'class="active" aria-current="page"><i[^>]*></i><span>%s</span>' % re.escape(current), url)
@@ -60,15 +61,18 @@ class Redesign(AppCase):
     def test_11_steps_follow_the_page_and_link_to_the_real_pages(self):
         t, tid = self.new_test("Steps test")
         self.add_questions(t, tid, [q_item("Q1")])
-        for url, label in (("/teacher/studio/tests/%d/questions" % tid, "Questions"), ("/teacher/tests/%d/settings" % tid, "Rules"),
-                           ("/teacher/tests/%d/review" % tid, "Review")):
-            html = t.get(url).get_data(as_text=True)
-            cur = re.search(r'<li class="current"[^>]*>(.*?)</li>', html, re.S)
-            self.assertIsNotNone(cur, url)
-            self.assertIn(label, re.sub(r"<[^>]+>", " ", cur.group(1)), url)
         html = t.get("/teacher/studio/tests/%d/questions" % tid).get_data(as_text=True)
-        self.assertIn('href="/teacher/tests/%d/settings"' % tid, html)
-        self.assertIn('href="/teacher/tests/%d/review"' % tid, html)
+        cur = re.search(r'<li class="current"[^>]*>(.*?)</li>', html, re.S)
+        self.assertIsNotNone(cur)
+        self.assertIn("Questions", re.sub(r"<[^>]+>", " ", cur.group(1)))
+        steps = html.split('class="tq-steps"')[1].split("</ol>")[0]
+        self.assertEqual(len(re.findall(r"<li ", steps)), 3)                              # Details, Questions, Review & Publish
+        self.assertIn('href="/teacher/studio/tests/%d/questions#review"' % tid, html)
+        # old step pages redirect into the single workspace page
+        for old, anchor in (("settings", "#settings"), ("review", "#review")):
+            r = t.get("/teacher/tests/%d/%s" % (tid, old))
+            self.assertEqual(r.status_code, 302)
+            self.assertTrue(r.headers["Location"].endswith("/teacher/studio/tests/%d/questions%s" % (tid, anchor)))
 
     def test_12_published_test_is_locked_and_has_no_steps_or_edit_entry_points(self):
         t, tid = self.published_test("Locked one", n=1)
@@ -84,19 +88,20 @@ class Redesign(AppCase):
 
     def test_13_rules_form_is_disabled_for_published_tests_and_server_still_refuses(self):
         t, tid = self.published_test("Rules locked", n=1)
-        html = t.get("/teacher/tests/%d/settings" % tid).get_data(as_text=True)
-        self.assertIn("<fieldset disabled", html)
+        html = t.get("/teacher/studio/tests/%d/questions" % tid).get_data(as_text=True)
+        self.assertNotIn('data-panel="settings"', html)                              # published: the settings section is not offered
         before = self.q("SELECT duration_minutes FROM tests WHERE id=?", tid)[0]["duration_minutes"]
         self.post(t, "/teacher/tests/%d/settings" % tid, {"duration_minutes": "99", "late_policy": "reject", "grace_seconds": "0", "negative_marks": "0", "result_release": "manual"})
         self.assertEqual(self.q("SELECT duration_minutes FROM tests WHERE id=?", tid)[0]["duration_minutes"], before)
 
     def test_14_review_lists_issues_and_blocks_publish_until_fixed(self):
         t, tid = self.new_test("Empty review")
-        html = t.get("/teacher/tests/%d/review" % tid).get_data(as_text=True)
+        url = "/teacher/studio/tests/%d/questions" % tid
+        html = t.get(url).get_data(as_text=True)
         self.assertIn("Fix these before publishing", html)
         self.assertRegex(html, r'<button class="btn btn-primary" type="submit" disabled>')
         self.add_questions(t, tid, [q_item("Ready")])
-        html = t.get("/teacher/tests/%d/review" % tid).get_data(as_text=True)
+        html = t.get(url).get_data(as_text=True)
         self.assertIn("Ready to publish", html)
         self.assertNotRegex(html, r'type="submit" disabled>\s*<i[^>]*></i> Publish Test')
         self.assertIn("Negative marking", html)
@@ -132,8 +137,10 @@ class Redesign(AppCase):
         t, tid = self.new_test("Tabs test")
         html = t.get("/teacher/studio/tests/%d/questions" % tid).get_data(as_text=True)
         self.assertIn('data-default="add"', html)                              # empty draft -> Add Questions first
-        for hook in ('data-tq-tab="questions"', 'data-tq-tab="add"', 'id="blocks"', 'id="saveBtn"', 'id="addBtn"', "Import from My Questions"):
+        for hook in ('data-tq-tab="questions"', 'data-tq-tab="add"', 'data-tq-tab="hybrid"', 'data-tq-tab="settings"', 'data-tq-tab="review"',
+                     'id="blocks"', 'id="saveBtn"', 'id="addBtn"', 'data-panel="hybrid"', 'data-panel="settings"', 'data-panel="review"'):
             self.assertIn(hook, html, hook)
+        self.assertNotIn("Import from My Questions", html)
         self.add_questions(t, tid, [q_item("One")])
         html = t.get("/teacher/studio/tests/%d/questions" % tid).get_data(as_text=True)
         self.assertIn('data-default="questions"', html)
@@ -145,54 +152,31 @@ class Redesign(AppCase):
         html = t.get("/teacher/studio/tests/%d/questions" % tid).get_data(as_text=True)
         self.assertIn("1. First", html)
         self.assertIn("2. Second", html)
-        for text in ("Edit", "Move question 1 down", "Add Image", "Save to My Questions", "Delete Question"):
+        for text in ("Edit", "Move question 1 down", "Add Image", "Set marks", "Delete Question"):
             self.assertIn(text, html, text)
+        self.assertNotIn("Save to My Questions", html)
         self.assertEqual(len(re.findall(r'name="dir" value="up"', html)), 2)
         self.assertRegex(html, r'aria-label="Move question 1 up"[^>]*disabled')      # first cannot move up
 
-    def test_32_import_page_keeps_header_tabs_and_rules(self):
+    def test_32_old_import_page_is_gone_and_hybrid_picker_is_embedded(self):
         t, tid = self.new_test("Import page")
-        self.bank_q(t, "Bank one")
-        html = t.get("/teacher/bank/import/%d" % tid).get_data(as_text=True)
+        self.assertEqual(t.get("/teacher/bank/import/%d" % tid).status_code, 404)
+        html = t.get("/teacher/studio/tests/%d/questions" % tid).get_data(as_text=True)
         self.assertIn('id="wsHead"', html)
-        self.assertIn("Back to Test Workspace", html)
-        self.assertIn('name="question_id"', html)
-        # nothing is added automatically
+        self.assertIn('data-panel="hybrid"', html)                                  # the picker lives inside the draft workspace
         self.assertEqual(len(self.q("SELECT id FROM questions WHERE test_id=?", tid)), 0)
 
     # ---------------------------------------------------------------- My Questions
-    def test_40_my_questions_selection_bar_posts_to_the_existing_import_route(self):
-        t, tid = self.new_test("Target draft")
-        self.bank_q(t, "Pick me")
-        html = t.get("/teacher/bank/questions").get_data(as_text=True)
-        self.assertIn('data-action-template="/teacher/bank/import/0"', html)
-        self.assertIn('<option value="%d">Target draft' % tid, html)
-        self.assertIn('name="question_id"', html)
-        qid = self.q("SELECT id FROM bank_questions ORDER BY id DESC LIMIT 1")[0]["id"]
-        # exactly what the page's script submits
-        r = self.post(t, "/teacher/bank/import/%d" % tid, {"question_id": str(qid), "marks": "2"})
-        self.assertIn(r.status_code, (200, 302))
-        self.assertEqual(len(self.q("SELECT id FROM questions WHERE test_id=?", tid)), 1)
+
 
     def test_41_published_tests_are_not_offered_as_import_targets(self):
         t, tid = self.published_test("Pub target", n=1)
         self.bank_q(t, "Any")
         self.assertNotIn('<option value="%d">Pub target' % tid, t.get("/teacher/bank/questions").get_data(as_text=True))
 
-    def test_42_delete_buttons_point_at_separate_confirm_forms(self):
-        t = self.teacher()
-        self.bank_q(t, "Delete me")
-        html = t.get("/teacher/bank/questions").get_data(as_text=True)
-        qid = self.q("SELECT id FROM bank_questions ORDER BY id DESC LIMIT 1")[0]["id"]
-        self.assertIn('form="delQ%d"' % qid, html)
-        self.assertIn('id="delQ%d" method="POST" action="/teacher/bank/questions/%d/delete" data-confirm=' % (qid, qid), html)
 
-    def test_43_question_form_uses_the_shared_image_picker(self):
-        html = self.teacher().get("/teacher/bank/questions/new").get_data(as_text=True)
-        self.assertIn('id="openPicker"', html)
-        self.assertIn("ImagePicker", html)
-        self.assertIn('name="save_and_new"', html)
-        self.assertRegex(html, r"Max \d+ MB each")
+
+
 
     # ---------------------------------------------------------------- image library
     def test_50_library_has_upload_filters_lightbox_and_category_form(self):

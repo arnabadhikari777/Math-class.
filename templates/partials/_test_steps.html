@@ -1,13 +1,12 @@
-{# Progress through ONE test's setup: Details -> Questions -> Rules -> Review & publish.
-   Needs: step (1-4). Optional: test (omit it while the test is still being created). Draft tests only:
-   a published test is locked, so a "to do" list would be misleading there. #}
+{# Progress through ONE test's setup: Details -> Questions -> Review & publish (two working pages).
+   Needs: step (1-3). Optional: test (omit while the test is still being created). Draft tests only. #}
 {% set _s = step|default(2) %}
 {% if not test or (test.status or 'draft') == 'draft' %}
-{% set _names = ['Details', 'Questions', 'Rules', 'Review'] %}
+{% set _names = ['Details', 'Questions', 'Review & Publish'] %}
 <ol class="tq-steps" aria-label="Test setup progress">
-  {% for n in [1, 2, 3, 4] %}
+  {% for n in [1, 2, 3] %}
   {% set _cls = 'current' if n == _s else ('done' if n < _s else ('off' if not test else '')) %}
-  {% set _href = none if (not test or n == 1) else (url_for('studio.test_questions', test_id=test.id) if n == 2 else (url_for('test_settings', test_id=test.id) if n == 3 else url_for('test_review', test_id=test.id))) %}
+  {% set _href = none if (not test or n == 1) else (url_for('studio.test_questions', test_id=test.id) + ('#questions' if n == 2 else '#review')) %}
   <li class="{{ _cls }}"{% if n == _s %} aria-current="step"{% endif %}>
     {% if _href and n != _s %}<a class="st" href="{{ _href }}">{% else %}<span class="st">{% endif %}
       <span class="dot">{% if n < _s %}<i class="fa-solid fa-check" aria-hidden="true"></i>{% else %}{{ n }}{% endif %}</span>

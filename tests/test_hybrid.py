@@ -270,10 +270,90 @@ class HybridTests(unittest.TestCase):
         j = self.imp(t, self.draft, [Q("Marks out of range?", "A")], marks=5000).get_json()
         self.assertEqual(self.q("SELECT marks FROM questions WHERE question_text='Marks out of range?'")[0]["marks"], 1)
 
-    def test_13_existing_my_questions_and_workspace_still_work(self):
+    def test_13_workspace_pages_work_and_my_questions_screens_are_gone(self):
         t = self.teacher()
-        for url in ("/teacher/bank/questions", "/teacher/bank/questions/new", "/teacher/dashboard"):
+        for url in ("/teacher/hybrid/bank", "/teacher/studio/workspace", "/teacher/studio/library", "/teacher/dashboard"):
             self.assertEqual(t.get(url).status_code, 200, url)
+        for url in ("/teacher/bank/questions", "/teacher/bank/questions/new"):
+            self.assertEqual(t.get(url).status_code, 404, url)
+
+    # ---- Teacher-first workflow: the picker is embedded in the draft workspace -----------------------------------------------------
+    def test_90_workspace_embeds_the_picker_fixed_to_this_draft(self):
+        t = self.teacher()
+        html = t.get("/teacher/studio/tests/%d/questions" % self.draft).get_data(as_text=True)
+        self.assertIn('data-panel="hybrid"', html)
+        for needle in ('id="hqg-q"', 'id="hqg-class"', 'id="hqg-subject"', 'id="hqg-chapter"', 'id="hqg-add"', 'id="hybridScripts"',
+                       '<select id="hqg-test" aria-label="Test" hidden><option value="%d" selected>' % self.draft):
+            self.assertIn(needle, html, needle)
+        self.assertNotIn('<script src="/static/js/hybrid_generated.js"', html)          # lazy: only loaded when the section is opened
+        self.assertIn('data-import-url="/teacher/hybrid/import/0"', html)
+        # the draft test selector of the standalone bank page is not offered inside the workspace
+        self.assertNotIn("Choose a draft test", html)
+        # the standalone bank page keeps working and still lets the teacher pick the draft
+        bank = t.get("/teacher/hybrid/bank").get_data(as_text=True)
+        self.assertIn("Choose a draft test", bank)
+        self.assertIn('<script src="/static/js/hybrid_generated.js"', bank)
+
+    def test_91_published_workspace_has_no_import_sections_and_import_is_refused(self):
+        t = self.teacher()
+        html = t.get("/teacher/studio/tests/%d/questions" % self.pub).get_data(as_text=True)
+        for gone in ('data-panel="hybrid"', 'data-panel="add"', 'data-panel="settings"'):
+            self.assertNotIn(gone, html)
+        self.assertIn('data-panel="review"', html)
+        r = self.imp(t, self.pub, [Q("Locked import")])
+        self.assertEqual(r.status_code, 409)
+
+    def test_92_import_into_current_draft_is_duplicate_safe_and_keeps_marks_and_answer(self):
+        t = self.teacher()
+        qs = [Q("Dup check 1", "C"), Q("Dup check 2", "D")]
+        j = self.imp(t, self.draft, qs, marks=3).get_json()
+        self.assertEqual((j["added"], j["skipped"], j["rejected"]), (2, 0, 0), j)
+        j = self.imp(t, self.draft, qs + [Q("Dup check 3", "A")], marks=3).get_json()
+        self.assertEqual((j["added"], j["skipped"]), (1, 2), j)                         # the same two are never added twice
+        rows = self.q("SELECT question_text, correct_option, marks FROM questions WHERE test_id=? AND question_text LIKE 'Dup check%' ORDER BY id", self.draft)
+        self.assertEqual([(r["question_text"], r["correct_option"], r["marks"]) for r in rows],
+                         [("Dup check 1", "C", 3), ("Dup check 2", "D", 3), ("Dup check 3", "A", 3)])
+        html = t.get("/teacher/studio/tests/%d/questions" % self.draft).get_data(as_text=True)
+        self.assertIn("Dup check 2", html)                                              # visible in the Questions list of the same page
+
+    def test_93_marks_can_be_changed_one_by_one_or_for_all(self):
+        t = self.teacher()
+        self.imp(t, self.draft, [Q("Marks A"), Q("Marks B")], marks=1)
+        ids = [r["id"] for r in self.q("SELECT id FROM questions WHERE test_id=? AND question_text LIKE 'Marks %' ORDER BY id", self.draft)]
+        r = t.post("/teacher/studio/tests/%d/questions/%d/marks" % (self.draft, ids[0]), data={"marks": "7", "csrf_token": CSRF})
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(self.q("SELECT marks FROM questions WHERE id=?", ids[0])[0]["marks"], 7)
+        t.post("/teacher/studio/tests/%d/marks" % self.draft, data={"marks": "2", "csrf_token": CSRF})
+        self.assertEqual({r["marks"] for r in self.q("SELECT marks FROM questions WHERE test_id=?", self.draft)}, {2})
+        # a published test refuses both (and a question id of another test is never touched)
+        pq = self.q("SELECT id, marks FROM questions WHERE test_id=?", self.pub)
+        t.post("/teacher/studio/tests/%d/marks" % self.pub, data={"marks": "9", "csrf_token": CSRF})
+        self.assertEqual([r["marks"] for r in self.q("SELECT marks FROM questions WHERE test_id=?", self.pub)], [r["marks"] for r in pq])
+        r = t.post("/teacher/studio/tests/%d/questions/%d/marks" % (self.draft, 999999), data={"marks": "5", "csrf_token": CSRF})
+        self.assertEqual(r.status_code, 404)
+
+    def test_94_settings_are_saved_from_the_workspace_and_return_to_review(self):
+        t = self.teacher()
+        r = t.post("/teacher/tests/%d/settings" % self.draft, data={"duration_minutes": "45", "late_policy": "reject", "grace_seconds": "10",
+                                                                    "negative_marks": "0.5", "result_release": "manual", "csrf_token": CSRF})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r.headers["Location"].endswith("/teacher/studio/tests/%d/questions#review" % self.draft))
+        row = self.q("SELECT duration_minutes, late_policy, negative_marks, result_release FROM tests WHERE id=?", self.draft)[0]
+        self.assertEqual((row["duration_minutes"], row["late_policy"], row["negative_marks"], row["result_release"]), (45, "reject", 0.5, "manual"))
+        r = t.post("/teacher/tests/%d/settings" % self.draft, data={"duration_minutes": "0", "csrf_token": CSRF})
+        self.assertEqual(self.q("SELECT duration_minutes FROM tests WHERE id=?", self.draft)[0]["duration_minutes"], 45)   # invalid value refused
+
+    def test_95_removed_my_questions_screens_and_old_pages_redirect(self):
+        t = self.teacher()
+        for url in ("/teacher/bank/questions", "/teacher/bank/import/%d" % self.draft):
+            self.assertEqual(t.get(url).status_code, 404, url)
+        for old, anchor in (("review", "#review"), ("settings", "#settings")):
+            r = t.get("/teacher/tests/%d/%s" % (self.draft, old))
+            self.assertEqual(r.status_code, 302)
+            self.assertTrue(r.headers["Location"].endswith("/teacher/studio/tests/%d/questions%s" % (self.draft, anchor)))
+        # the All Tests page is the untouched workspace home
+        html = t.get("/teacher/tests").get_data(as_text=True)
+        self.assertIn("Choose a test to manage", html)
 
     # ---- AI-generated questions (Hybrid Question Maker "generated-questions") ---------------------------------------------------
     def test_14_bank_page_has_the_ai_generated_tab_with_every_filter(self):

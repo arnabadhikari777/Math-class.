@@ -768,3 +768,37 @@ body.aiw-open { padding-bottom: var(--aiw-pad, 0); }
 .aiw-rowbtn .aiw-svg { width: 17px; height: 17px; }
 .aiw-fab .aiw-svg { width: 26px; height: 26px; }
 .aiw-form textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- full-screen page (/ai/fullscreen): the very same panel, filling the screen ---------- */
+.aiw-panel.fs {
+    inset: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    animation: none;
+}
+.aiw-panel.fs .aiw-log,
+.aiw-panel.fs .aiw-hist { padding-left: max(1rem, calc((100% - 860px) / 2)); padding-right: max(1rem, calc((100% - 860px) / 2)); }
+.aiw-panel.fs .aiw-head { padding-left: max(1rem, calc((100% - 900px) / 2)); padding-right: max(1rem, calc((100% - 900px) / 2)); }
+html.aiw-fs-on body { overflow: hidden; }
+html.aiw-fs-on .aiw-fab { display: none; }
+html.aiw-fs-on .bottom-nav, html.aiw-fs-on .topbar { display: none; }
+@media (max-width: 600px) { .aiw-panel.fs { height: var(--aiw-vh, auto); } }
+
+/* the toolbar got a 5th button (full screen): keep the assistant's name readable on 360px phones */
+@media (max-width: 420px) {
+    .aiw-actions { gap: 0; }
+    .aiw-actions .aiw-ib { width: 32px; height: 34px; }
+}
+@media (max-width: 340px) {
+    .aiw-head { padding-left: 0.5rem; padding-right: 0.3rem; gap: 0.2rem; }
+    .aiw-id { gap: 0.4rem; }
+    .aiw-avatar { width: 32px; height: 32px; }
+    .aiw-title { font-size: 0.94rem; }
+}

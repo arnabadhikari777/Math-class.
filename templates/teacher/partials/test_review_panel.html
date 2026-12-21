@@ -1,0 +1,48 @@
+{# Review & Publish section of the Question Workspace (was the standalone Review page).
+   Needs: test, questions, total_marks, issues, editable. #}
+{% set _pub = test.status == 'published' %}
+{% if issues and not _pub %}
+<div class="tq-note bad"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+  <div class="tq-note-body"><strong>Fix these before publishing:</strong>
+    <ul>{% for i in issues %}<li>{{ i }}</li>{% endfor %}</ul></div></div>
+{% elif not _pub %}
+<div class="tq-note ok"><i class="fa-solid fa-circle-check" aria-hidden="true"></i><div class="tq-note-body"><strong>Ready to publish.</strong> Check the summary, then publish when you are happy with it.</div></div>
+{% else %}
+<div class="tq-note warn"><i class="fa-solid fa-lock" aria-hidden="true"></i><div class="tq-note-body"><strong>This test is published.</strong> To change questions or settings, unpublish it first. Nobody is notified when you unpublish.</div></div>
+{% endif %}
+
+<div class="card tq-sec">
+  <h3><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> Summary</h3>
+  <dl class="tq-rules">
+    <div><dt>Subject</dt><dd>{{ test.subject or '-' }}</dd></div>
+    <div><dt>Class</dt><dd>{{ test.class_name }}</dd></div>
+    <div><dt>Questions</dt><dd>{{ questions|length }}</dd></div>
+    <div><dt>Total marks</dt><dd>{{ total_marks }}</dd></div>
+    <div><dt>Duration</dt><dd>{{ test.duration_minutes }} min</dd></div>
+    <div><dt>Negative marking</dt><dd>{% if test.negative_marks %}-{{ '%g'|format(test.negative_marks) }} per wrong answer{% else %}off{% endif %}</dd></div>
+    <div><dt>Results</dt><dd>{{ 'released by teacher' if test.result_release == 'manual' else 'shown immediately' }}</dd></div>
+    <div><dt>Late submission</dt><dd>{{ 'rejected' if test.late_policy == 'reject' else 'auto-submitted' }}</dd></div>
+  </dl>
+  {% if editable %}<div class="tq-actionbar" style="margin-top:.8rem">
+    <button type="button" class="btn btn-sm btn-outline" data-tq-tab="questions">Edit questions &amp; marks</button>
+    <button type="button" class="btn btn-sm btn-outline" data-tq-tab="settings">Change settings</button>
+  </div>{% endif %}
+</div>
+
+<div class="card tq-publish-card">
+  <div class="tq-actionbar">
+    {% if editable %}
+      <form method="POST" action="{{ url_for('publish_test', test_id=test.id) }}" data-confirm="Publish this test? Students of class {{ test.class_name }} will be notified." data-confirm-ok="Publish" data-danger="0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-primary" type="submit" {% if issues %}disabled{% endif %}><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Publish Test</button>
+      </form>
+    {% else %}
+      <form method="POST" action="{{ url_for('unpublish_test', test_id=test.id) }}" data-confirm="Unpublish? Students will no longer see this test. Nobody is notified." data-confirm-ok="Unpublish">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-outline" type="submit"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i> Unpublish to edit</button>
+      </form>
+      <a class="btn btn-primary" href="{{ url_for('test_results_view', test_id=test.id) }}"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> View Results</a>
+    {% endif %}
+    <a class="btn btn-secondary" href="{{ url_for('manage_tests') }}">All tests</a>
+  </div>
+</div>

@@ -2,7 +2,7 @@
 {% block title %}Create Test{% endblock %}
 {% block content %}
 <nav class="tq-crumb" aria-label="Breadcrumb">
-  <a href="{{ url_for('manage_tests') }}">Manage Tests</a> <i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i>
+  <a href="{{ url_for('manage_tests') }}">All Tests</a> <i class="fa-solid fa-chevron-right" aria-hidden="true" style="font-size:.6rem"></i>
   <span aria-current="page">New test</span>
 </nav>
 {% set step = 1 %}{% include "partials/_test_steps.html" %}
@@ -12,7 +12,7 @@
 
   <div class="card tq-sec">
     <h2><i class="fa-solid fa-file-pen" aria-hidden="true"></i> Create a New Test</h2>
-    <p class="lead">Step 1 of 4 &mdash; basic details. Next you will add questions, then check the rules and publish.</p>
+    <p class="lead">Step 1 of 3 &mdash; basic details. Next you will add questions (write them or pick from Hybrid Question Maker), then review and publish.</p>
 
     <label for="tTitle">Test Title</label>
     <input id="tTitle" type="text" name="title" required placeholder="e.g., Algebra - Model Test 1" autocomplete="off">

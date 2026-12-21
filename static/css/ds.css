@@ -1975,3 +1975,17 @@ td.sm-name {
     top: -6px;
     right: -6px;
 }
+
+/* ───── Student site polish (scoped to body.student-shell; exam page and Teacher pages are NOT touched) ─────
+   Less box-heavy: lists become flat rows with hairline dividers, cards lose the heavy frame, tighter and
+   better balanced on phones. Only presentation; no markup, route or behaviour change. */
+body.student-shell:not(.exam-page) .card { box-shadow: none; border-color: color-mix(in srgb, var(--border) 55%, transparent); border-radius: 16px; }
+body.student-shell:not(.exam-page) .row-list .row-item { border: 0; border-radius: 0; background: transparent; box-shadow: none; padding-left: 0; padding-right: 0; }
+body.student-shell:not(.exam-page) .row-list .row-item + .row-item { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+body.student-shell:not(.exam-page) .page-head h1 { letter-spacing: -.01em; }
+body.student-shell:not(.exam-page) .stats .stat { box-shadow: none; }
+@media (max-width: 600px) {
+  body.student-shell:not(.exam-page) .container { padding-left: .9rem; padding-right: .9rem; }
+  body.student-shell:not(.exam-page) .card { padding: .95rem; }
+  body.student-shell:not(.exam-page) .grid-2 { gap: .75rem; }
+}

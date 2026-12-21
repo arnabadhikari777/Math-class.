@@ -75,12 +75,16 @@
     if (!panels.length) return;
     doc.documentElement.classList.add("ws-js");
     var buttons = $$("[data-tq-tab]");
+    var names = panels.map(function (p) { return p.getAttribute("data-panel"); });
     function show(name) {
+      if (names.indexOf(name) < 0) name = "questions";   // e.g. a published test has no "add" / "hybrid" / "settings" section
       panels.forEach(function (p) { p.hidden = p.getAttribute("data-panel") !== name; });
       buttons.forEach(function (b) {
         var on = b.getAttribute("data-tq-tab") === name;
         b.classList.toggle("on", on); b.setAttribute("aria-selected", on ? "true" : "false");
+        if (on && b.closest(".ws-tabs") && b.scrollIntoView) { try { b.scrollIntoView({ inline: "center", block: "nearest" }); } catch (e) { /* old browser */ } }
       });
+      doc.dispatchEvent(new CustomEvent("tq:panel", { detail: name }));
     }
     function fromHash() {
       var h = (location.hash || "").replace("#", "");
@@ -90,6 +94,7 @@
         show(ok ? want : panels[0].getAttribute("data-panel")); return;
       }
       if (h === "blocks" || h === "add") show("add");
+      else if (names.indexOf(h) >= 0) show(h);
       else show("questions");
       var t = doc.getElementById(h);
       if (t) setTimeout(function () { t.scrollIntoView({ block: "start" }); }, 30);
@@ -98,7 +103,7 @@
       b.addEventListener("click", function () {
         var name = b.getAttribute("data-tq-tab");
         show(name);
-        try { history.replaceState(null, "", name === "add" ? "#add" : "#questions"); } catch (e) { /* ignore */ }
+        try { history.replaceState(null, "", "#" + name); } catch (e) { /* ignore */ }
         window.scrollTo({ top: 0, behavior: "smooth" });
       });
     });

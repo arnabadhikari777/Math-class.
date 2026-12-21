@@ -73,7 +73,7 @@ class QBankTests(unittest.TestCase):
         self.assertEqual(len(self.q("SELECT id FROM schema_migrations WHERE id='007_question_bank'")), 1)
 
     def test_02_access_control(self):
-        for url in ("/teacher/bank/images", "/teacher/bank/questions", "/teacher/bank/questions/new"):
+        for url in ("/teacher/bank/images", "/teacher/studio/library", "/teacher/studio/tests/%d/questions" % self.tid):
             self.assertEqual(self.app.test_client().get(url).status_code, 302)       # anonymous
             self.assertEqual(self.student().get(url).status_code, 302)               # student
         r = self.student().post("/teacher/bank/images/upload", data={"csrf_token": CSRF})
@@ -100,23 +100,17 @@ class QBankTests(unittest.TestCase):
         img = self.q("SELECT * FROM bank_images")
         self.assertEqual(len(img), 1)
         iid = img[0]["id"]
-        # question with image, and text-only question
-        self.post(t, "/teacher/bank/questions/new", {"question_text": "Fig?", "image_id": iid, "option_a": "1", "option_b": "2", "option_c": "3", "option_d": "4", "correct_option": "B"})
-        self.post(t, "/teacher/bank/questions/new", {"question_text": "Plain", "option_a": "1", "option_b": "2", "option_c": "3", "option_d": "4", "correct_option": "C"})
-        r = self.post(t, "/teacher/bank/questions/new", {"question_text": "", "option_a": "1", "option_b": "2", "option_c": "3", "option_d": "4", "correct_option": "C"})
-        self.assertEqual(r.status_code, 400)  # neither text nor image
-        r = self.post(t, "/teacher/bank/questions/new", {"question_text": "x", "image_id": 9999, "option_a": "1", "option_b": "2", "option_c": "3", "option_d": "4", "correct_option": "C"})
-        self.assertEqual(r.status_code, 400)
-        qs = self.q("SELECT * FROM bank_questions ORDER BY id")
-        self.assertEqual(len(qs), 2)
-        # same library image reusable in a second question
-        self.post(t, "/teacher/bank/questions/new", {"question_text": "Again", "image_id": iid, "option_a": "1", "option_b": "2", "option_c": "3", "option_d": "4", "correct_option": "A"})
-        # import into test (multi-select)
-        ids = [x["id"] for x in self.q("SELECT id FROM bank_questions ORDER BY id")]
-        # importing is only allowed while the test is a draft (new rule); students sit it after it is published again
+        # The My Questions screens are gone; test questions (with and without a library image) are now created in the
+        # Question Workspace of a DRAFT test. Same library image reusable in several questions.
         c = sqlite3.connect(self.db); c.execute("UPDATE tests SET status='draft' WHERE id=?", (self.tid,)); c.commit(); c.close()
-        self.post(t, "/teacher/bank/import/%d" % self.tid, {"question_id": ids, "marks": "3"})
+        def item(text, correct, image_id=None):
+            return {"text": text, "a": "1", "b": "2", "c": "3", "d": "4", "correct": correct, "marks": 3, "image_id": image_id}
+        r = t.post("/teacher/studio/tests/%d/questions/save" % self.tid, json={"questions": [item("Fig?", "B", iid), item("Plain", "C"), item("Again", "A", iid)]},
+                   headers={"X-CSRFToken": CSRF})
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
         c = sqlite3.connect(self.db); c.execute("UPDATE tests SET status='published' WHERE id=?", (self.tid,)); c.commit(); c.close()
+        for gone in ("/teacher/bank/questions", "/teacher/bank/questions/new", "/teacher/bank/import/%d" % self.tid):
+            self.assertEqual(t.get(gone).status_code, 404, gone)
         rows = self.q("SELECT * FROM questions WHERE test_id=? ORDER BY id", self.tid)
         self.assertEqual(len(rows), 4)
         self.assertEqual(rows[0]["image_url"], None)
@@ -134,19 +128,11 @@ class QBankTests(unittest.TestCase):
         self.assertEqual((res["score"], res["total_marks"]), (11, 11))
         self.assertIn("a.png", sc.get("/test/%d/result" % self.tid).get_data(as_text=True))
         self.assertIn("a.png", t.get("/teacher/tests/%d/result/%d" % (self.tid, res["id"])).get_data(as_text=True))
-        # editing bank question does not touch the test copy
-        bid = ids[0]
-        self.post(t, "/teacher/bank/questions/%d/edit" % bid, {"question_text": "CHANGED", "image_id": iid, "option_a": "1", "option_b": "2", "option_c": "3", "option_d": "4", "correct_option": "B"})
-        self.assertEqual(self.q("SELECT question_text FROM questions WHERE id=?", rows[1]["id"])[0][0], "Fig?")
         # image in use -> delete blocked, Cloudinary not called
         with mock.patch("backend.services.cloudinary_client.requests.post") as rp:
             self.post(t, "/teacher/bank/images/%d/delete" % iid)
             self.assertEqual(rp.call_count, 0)
         self.assertEqual(len(self.q("SELECT * FROM bank_images")), 1)
-        # delete bank questions: image + test copies survive
-        for i in ids:
-            self.post(t, "/teacher/bank/questions/%d/delete" % i)
-        self.assertEqual(len(self.q("SELECT * FROM bank_questions")), 0)
         self.assertEqual(len(self.q("SELECT * FROM bank_images")), 1)
         self.assertEqual(len(self.q("SELECT * FROM questions WHERE test_id=?", self.tid)), 4)
         # test copies still reference it -> still blocked

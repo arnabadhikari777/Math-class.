@@ -1,0 +1,31 @@
+{# Settings section of the Question Workspace (was the standalone "Test rules" page). Needs: test, editable. #}
+<form method="POST" action="{{ url_for('test_settings', test_id=test.id) }}" class="tq-form" id="settingsForm">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <fieldset {{ 'disabled' if not editable }} class="ws-fieldset">
+    <div class="card tq-sec">
+      <h3><i class="fa-regular fa-clock" aria-hidden="true"></i> Time</h3>
+      <label for="rDur">Duration (minutes)</label>
+      <input id="rDur" type="number" name="duration_minutes" value="{{ test.duration_minutes }}" min="1" max="600" required inputmode="numeric">
+      <label for="rLate">If time is over before submitting</label>
+      <select id="rLate" name="late_policy">
+        <option value="auto_submit" {% if test.late_policy != 'reject' %}selected{% endif %}>Auto-submit the last saved answers</option>
+        <option value="reject" {% if test.late_policy == 'reject' %}selected{% endif %}>Reject the late submission</option>
+      </select>
+      <label for="rGrace">Grace seconds after the deadline <span class="hint">Network delay allowance</span></label>
+      <input id="rGrace" type="number" name="grace_seconds" value="{{ test.grace_seconds if test.grace_seconds is not none else 30 }}" min="0" max="600" inputmode="numeric">
+    </div>
+    <div class="card tq-sec">
+      <h3><i class="fa-solid fa-star-half-stroke" aria-hidden="true"></i> Marking &amp; results</h3>
+      <label for="rNeg">Negative marks per wrong answer <span class="hint">0 = none</span></label>
+      <input id="rNeg" type="number" name="negative_marks" value="{{ test.negative_marks or 0 }}" min="0" step="0.25" inputmode="decimal">
+      <label for="rRel">When students see their result</label>
+      <select id="rRel" name="result_release">
+        <option value="immediate" {% if test.result_release != 'manual' %}selected{% endif %}>Immediately after submission</option>
+        <option value="manual" {% if test.result_release == 'manual' %}selected{% endif %}>After I release the results</option>
+      </select>
+    </div>
+  </fieldset>
+  <div class="tq-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><div class="tq-note-body">Each student can take this test only once. The timer runs on the server. Attempts that are already running keep the duration and grace they started with.</div></div>
+  {% if editable %}<div class="tq-formbar"><button class="btn btn-primary" type="submit" data-busy-text="Saving…">Save settings</button></div>
+  {% else %}<p class="helper-text">Unpublish the test (Review &amp; Publish) to change its settings.</p>{% endif %}
+</form>

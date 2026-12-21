@@ -13,6 +13,7 @@
     var lastText = "";
     var busy = false;
     var AI_KEY = "aiw_ai";
+    var FS = !!window.AIW_FULLSCREEN; // true on /ai/fullscreen: the same widget, filling the whole screen
     var choices = [];
     var chosen = null;
 
@@ -48,6 +49,8 @@
         pen: ["M4 20h4L19 9l-4-4L4 16v4z"],
         trash: ["M5 7h14", "M10 11v6", "M14 11v6", "M6 7l1 13h10l1-13", "M9 7V4h6v3"],
         "paper-plane": ["M22 2L11 13", "M22 2l-7 20-4-9-9-4 20-7z"],
+        expand: ["M4 9V4h5", "M20 9V4h-5", "M4 15v5h5", "M20 15v5h-5"],
+        compress: ["M9 4v5H4", "M15 4v5h5", "M9 20v-5H4", "M15 20v-5h5"],
         "comment-dots": ["M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z", "M8.5 12h.01", "M12 12h.01", "M15.5 12h.01"]
     };
     function icon(name) {
@@ -408,10 +411,12 @@
     var newBtn = ibtn("plus", "New chat");
     var minBtn = ibtn("minus", "Minimize");
     var closeBtn = ibtn("xmark", "Close");
+    var fsBtn = ibtn(FS ? "compress" : "expand", FS ? "Exit full screen" : "Full screen");
     actions.appendChild(histBtn);
     actions.appendChild(newBtn);
-    actions.appendChild(minBtn);
-    actions.appendChild(closeBtn);
+    actions.appendChild(fsBtn);
+    if (!FS) actions.appendChild(minBtn);
+    if (!FS) actions.appendChild(closeBtn);
     head.appendChild(ident);
     head.appendChild(actions);
     var testBar = el(
@@ -1306,4 +1311,32 @@
     document.addEventListener("keydown", function (e) {
         if (e.key === "Escape" && panel.classList.contains("open")) close();
     });
+    // ---- full screen: same conversation, same AI, same history (state lives in sessionStorage + the server) ----
+    function backTarget() {
+        try {
+            var b = new URLSearchParams(window.location.search).get("back");
+            if (b && b.charAt(0) === "/" && b.charAt(1) !== "/") return b;
+        } catch (e) {}
+        return "/dashboard";
+    }
+    if (FS) {
+        panel.classList.add("fs");
+        document.documentElement.classList.add("aiw-fs-on");
+        fsBtn.addEventListener("click", function () {
+            if (busy) return; // never abandon a reply that is still being written
+            window.location.href = backTarget();
+        });
+        open();
+    } else {
+        fsBtn.addEventListener("click", function () {
+            if (busy) return;
+            var q = [];
+            if (conversationId) q.push("c=" + encodeURIComponent(conversationId));
+            if (chosen) q.push("m=" + encodeURIComponent(chosen));
+            q.push("back=" + encodeURIComponent(window.location.pathname + window.location.search));
+            window.location.href = "/ai/fullscreen?" + q.join("&");
+        });
+        // during a test the assistant must stay in the exam page: no full-screen button there
+        if (typeof testHint === "function" && testHint()) fsBtn.style.display = "none";
+    }
 })();

@@ -2,7 +2,9 @@
 """Hybrid Question Maker inside the Teacher area.  URL prefix: /teacher/hybrid
 
     /launch                  same-tab redirect to Hybrid Question Maker with a signed, 60-second, single-use token (no second login)
-    /bank                    "Hybrid Question Bank": browse, search, edit, delete, attach images, pick questions, add them to a test
+    /bank                    "Hybrid Question Bank": browse, search, edit, delete, attach images, pick questions, add them to a test.
+                             The same picker (templates/teacher/partials/hybrid_question_picker.html) is embedded in the Question
+                             Workspace of every draft test, so the teacher never has to leave the draft to import Hybrid questions.
     /launch-token  (POST)    a fresh launch token for the bank page (it signs in to the Hybrid API from the browser)
     /images        (GET)     the teacher's Image Library (existing bank_images) for "Image Required" questions
     /images/upload (POST)    uploads through the EXISTING image service (Cloudinary + bank_images), not a second system
@@ -95,15 +97,22 @@ def _draft_tests(conn):
     return [r for r in rows if publish_service.is_editable(r)]
 
 
+def picker_context(conn, with_tests=False):
+    """Everything the shared Hybrid picker partial needs (used by the bank page AND the Question Workspace)."""
+    return {
+        "enabled": config.HYBRID_ENABLED, "api_url": config.HYBRID_API_URL, "frontend_url": config.HYBRID_FRONTEND_URL,
+        "tests": _draft_tests(conn) if (with_tests and config.HYBRID_ENABLED) else [],
+        "categories": conn.execute("SELECT id, name FROM bank_categories ORDER BY name").fetchall(),
+        "cloudinary_ready": cdn.is_configured(),
+    }
+
+
 @bp.route("/bank")
 @teacher_page
 def bank():
     with get_db() as conn:
-        tests = _draft_tests(conn) if config.HYBRID_ENABLED else []
-        cats = conn.execute("SELECT id, name FROM bank_categories ORDER BY name").fetchall()
-    return render_template("teacher/hybrid/bank.html", enabled=config.HYBRID_ENABLED, api_url=config.HYBRID_API_URL,
-                           frontend_url=config.HYBRID_FRONTEND_URL, tests=tests, categories=cats,
-                           cloudinary_ready=cdn.is_configured())
+        hybrid = picker_context(conn, with_tests=True)
+    return render_template("teacher/hybrid/bank.html", hybrid=hybrid, fixed_test=None)
 
 
 # --------------------------------------------------------------------------- image library (existing system)

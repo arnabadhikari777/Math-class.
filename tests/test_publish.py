@@ -101,7 +101,10 @@ class PublishTests(AppCase):
     def test_review_page_shows_totals(self):
         t, tid = self.new_test("Review me")
         self.add_questions(t, tid, [q_item(marks=4), q_item(marks=3)])
-        html = t.get(f"/teacher/tests/{tid}/review").get_data(as_text=True)
+        r = t.get(f"/teacher/tests/{tid}/review")
+        self.assertEqual(r.status_code, 302)                       # Review is a section of the Question Workspace now
+        self.assertTrue(r.headers["Location"].endswith(f"/teacher/studio/tests/{tid}/questions#review"))
+        html = t.get(f"/teacher/tests/{tid}/review", follow_redirects=True).get_data(as_text=True)
         self.assertTrue("Total marks: 7" in html and "Publish Test" in html)
 
 

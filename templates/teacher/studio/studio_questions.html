@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Test Workspace · {{ test.title }}{% endblock %}
 {% block content %}
-{% set ws_count = questions|length %}{% set ws_marks = total_marks %}{% set step = 2 %}
+{% set ws_count = questions|length %}{% set ws_marks = total_marks %}{% set step = 2 %}{% set hide_review_btn = false %}
 {% include "partials/_workspace_head.html" %}
 
 {% if problem %}
@@ -11,12 +11,10 @@
 {% if not editable %}
 <div class="tq-note warn"><i class="fa-solid fa-lock" aria-hidden="true"></i>
   <div class="tq-note-body"><strong>This test is published.</strong> Questions are locked so students see exactly what was published.
-  To add, edit, reorder or delete questions, <a href="{{ url_for('test_review', test_id=test.id) }}">unpublish the test</a> first.
-  Saving a question to My Questions is still possible.</div></div>
-{% else %}
+  To add, edit, reorder or delete questions, <button type="button" class="linklike" data-tq-tab="review">unpublish the test</button> first.</div></div>
+{% endif %}
 {% set tab = 'questions' %}
 {% include "partials/_ws_tabs.html" %}
-{% endif %}
 
 <div id="wsPanels" data-default="{{ 'add' if editable and not questions else 'questions' }}">
 
@@ -27,6 +25,14 @@
         <h3 style="margin:0">All Questions in This Test ({{ questions|length }}) &middot; Total Marks: {{ total_marks }}</h3>
         {% if questions %}<button type="button" class="btn btn-sm btn-outline" data-tq-preview aria-pressed="false"><i class="fa-solid fa-eye" aria-hidden="true"></i> Preview (as students see it)</button>{% endif %}
       </div>
+      {% if questions and editable %}
+      <form method="POST" action="{{ url_for('studio.marks_all', test_id=test.id) }}" class="ws-allmarks" data-confirm="Set the same marks for every question in this test?" data-confirm-ok="Apply" data-danger="0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="allMarks">Same marks for all questions</label>
+        <input id="allMarks" type="number" name="marks" value="1" min="1" max="100" inputmode="numeric">
+        <button class="btn btn-sm btn-outline" type="submit">Apply</button>
+      </form>
+      {% endif %}
     </div>
 
     {% if questions %}
@@ -44,13 +50,13 @@
           <div class="tq-meta">
             <span class="badge badge-green"><i class="fa-solid fa-check" aria-hidden="true"></i> Correct: {{ q.correct_option }}</span>
             <span class="badge badge-gray">{{ q.marks }} mark{{ 's' if q.marks != 1 }}</span>
-            {% if q.id in in_library %}<span class="badge badge-info">In My Questions</span>{% endif %}
           </div>
         </div>
 
         <div class="tq-q-actions">
           {% if editable %}
           <a class="btn btn-sm btn-outline" href="{{ url_for('studio.question_edit', test_id=test.id, qid=q.id) }}"><i class="fa-solid fa-pen" aria-hidden="true"></i> Edit</a>
+          <form method="POST" action="{{ url_for('studio.question_marks', test_id=test.id, qid=q.id) }}" class="ws-marks"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label class="sr-only" for="m{{ q.id }}">Marks for question {{ loop.index }}</label><input id="m{{ q.id }}" type="number" name="marks" value="{{ q.marks }}" min="1" max="100" inputmode="numeric" aria-label="Marks"><button class="btn btn-sm btn-outline" type="submit">Set marks</button></form>
           <form method="POST" action="{{ url_for('studio.question_move', test_id=test.id, qid=q.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="dir" value="up"><button class="tq-iconbtn" type="submit" aria-label="Move question {{ loop.index }} up" title="Move up" {{ 'disabled' if loop.first }}><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></button></form>
           <form method="POST" action="{{ url_for('studio.question_move', test_id=test.id, qid=q.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="dir" value="down"><button class="tq-iconbtn" type="submit" aria-label="Move question {{ loop.index }} down" title="Move down" {{ 'disabled' if loop.last }}><i class="fa-solid fa-arrow-down" aria-hidden="true"></i></button></form>
           <span class="grow"></span>
@@ -66,26 +72,13 @@
                 <button type="submit" role="menuitem"><i class="fa-solid fa-image-slash" aria-hidden="true"></i> Remove Image</button>
               </form>
               {% endif %}
-              {% if q.id not in in_library %}
-              <form method="POST" action="{{ url_for('studio.question_save_to_library', qid=q.id) }}">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" role="menuitem"><i class="fa-regular fa-bookmark" aria-hidden="true"></i> Save to My Questions</button>
-              </form>
-              {% endif %}
               <hr>
-              <form method="POST" action="{{ url_for('delete_question', question_id=q.id, test_id=test.id) }}" data-confirm="Delete this question from the test? (A copy in My Questions will remain.)">
+              <form method="POST" action="{{ url_for('delete_question', question_id=q.id, test_id=test.id) }}" data-confirm="Delete this question from the test?">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" role="menuitem" class="danger"><i class="fa-solid fa-trash" aria-hidden="true"></i> Delete Question</button>
               </form>
             </div>
           </details>
-          {% else %}
-          {% if q.id not in in_library %}
-          <form method="POST" action="{{ url_for('studio.question_save_to_library', qid=q.id) }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button class="btn btn-sm btn-secondary" type="submit"><i class="fa-regular fa-bookmark" aria-hidden="true"></i> Save to My Questions</button>
-          </form>
-          {% endif %}
           {% endif %}
         </div>
       </article>
@@ -96,16 +89,15 @@
       <div class="ic"><i class="fa-regular fa-circle-question" aria-hidden="true"></i></div>
       <h3>No questions yet</h3>
       {% if editable %}
-      <p>Write a new question, or bring in questions you already saved.</p>
-      <div class="tq-head-actions" style="justify-content:center"><a class="btn btn-primary" href="#add"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add a question</a></div>
+      <p>Write a new question, or pick questions from Hybrid Question Maker.</p>
+      <div class="tq-head-actions" style="justify-content:center"><button type="button" class="btn btn-primary" data-tq-tab="add"><i class="fa-solid fa-plus" aria-hidden="true"></i> Write a question</button> <button type="button" class="btn btn-outline" data-tq-tab="hybrid"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> From Hybrid Question Maker</button></div>
       {% else %}<p>This test has no questions.</p>{% endif %}
     </div>
     {% endif %}
 
-    {% if questions and editable %}
+    {% if questions %}
     <div class="tq-actionbar" style="margin-top:1rem">
-      <a class="btn btn-primary" href="{{ url_for('test_settings', test_id=test.id) }}">Next: Test rules <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
-      <a class="btn btn-outline" href="{{ url_for('test_review', test_id=test.id) }}">Skip to Review</a>
+      <button type="button" class="btn btn-primary" data-tq-tab="review">{{ 'Review' if not editable else 'Next: Review & Publish' }} <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
     </div>
     {% endif %}
   </section>
@@ -115,7 +107,7 @@
   <section class="tq-panel" data-panel="add" id="add" aria-label="Add new questions">
     <div class="card tq-sec">
       <h3><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Create New Question</h3>
-      <p class="lead">Questions created here go directly into <strong>{{ test.title }}</strong> (not into My Questions). A question can have <strong>text</strong>, an <strong>image</strong>, or both. New images are saved by default to the &ldquo;{{ test.title }}&rdquo; category.</p>
+      <p class="lead">Questions created here go directly into <strong>{{ test.title }}</strong>. A question can have <strong>text</strong>, an <strong>image</strong>, or both. New images are saved by default to the &ldquo;{{ test.title }}&rdquo; category.</p>
       <div id="blocks"></div>
       <div id="saveErr" class="flash error" style="display:none"></div>
     </div>
@@ -124,7 +116,26 @@
       <button type="button" class="btn btn-primary" id="saveBtn">Save All Questions to Test</button>
     </div>
   </section>
+  {# ───────── Panel 3: Hybrid Question Maker picker (draft only; scripts load on first open) ───────── #}
+  <section class="tq-panel" data-panel="hybrid" id="hybrid" aria-label="Add questions from Hybrid Question Maker">
+    <div class="card tq-sec">
+      <h3><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Add from Hybrid Question Maker</h3>
+      <p class="lead">Filter by category, search, tick the questions you want, then add them to <strong>{{ test.title }}</strong>. Questions already in this test are skipped automatically.</p>
+    </div>
+    {% set fixed_test = test %}{% set lazy_scripts = true %}
+    {% include "teacher/partials/hybrid_question_picker.html" %}
+  </section>
+
+  {# ───────── Panel 4: settings (draft only) ───────── #}
+  <section class="tq-panel" data-panel="settings" id="settings" aria-label="Test settings">
+    {% include "teacher/partials/test_settings_panel.html" %}
+  </section>
   {% endif %}
+
+  {# ───────── Panel 5: review & publish ───────── #}
+  <section class="tq-panel" data-panel="review" id="review" aria-label="Review and publish">
+    {% include "teacher/partials/test_review_panel.html" %}
+  </section>
 </div>
 
 <form id="setImgForm" method="POST" style="display:none">
@@ -144,6 +155,21 @@
   var blocks = document.getElementById('blocks');
   var saveErr = document.getElementById('saveErr');
   var saving = false;
+
+  // Hybrid picker: its two scripts load once, the first time the section is opened (no API calls before that).
+  var hybridLoaded = false;
+  function loadHybrid() {
+    var tpl = document.getElementById('hybridScripts');
+    if (hybridLoaded || !tpl) return;
+    hybridLoaded = true;
+    [tpl.dataset.gen, tpl.dataset.bank].forEach(function (src) {
+      var s = document.createElement('script'); s.src = src; s.async = false; document.body.appendChild(s);
+    });
+  }
+  document.addEventListener('tq:panel', function (e) { if (e.detail === 'hybrid') loadHybrid(); });
+  var hp = document.getElementById('hybrid'); if (hp && !hp.hidden) loadHybrid();   // page opened directly on #hybrid
+  // After questions were imported, reload so the Questions list shows them (the hash keeps the Hybrid section open).
+  document.addEventListener('hybrid:imported', function () { setTimeout(function () { window.location.hash = '#questions'; window.location.reload(); }, 1200); });
 
   // Picture of an EXISTING question (menu item): choose in the picker, then post to the existing route.
   document.querySelectorAll('.set-img').forEach(function (btn) {

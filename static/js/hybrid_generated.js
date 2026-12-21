@@ -182,6 +182,7 @@
         (j.results || []).forEach(function (x) { if (x.status === "added" || x.status === "skipped") { delete state.selected[x.id]; if (x.status === "added") state.added[x.id] = true; } });
         say("Added " + j.added + " to \u201C" + j.test.title + "\u201D. Already there: " + j.skipped + ". Rejected: " + j.rejected + ".", j.rejected ? "bad" : "ok");
         render();
+        if (j.added) document.dispatchEvent(new CustomEvent("hybrid:imported", { detail: { added: j.added, test: j.test } }));
       }).catch(function (e) { say(e.message, "bad"); }).then(function () { $("hqg-add").disabled = false; });
   }
 

@@ -220,7 +220,7 @@
         if (r.rejected) msg += " " + r.rejected + " rejected: " + r.results.filter(function (x) { return x.status === "rejected"; }).map(function (x) { return x.reason; }).join(" ");
         if (notes.length) msg += "\nNot added yet:\n" + notes.join("\n");
         say(msg, r.added ? "ok" : "bad"); $("hqb-msg").style.whiteSpace = "pre-line";
-        if (r.added) { state.selected = {}; render(); }
+        if (r.added) { state.selected = {}; render(); document.dispatchEvent(new CustomEvent("hybrid:imported", { detail: { added: r.added, test: r.test } })); }
       });
     }).catch(fail);
   }
