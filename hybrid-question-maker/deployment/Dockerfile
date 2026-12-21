@@ -36,8 +36,7 @@ RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --para
 FROM eclipse-temurin:17-jdk-jammy AS java
 WORKDIR /src
 COPY engines/java/question-export/ ./
-RUN ./build.sh
-
+RUN sh ./build.sh
 # ---------------------------------------------------------------- runtime
 FROM python:3.12-slim-bookworm
 RUN apt-get update && apt-get install -y --no-install-recommends openjdk-17-jre-headless ca-certificates \
