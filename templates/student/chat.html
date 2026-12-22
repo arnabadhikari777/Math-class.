@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}Chat{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}?v=9">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}?v=10">{% endblock %}
 {% block content %}
-<div id="chatApp" class="chat-app" data-conv="{{ conv_id or '' }}" data-tab="{{ tab }}" data-readonly="{{ 1 if readonly else 0 }}">
+<div id="chatApp" class="chat-app" data-conv="{{ conv_id or '' }}" data-tab="{{ tab }}" data-readonly="{{ 1 if readonly else 0 }}" data-me="{{ me }}" data-max-image="{{ max_image_mb }}" data-max-video="{{ max_video_mb }}">
   <section class="chat-side" id="chatSide">
     <header class="side-head">
       <h1>Messages</h1>
@@ -26,6 +26,10 @@
       <button type="button" class="room-back" id="roomBack" aria-label="Back to chats"><svg class="chat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg></button>
       <div class="avatar" id="roomAvatar" aria-hidden="true"></div>
       <div class="room-who"><strong id="roomName"></strong><span id="roomStatus" class="room-status"></span></div>
+      <div class="sel-more head-more">
+        <button type="button" class="sel-btn" id="headMore" aria-label="Chat options" title="Chat options" aria-haspopup="true" aria-expanded="false"><svg class="chat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5h.01"/><path d="M12 12h.01"/><path d="M12 19h.01"/></svg></button>
+        <div class="sel-menu" id="headMenu" role="menu" hidden></div>
+      </div>
     </header>
     <header class="room-head sel-head" id="selBar" role="toolbar" aria-label="Selected messages" hidden>
       <button type="button" class="sel-btn" id="selClose" aria-label="Close selection" title="Close selection"><svg class="chat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
@@ -58,12 +62,20 @@
       <div class="room-attach" id="roomAttach" hidden>
         <img id="attachThumb" alt="" hidden>
         <span id="attachIcon" class="bar-ic" hidden><svg class="chat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></span>
+        <video id="attachVideo" muted playsinline preload="metadata" hidden></video>
         <div class="bar-txt"><strong id="attachName"></strong><span id="attachSize"></span></div>
         <button type="button" id="attachRemove" aria-label="Remove attachment"><svg class="chat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg></button>
       </div>
       <div class="composer">
-        <button type="button" class="attach-btn" id="roomAttachBtn" aria-label="Attach a picture or file"><svg class="chat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg></button>
+        <button type="button" class="attach-btn" id="roomAttachBtn" aria-label="Attach a picture, video or file" aria-haspopup="true" aria-expanded="false"><svg class="chat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg></button>
         <input type="file" id="roomFile" hidden accept="image/jpeg,image/png,image/webp,image/gif,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv">
+        <input type="file" id="roomGallery" hidden accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime">
+        <input type="file" id="roomCamera" hidden accept="image/*" capture="environment">
+        <div class="attach-menu" id="attachMenu" role="menu" hidden>
+          <button type="button" role="menuitem" data-pick="roomCamera"><i class="fa-solid fa-camera" aria-hidden="true"></i><span>Camera</span></button>
+          <button type="button" role="menuitem" data-pick="roomGallery"><i class="fa-solid fa-image" aria-hidden="true"></i><span>Photo or video</span></button>
+          <button type="button" role="menuitem" data-pick="roomFile"><i class="fa-solid fa-file-lines" aria-hidden="true"></i><span>Document</span></button>
+        </div>
         <textarea id="roomText" rows="1" maxlength="2000" placeholder="Write a message" aria-label="Message" enterkeyhint="send"></textarea>
         <button type="submit" class="send-btn" id="roomSend" aria-label="Send" disabled><svg class="chat-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg></button>
       </div>

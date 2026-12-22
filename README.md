@@ -1,5 +1,7 @@
 # Unpredictable Class
 
+> **Chat Phase 2** (Delivered acknowledgement, video, Clear Chat, Chat Recovery): setup, deployment ও rollback দেখো [CHAT_PHASE2_BN.md](CHAT_PHASE2_BN.md)।
+
 Online notes, timed MCQ tests, student analytics and a teacher admin panel, built mobile-first for JEE-minded students.
 Flask + SQLite, no ORM. Installable as a PWA.
 

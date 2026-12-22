@@ -21,7 +21,7 @@ from werkzeug.utils import secure_filename
 from backend import config
 from backend.db.connection import escape_like, get_db
 from backend.middleware.rate_limit import _bucket_ok
-from backend.services import chat_files, chat_status_token, image_service, image_store, settings_service
+from backend.services import chat_clear, chat_files, chat_status_token, image_service, image_store, settings_service
 from backend.services.notification_service import mark_link_read, notify_student
 
 log = logging.getLogger(__name__)
@@ -264,11 +264,17 @@ def list_people(me, q="", page=1):
 
 
 # ------------------------------------------------------------------ messages
-MAX_CHAT_IMAGE_BYTES = 10 * 1024 * 1024
+MAX_CHAT_IMAGE_BYTES = config.CHAT_MAX_IMAGE_SIZE_MB * 1024 * 1024
 MAX_EDITS = 30
-# "delete for me": a message hidden by this student (the other student still sees it)
-_NOT_HIDDEN = ("NOT EXISTS (SELECT 1 FROM chat_message_hidden h WHERE h.message_id=chat_messages.id "
-               "AND h.student_id=?)")
+# Not visible to a student = "delete for me" OR cleared with Clear Chat. ONE ``?`` = the student id.
+_NOT_HIDDEN = ("NOT EXISTS (SELECT 1 FROM (SELECT ? AS sid) v WHERE EXISTS (SELECT 1 FROM chat_message_hidden h "
+               "WHERE h.message_id=chat_messages.id AND h.student_id=v.sid) OR "
+               + chat_clear.cleared_sql("chat_messages", "v.sid") + ")")
+
+
+def _visible_row(conn, me, message_id):
+    """The message, only if this student can still see it (cleared messages can't be edited/deleted any more)."""
+    return conn.execute("SELECT * FROM chat_messages WHERE id=? AND " + _NOT_HIDDEN, (message_id, me)).fetchone()
 
 
 def _preview_text(p):
@@ -276,17 +282,22 @@ def _preview_text(p):
         return ""
     if p["kind"] == "image":
         return "Photo"
+    if p["kind"] == "video":
+        return "Video"
     if p["kind"] == "file":
         return p["attachment_name"] or "File"
     return (p["body"] or "")[:120]
 
 
 def _attachment(row):
-    if row["deleted_for_all"] or row["kind"] not in ("image", "file"):
+    if row["deleted_for_all"] or row["kind"] not in ("image", "video", "file"):
         return None
     if row["kind"] == "image":
         return {"kind": "image", "url": image_store.thumb(row["attachment_url"], 720), "full": row["attachment_url"],
                 "name": row["attachment_name"], "size": row["attachment_size"]}
+    if row["kind"] == "video":
+        return {"kind": "video", "url": "/api/chat/messages/%d/video" % row["id"], "name": row["attachment_name"],
+                "size": row["attachment_size"], "mime": row["attachment_mime"]}
     return {"kind": "file", "url": "/api/chat/messages/%d/file" % row["id"], "name": row["attachment_name"],
             "size": row["attachment_size"], "mime": row["attachment_mime"]}
 
@@ -305,7 +316,7 @@ def _serialize(row, me, reply_row=None):
         reply = {"id": row["reply_to_id"], "mine": bool(reply_row and reply_row["sender_id"] == me),
                  "kind": reply_row["kind"] if reply_row else "text",
                  "text": _preview_text(reply_row), "deleted": reply_row is None or bool(reply_row["deleted_for_all"]),
-                 "thumb": _reply_thumb(reply_row)}
+                 "thumb": _reply_thumb(reply_row), "gone": reply_row is None}
     return {
         "id": row["id"], "mine": row["sender_id"] == me, "kind": row["kind"],
         "body": "" if deleted else row["body"], "deleted": deleted,
@@ -322,7 +333,8 @@ def _serialize_many(conn, rows, me):
     if ids:
         marks = ",".join("?" * len(ids))
         for p in conn.execute("SELECT id, sender_id, body, kind, attachment_name, attachment_url, deleted_for_all FROM chat_messages "
-                              "WHERE id IN (%s)" % marks, ids):
+                              "WHERE id IN (%%s) AND NOT %s" % chat_clear.cleared_sql("chat_messages", "?")
+                              % marks, ids + [me]):
             prev[p["id"]] = p
     return [_serialize(r, me, prev.get(r["reply_to_id"])) for r in rows]
 
@@ -365,7 +377,11 @@ def history(me, cid, before=None, readonly=False):
         rows = list(reversed(rows[:PAGE]))
         card = dict(_peer_card(peer, settings_service.get(conn, peer["id"])),
                     **_peer_state(conn, peer["id"], cid)) if peer else None
-        return {"messages": _serialize_many(conn, rows, me), "has_more": has_more,
+        hidden_ids = [r[0] for r in conn.execute(
+            "SELECT h.message_id FROM chat_message_hidden h JOIN chat_messages m ON m.id=h.message_id "
+            "WHERE h.student_id=? AND m.conversation_id=?", (me, cid))]
+        return {"messages": _serialize_many(conn, rows, me), "has_more": has_more, "hidden_ids": hidden_ids,
+                **chat_clear.state_for(conn, cid, me),
                 "server_time": iso_z(now()), "peer": card}
 
 
@@ -389,7 +405,7 @@ def poll(me, cid, after=0, since=None, readonly=False):
             hidden = [{"id": r["message_id"], "hidden": True} for r in conn.execute(
                 "SELECT h.message_id FROM chat_message_hidden h JOIN chat_messages m ON m.id=h.message_id "
                 "WHERE h.student_id=? AND m.conversation_id=? AND h.hidden_at>?", (me, cid, since_db))]
-        return {"messages": _serialize_many(conn, new, me), "updates": _serialize_many(conn, updates, me) + hidden,
+        return {**chat_clear.state_for(conn, cid, me), "messages": _serialize_many(conn, new, me), "updates": _serialize_many(conn, updates, me) + hidden,
                 "server_time": iso_z(stamp), "peer": _peer_state(conn, _other(conv, me), cid)}
 
 
@@ -471,6 +487,8 @@ def _send(me, cid, client_uuid, body, reply_to_id=None, att=None):
     # ONE bell entry per chat (refreshed, never duplicated) + a phone push when the other student is not looking.
     if a.get("kind") == "image":
         msg = "Sent you a photo."
+    elif a.get("kind") == "video":
+        msg = "Sent you a video."
     elif a.get("kind") == "file":
         msg = "Sent you a file."
     else:
@@ -552,12 +570,12 @@ def send_text(me, cid, client_uuid, body, reply_to_id=None):
     return _send(me, cid, client_uuid, body, reply_to_id)
 
 
-def send_attachment(me, cid, client_uuid, filename, data, caption="", reply_to_id=None):
+def send_attachment(me, cid, client_uuid, filename, data, caption="", reply_to_id=None, stream=None):
     """A picture (-> Cloudinary) or a document (-> private chat folder). Everything is validated first."""
     if not _UUID_RE.match(client_uuid or ""):
         raise ChatError("bad_request", "Invalid message id.")
     caption = _clean_body(caption, required=False)
-    if not data:
+    if not data and stream is None:
         raise ChatError("empty", "Please choose a file first.")
     if not _bucket_ok("chatatt:%s" % me, 12, 60, fail_open=True):
         raise ChatError("rate_limited", "You are sending files too fast. Wait a moment.", 429)
@@ -569,8 +587,15 @@ def send_attachment(me, cid, client_uuid, filename, data, caption="", reply_to_i
     base = secure_filename(filename or "") or "file"
     uploaded_public, stored_file = None, None
     try:
-        kind = image_store.detect_type(data[:16])
-        if kind in ("jpeg", "png", "webp", "gif"):
+        kind = None if stream is not None else image_store.detect_type(data[:16])
+        if stream is not None:
+            try:
+                stored_file, size, mime = chat_files.save_video(
+                    stream, filename, config.CHAT_MAX_VIDEO_SIZE_MB * 1024 * 1024)
+            except chat_files.FileError as exc:
+                raise ChatError("bad_file", str(exc), 400)
+            att = {"kind": "video", "file": stored_file, "name": base[:120], "size": size, "mime": mime}
+        elif kind in ("jpeg", "png", "webp", "gif"):
             try:
                 image_store.validate(filename, data, limit=MAX_CHAT_IMAGE_BYTES)
                 info = image_store.upload(filename, data, "chat", limit=MAX_CHAT_IMAGE_BYTES)
@@ -603,7 +628,7 @@ def edit_message(me, message_id, body):
         raise ChatError("rate_limited", "You are editing too fast. Wait a moment.", 429)
     stamp = now()
     with get_db() as conn:
-        row = conn.execute("SELECT * FROM chat_messages WHERE id=?", (message_id,)).fetchone()
+        row = _visible_row(conn, me, message_id)
         if row is None:
             raise ChatError("not_found", "Message not found.", 404)
         _member(conn, me, row["conversation_id"])
@@ -629,7 +654,7 @@ def edit_message(me, message_id, body):
 def edit_history(me, message_id):
     """The author's own list of earlier versions (newest first)."""
     with get_db() as conn:
-        row = conn.execute("SELECT * FROM chat_messages WHERE id=?", (message_id,)).fetchone()
+        row = _visible_row(conn, me, message_id)
         if row is None:
             raise ChatError("not_found", "Message not found.", 404)
         _member(conn, me, row["conversation_id"])
@@ -655,7 +680,7 @@ def hide_for_me(me, message_id):
 def delete_for_everyone(me, message_id):
     stamp = now()
     with get_db() as conn:
-        row = conn.execute("SELECT * FROM chat_messages WHERE id=?", (message_id,)).fetchone()
+        row = _visible_row(conn, me, message_id)
         if row is None:
             raise ChatError("not_found", "Message not found.", 404)
         _member(conn, me, row["conversation_id"])
@@ -678,11 +703,24 @@ def file_for_download(me, message_id):
     """(absolute path, download name, mime) of a shared document - only for the two people in that chat."""
     with get_db() as conn:
         row = conn.execute("SELECT * FROM chat_messages WHERE id=? AND " + _NOT_HIDDEN, (message_id, me)).fetchone()
-        if row is None or row["kind"] != "file" or row["deleted_for_all"] or not row["attachment_file"]:
+        if row is None or row["kind"] not in ("file", "video") or row["deleted_for_all"] or not row["attachment_file"]:
             raise ChatError("not_found", "File not found.", 404)
         _member(conn, me, row["conversation_id"])
         return chat_files.path_of(row["attachment_file"]), row["attachment_name"] or "file", \
             row["attachment_mime"] or "application/octet-stream"
+
+
+def ack_delivered(student_id, message_id):
+    """The recipient's device showed the push for this message. Only 'sent' can move to 'delivered', so a repeat does
+    nothing and 'seen' never goes back."""
+    stamp = now()
+    with get_db() as conn:
+        changed = conn.execute(
+            "UPDATE chat_messages SET status='delivered', delivered_at=?, updated_at=? WHERE id=? AND status='sent' "
+            "AND sender_id!=? AND conversation_id IN (SELECT id FROM chat_conversations WHERE user_low=? OR user_high=?)",
+            (stamp, stamp, message_id, student_id, student_id, student_id)).rowcount
+        conn.commit()
+    return bool(changed)
 
 
 # ------------------------------------------------------------------ lists & counters
@@ -719,6 +757,8 @@ def chat_list(me, readonly=False):
                 text = "This message was deleted"
             elif m["kind"] == "image":
                 text = "Photo"
+            elif m["kind"] == "video":
+                text = "Video"
             elif m["kind"] == "file":
                 text = m["attachment_name"] or "File"
             else:

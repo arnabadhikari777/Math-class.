@@ -44,6 +44,11 @@ w.fetch = (url, init = {}) => {
     if (/\/hide$/.test(url) || /\/delete$/.test(url)) return reply({ ok: true, data: {} });
     return reply({ ok: false, error: { message: "unexpected " + url } }, 404);
 };
+w.XMLHttpRequest = class {                      // uploads use XHR (progress); route them to the same fake API
+    open(m, url) { this.m = m; this.url = url; this.upload = {}; }
+    setRequestHeader() {}
+    send(body) { w.fetch(this.url, { method: this.m, body }).then(r => r.json().then(j => { this.status = r.status; this.responseText = JSON.stringify(j); this.onload(); })); }
+};
 w.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
 w.URL.createObjectURL = () => "blob:fake"; w.URL.revokeObjectURL = () => {};
 w.HTMLElement.prototype.scrollIntoView = function () { this.scrolled = true; };

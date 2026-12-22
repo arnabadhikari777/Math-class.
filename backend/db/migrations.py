@@ -239,7 +239,7 @@ def _down_question_bank(conn):
     conn.execute("DROP TABLE IF EXISTS bank_categories")
 
 
-from backend.db import m008_exam_system, m010_support_tables, m011_publish_marking, m012_autosave, m013_sessions, m014_workspace, m015_chat, m016_username, m017_notification_dismissals, m018_doubts, m019_doubts_schema_check, m020_profile_permissions, m021_ai_chat_management, m022_student_settings, m023_chat_features, m024_push_outbox  # noqa: E402
+from backend.db import m008_exam_system, m010_support_tables, m011_publish_marking, m012_autosave, m013_sessions, m014_workspace, m015_chat, m016_username, m017_notification_dismissals, m018_doubts, m019_doubts_schema_check, m020_profile_permissions, m021_ai_chat_management, m022_student_settings, m023_chat_features, m024_push_outbox, m025_chat_clear  # noqa: E402
 
 
 def _up_drop_legacy_attempts(conn):
@@ -263,7 +263,7 @@ def _down_drop_legacy_attempts(conn):
 # setting inside a transaction); the runner checks PRAGMA foreign_key_check before COMMIT.
 FK_OFF = {"008_exam_system"}
 # Down-migrations that destroy data and therefore refuse to run without --force-destructive.
-DESTRUCTIVE_DOWN = {"011_publish_marking", "001_test_attempts", "006_ai_chat", "007_question_bank", "008_exam_system",
+DESTRUCTIVE_DOWN = {"025_chat_clear_recovery", "011_publish_marking", "001_test_attempts", "006_ai_chat", "007_question_bank", "008_exam_system",
                     "009_drop_legacy_attempts", "010_support_tables", "015_chat",
                     "017_notification_dismissals", "018_doubts"}
 
@@ -316,6 +316,8 @@ MIGRATIONS = [
      m023_chat_features.up, m023_chat_features.down),
     ("024_push_outbox", "Durable Web Push retry queue (additive)",
      m024_push_outbox.up, m024_push_outbox.down),
+    ("025_chat_clear_recovery", "Chat: per-student Clear Chat, deletion lifecycles, teacher recovery (new tables only)",
+     m025_chat_clear.up, m025_chat_clear.down),
 ]
 
 

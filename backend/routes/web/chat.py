@@ -11,6 +11,9 @@ from flask import abort, flash, redirect, render_template, request, send_file, s
 
 from backend.core import app
 from backend.middleware.auth import student_login_required
+from backend import config
+from backend.middleware.rate_limit import _bucket_ok
+from backend.services import chat_clear, chat_files, chat_push_ack
 from backend.services import chat_service as chat
 from backend.services import chat_status_token
 from backend.utils.api_response import fail, ok, student_api
@@ -49,11 +52,16 @@ def chat_heartbeat():
 
 
 # ------------------------------------------------------------------ pages
+def _page(cid, tab):
+    return render_template("student/chat.html", conv_id=cid, readonly=_readonly(), tab=tab,
+                           me=session["student_id"], max_image_mb=config.CHAT_MAX_IMAGE_SIZE_MB,
+                           max_video_mb=config.CHAT_MAX_VIDEO_SIZE_MB)
+
+
 @app.route("/chat")
 @student_login_required
 def chat_home():
-    return render_template("student/chat.html", conv_id=None, readonly=_readonly(),
-                           tab=request.args.get("tab", "chats"))
+    return _page(None, request.args.get("tab", "chats"))
 
 
 @app.route("/chat/<int:cid>")
@@ -61,7 +69,7 @@ def chat_home():
 def chat_room(cid):
     if not chat.can_open(session["student_id"], cid):
         abort(404)
-    return render_template("student/chat.html", conv_id=cid, readonly=_readonly(), tab="chats")
+    return _page(cid, "chats")
 
 
 @app.route("/settings/chat-privacy", methods=["POST"])
@@ -187,13 +195,23 @@ def api_chat_attachment(cid):
     f = request.files.get("file")
     if f is None or not f.filename:
         return fail("empty", "Please choose a file first.", 400)
-    data = f.read(MAX_UPLOAD_BYTES + 1)
+    is_video = chat_files.video_extension(f.filename) is not None
+    head = f.stream.read(16)
+    f.stream.seek(0)
+    is_image = chat.image_store.detect_type(head) is not None
+    declared = (f.mimetype or "").lower()
+    major = "video/" if is_video else "image/" if is_image else None
+    if major and declared not in ("", "application/octet-stream") and not declared.startswith(major):
+        return fail("bad_file", "The file type does not match its content.", 400)
+    limit = config.CHAT_MAX_IMAGE_SIZE_MB * 1024 * 1024 if is_image else MAX_UPLOAD_BYTES
+    data = None if is_video else f.read(limit + 1)
 
     def run():
-        if len(data) > MAX_UPLOAD_BYTES:
-            raise chat.ChatError("too_large", "The file is larger than 10 MB.", 413)
+        if data is not None and len(data) > limit:
+            raise chat.ChatError("too_large", "The file is larger than %d MB." % (limit // (1024 * 1024)), 413)
         msg, created = chat.send_attachment(me, cid, request.form.get("uuid", ""), f.filename, data,
-                                            request.form.get("body", ""), _reply_id(request.form.get("reply_to")))
+                                            request.form.get("body", ""), _reply_id(request.form.get("reply_to")),
+                                            stream=f.stream if is_video else None)
         return ok({"message": msg, "created": created}, status=201 if created else 200)
     return _wrap(run)
 
@@ -321,3 +339,52 @@ def api_chat_delete(message_id):
         chat.delete_for_everyone(session["student_id"], message_id)
         return ok({"id": message_id})
     return _wrap(run)
+
+
+@app.route("/api/chat/messages/<int:message_id>/video")
+@student_api
+def api_chat_video(message_id):
+    """A shared video, playable in the page (Range requests work, so seeking works). Same access rule as files."""
+    try:
+        path, name, mime = chat.file_for_download(session["student_id"], message_id)
+    except chat.ChatError as exc:
+        return fail(exc.code, exc.message, exc.status)
+    if not mime.startswith("video/") or not os.path.isfile(path):
+        return fail("not_found", "Video not found.", 404)
+    resp = send_file(path, mimetype=mime, download_name=name, conditional=True)
+    resp.headers["Cache-Control"] = "private, no-store"
+    return resp
+
+
+@app.route("/api/chat/c/<int:cid>/clear", methods=["POST"])
+@student_api
+def api_chat_clear(cid):
+    blocked = _write_guard()
+    if blocked:
+        return blocked
+    data = request.get_json(silent=True) or {}
+    upto = data.get("upto")
+    if upto is not None and (type(upto) is not int or upto < 0):
+        return fail("bad_request", "Invalid request.", 400)
+
+    def run():
+        result = chat_clear.clear(session["student_id"], cid, upto)
+        batch_id = result.pop("batch_id")
+        body, status = ok(result)
+        if batch_id:                              # back up after the answer is sent: pictures/videos can take a while
+            body.call_on_close(lambda: chat_clear.ensure_backup(batch_id))
+        return body, status
+    return _wrap(run)
+
+
+@app.route("/api/chat/push-ack", methods=["POST"])
+def api_chat_push_ack():
+    """Called by the service worker. No login cookie or CSRF needed: the signed token names the message and recipient."""
+    data = request.get_json(silent=True)
+    who = chat_push_ack.read(data.get("token") if isinstance(data, dict) else None)
+    if who is None:
+        return fail("bad_token", "Invalid or expired token.", 400)
+    if not _bucket_ok("pushack:%s" % who[0], 240, 60, fail_open=True):
+        return fail("rate_limited", "Too many requests.", 429)
+    chat.ack_delivered(*who)
+    return ok({})

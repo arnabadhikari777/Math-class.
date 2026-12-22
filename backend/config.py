@@ -103,6 +103,15 @@ CHAT_PUSH_INCLUDE_MESSAGE_PREVIEW = _bool_env("CHAT_PUSH_INCLUDE_MESSAGE_PREVIEW
 PUSH_NOTIFICATION_ICON = _icon_env()
 ANNOUNCEMENT_DUPLICATE_WINDOW_SECONDS = _int_env("ANNOUNCEMENT_DUPLICATE_WINDOW_SECONDS", 60, 0, 3600)
 
+# ---- Chat media limits, Clear Chat retention and backup folder ------------------------------------------------------
+CHAT_MAX_IMAGE_SIZE_MB = _int_env("CHAT_MAX_IMAGE_SIZE_MB", 10, 1, 25)
+CHAT_MAX_VIDEO_SIZE_MB = _int_env("CHAT_MAX_VIDEO_SIZE_MB", 50, 1, 95)
+CHAT_CLEAR_RETENTION_DAYS = _int_env("CHAT_CLEAR_RETENTION_DAYS", 30, 1, 365)
+# Outside the project folder on purpose, so replacing the project on the server never removes the backups.
+CHAT_BACKUP_DIR = os.environ.get("CHAT_BACKUP_DIR", "").strip() or os.path.join(
+    os.path.dirname(BASE_DIR), "mathclass_chat_backups")
+MAX_CONTENT_LENGTH = max(MAX_CONTENT_LENGTH, (max(CHAT_MAX_IMAGE_SIZE_MB, CHAT_MAX_VIDEO_SIZE_MB) + 5) * 1024 * 1024)
+
 # ---- Chat Status Engine (separate Vercel project: Go presence + Rust receipts) -------------------------------------
 # OPTIONAL. When it is off, misconfigured, or Vercel is down, the existing SQLite chat keeps working on its own.
 # Only the PUBLIC values (API url, intervals) ever reach the browser; the signing secret never leaves this server.

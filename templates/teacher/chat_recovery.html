@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Chat Recovery{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Chat Recovery</h1><p>Chats that both students cleared. You can restore them until the retention period ends. Message text is not shown here.</p></div></div>
+{% if not items %}
+<div class="card"><p class="empty-state">Nothing to recover</p></div>
+{% else %}
+{% for it in items %}
+<div class="card" style="margin-bottom:1rem">
+  <h2>{{ it.name_a }} and {{ it.name_b }}</h2>
+  <p>Chat cleared: {{ it.cleared_at }}<br>Deletion pending since: {{ it.pending_at }}<br>
+     <strong>{{ it.days_left }} day{{ '' if it.days_left == 1 else 's' }} left</strong>, {{ it.messages }} message{{ '' if it.messages == 1 else 's' }}</p>
+  {% if not it.backup_ok %}<p class="helper-text">The backup is not complete yet. It is retried automatically, and nothing is deleted without it.</p>{% endif %}
+  <form method="POST" action="{{ url_for('teacher_chat_restore', batch_id=it.id) }}" style="margin-top:.8rem" data-confirm="Restore this chat for {{ it.name_a }} and {{ it.name_b }}?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-primary" type="submit">Restore</button>
+  </form>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}

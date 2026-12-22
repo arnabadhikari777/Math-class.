@@ -42,6 +42,7 @@ import backend.routes.teacher.tests          # noqa: E402,F401
 import backend.routes.teacher.results        # noqa: E402,F401
 import backend.routes.teacher.cleanup        # noqa: E402,F401
 import backend.routes.teacher.communication  # noqa: E402,F401
+import backend.routes.teacher.chat_recovery  # noqa: E402,F401
 
 from backend.middleware import guards                                       # noqa: E402
 from backend.routes.api import ai_admin, ai_api, public_api, student_api, teacher_api  # noqa: E402

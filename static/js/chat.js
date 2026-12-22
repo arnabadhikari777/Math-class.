@@ -826,6 +826,76 @@
         listTimer = setInterval(function () { if (visible() && state.tab !== "people") loadList(); }, 8000);
     }
 
+    /* ---------- local cache (IndexedDB) + Clear Chat state ---------- */
+    var ME = parseInt(app.getAttribute("data-me") || "0", 10);
+    var store = (!READONLY && window.ChatStore) ? window.ChatStore(ME) : null;
+    var AUTO_CACHE_BYTES = 15 * 1024 * 1024;           // bigger videos / files are not downloaded just to be cached
+    var blobChain = Promise.resolve(), localUrls = [];
+    function cacheMessages(cid, msgs) {
+        if (!store) return;
+        var real = msgs.filter(function (m) { return typeof m.id === "number"; });
+        store.put(cid, real);
+        real.forEach(function (m) {
+            var a = m.attachment;
+            if (!a || (a.size || 0) > AUTO_CACHE_BYTES || typeof window.indexedDB === "undefined") return;
+            var url = a.kind === "image" ? safeUrl(a.url) : a.url;
+            if (!url) return;
+            blobChain = blobChain.then(function () {
+                return store.blob(cid, m.id).then(function (have) {
+                    if (have) return null;
+                    return fetch(url, a.kind === "image" ? { mode: "cors", credentials: "omit" } : { credentials: "same-origin" })
+                        .then(function (r) { return r.ok ? r.blob() : null; })
+                        .then(function (b) { return b && b.size <= AUTO_CACHE_BYTES ? store.setBlob(cid, m.id, b) : null; });
+                });
+            }).catch(function () { /* caching is optional */ });
+        });
+    }
+    // Saved copies of messages the server did not return (or all of them when it cannot be reached).
+    function withLocalBlobs(cid, msgs) {
+        return Promise.all(msgs.map(function (m) {
+            if (!m.attachment) return m;
+            return store.blob(cid, m.id).then(function (b) {
+                if (b) { m.attachment.localUrl = URL.createObjectURL(b); localUrls.push(m.attachment.localUrl); }
+                return m;
+            });
+        }));
+    }
+    function savedCopies(cid, d) {
+        if (!store) return Promise.resolve([]);
+        var have = {}, hidden = {}, first = d.messages.length ? d.messages[0].id : 0;
+        d.messages.forEach(function (m) { have[m.id] = true; });
+        (d.hidden_ids || []).forEach(function (id) { hidden[id] = true; });
+        store.remove(cid, d.hidden_ids || []);
+        return store.all(cid).then(function (rows) {
+            return withLocalBlobs(cid, rows.filter(function (m) {
+                return !have[m.id] && !hidden[m.id] && m.id > (d.cleared_upto || 0) && (!d.has_more || (first && m.id > first));
+            }));
+        });
+    }
+    // The server's "epoch" changes when this chat is cleared (any device) or restored: drop the old copy first.
+    function syncCache(cid, epoch) {
+        if (!store || epoch === undefined) return Promise.resolve();
+        return store.meta(cid).then(function (meta) {
+            var old = meta ? meta.epoch : null;
+            var wipe = old !== null && old !== epoch;
+            return (wipe ? store.wipe(cid) : Promise.resolve()).then(function () {
+                return store.setMeta(cid, { epoch: epoch });
+            });
+        });
+    }
+    // Start this room again. ``drop`` = cleared or restored, so the saved copy is stale. Without it (the server is back after
+    // being unreachable) the copy is kept and the normal epoch check decides.
+    function reloadRoom(cid, drop) {
+        var wipe = (drop && store) ? store.wipe(cid) : Promise.resolve();
+        wipe.then(function () {
+            if (!room || room.id !== cid) return;
+            clearInterval(pollTimer);
+            room = null;
+            openRoom(cid, false);
+            loadList();
+        });
+    }
+
     /* ---------- room ---------- */
     var msgsBox = document.getElementById("roomMsgs"), items = document.getElementById("roomItems");
     var form = document.getElementById("roomForm"), text = document.getElementById("roomText");
@@ -834,7 +904,9 @@
     var room = null, pollTimer = null, typingSent = 0, typingStop = null;
 
     function resetRoom(cid) {
-        room = { id: cid, byId: {}, pending: [], fresh: {}, after: 0, firstId: 0, since: null, peerName: "", hasMore: false,
+        localUrls.forEach(function (u) { URL.revokeObjectURL(u); });
+        localUrls = [];
+        room = { id: cid, epoch: undefined, videos: {}, byId: {}, pending: [], fresh: {}, after: 0, firstId: 0, since: null, peerName: "", hasMore: false,
                  busy: false, seenSent: 0, sel: [], deleting: false, stick: true, unseenBelow: 0, loaded: false, reply: null, editing: null, file: null };
         items.textContent = "";
         clearComposerState();
@@ -879,7 +951,7 @@
         var q = el("div", "quote" + (r.mine ? " q-mine" : ""));
         var tx = el("div", "q-txt");
         tx.appendChild(el("strong", null, r.mine ? "You" : (room.peerName || "Classmate")));
-        tx.appendChild(el("span", null, r.deleted ? "This message was deleted" : (r.text || "")));
+        tx.appendChild(el("span", null, r.gone ? "Message no longer available" : r.deleted ? "This message was deleted" : (r.text || "")));
         q.appendChild(tx);
         if (!r.deleted) {                                  // photo -> small picture, document -> file icon
             var th = r.kind === "image" ? (safeUrl(r.thumb) || (/^blob:/.test(r.thumb || "") ? r.thumb : "")) : "";
@@ -892,18 +964,29 @@
     function attachmentBlock(m) {
         var a = m.attachment;
         if (!a) return null;
+        if (a.kind === "video") {
+            var vsrc = a.localUrl || (m.pending ? (a.blob || "") : a.url);
+            var v = room.videos[m.id];
+            if (!v || v.getAttribute("src") !== vsrc) {          // keep the element so polling never restarts playback
+                v = room.videos[m.id] = el("video", "att-video");
+                v.controls = true; v.preload = "metadata"; v.setAttribute("playsinline", ""); v.setAttribute("src", vsrc);
+                v.setAttribute("aria-label", a.name || "Video");
+            }
+            return v;
+        }
         if (a.kind === "image") {
-            var src = safeUrl(a.url) || (m.pending && /^blob:/.test(a.url || "") ? a.url : "");
+            var src = a.localUrl || safeUrl(a.url) || (m.pending && /^blob:/.test(a.url || "") ? a.url : "");
             if (!src) return null;
             var link = el("a", "att-img");
             link.href = safeUrl(a.full) || src; link.target = "_blank"; link.rel = "noopener noreferrer";
             var im = el("img");
-            im.src = src; im.alt = a.name || "Photo"; im.loading = "lazy"; im.decoding = "async";
+            im.src = src; im.alt = a.name || "Photo";
+            if (a.localUrl) link.href = a.localUrl; im.loading = "lazy"; im.decoding = "async";
             link.appendChild(im);
             return link;
         }
         var f = el("a", "att-file");
-        if (!m.pending) { f.href = a.url; f.setAttribute("download", a.name || "file"); }
+        if (!m.pending) { f.href = a.localUrl || a.url; f.setAttribute("download", a.name || "file"); }
         f.appendChild(ic("fa-file-lines"));
         var t = el("span", "att-t");
         t.appendChild(el("strong", null, a.name || "File"));
@@ -935,6 +1018,12 @@
             meta.appendChild(tick(Engine.status(m)));
         }
         b.appendChild(meta);
+        if (m.pending && !m.failed && m.file) {
+            var prog = el("progress", "up-progress");
+            prog.max = 100; prog.value = m.progress || 0;
+            prog.setAttribute("aria-label", "Uploading");
+            b.appendChild(prog);
+        }
         if (m.pending && m.failed) {
             var retry = el("button", "btn btn-sm btn-outline retry", "Not sent - tap to retry");
             retry.type = "button";
@@ -957,7 +1046,7 @@
     var attachBtn = document.getElementById("roomAttachBtn");
     function previewOf(m) {
         if (m.deleted) return "";
-        if (m.attachment) return m.attachment.kind === "image" ? "Photo" : (m.attachment.name || "File");
+        if (m.attachment) return m.attachment.kind === "image" ? "Photo" : m.attachment.kind === "video" ? "Video" : (m.attachment.name || "File");
         return (m.body || "").slice(0, 100);
     }
     function showBar(icon, title, txt, thumb) {
@@ -1000,6 +1089,9 @@
         fileInput.value = "";
         document.getElementById("attachThumb").hidden = true;
         document.getElementById("attachIcon").hidden = true;
+        var av = document.getElementById("attachVideo");
+        if (av) { av.hidden = true; av.removeAttribute("src"); }
+        [galleryInput, cameraInput].forEach(function (i) { if (i) i.value = ""; });
     }
     function clearComposerState() {
         if (typeof bar === "undefined") return;
@@ -1010,23 +1102,51 @@
         grow();
         attachBtn.disabled = READONLY;
     }
+    var galleryInput = document.getElementById("roomGallery"), cameraInput = document.getElementById("roomCamera");
+    var attachMenu = document.getElementById("attachMenu");
+    function limitMb(name, fallback) { return parseInt(app.getAttribute(name), 10) || fallback; }
     function pickFile(f) {
         if (!f || !room) return;
-        if (f.size > 10 * 1024 * 1024) { toast("error", "The file is larger than 10 MB."); fileInput.value = ""; return; }
-        if (!f.size) { toast("error", "The file is empty."); fileInput.value = ""; return; }
-        clearFile();
         var isImg = /^image\/(jpeg|png|webp|gif)$/.test(f.type);
-        room.file = { file: f, isImage: isImg, url: isImg ? URL.createObjectURL(f) : null };
-        var th = document.getElementById("attachThumb"), icn = document.getElementById("attachIcon");
-        if (isImg) { th.src = room.file.url; th.hidden = false; icn.hidden = true; } else { th.hidden = true; icn.hidden = false; }
+        var isVid = /\.(mp4|m4v|mov|webm)$/i.test(f.name);
+        var mb = isImg ? limitMb("data-max-image", 10) : isVid ? limitMb("data-max-video", 50) : 10;
+        function refuse(msg) { toast("error", msg); clearFile(); syncSend(); }
+        if (f.size > mb * 1024 * 1024) { refuse((isImg ? "The picture" : isVid ? "The video" : "The file") + " is larger than " + mb + " MB."); return; }
+        if (!f.size) { refuse("The file is empty."); return; }
+        clearFile();
+        room.file = { file: f, isImage: isImg, isVideo: isVid, url: (isImg || isVid) ? URL.createObjectURL(f) : null };
+        var th = document.getElementById("attachThumb"), icn = document.getElementById("attachIcon"), av = document.getElementById("attachVideo");
+        th.hidden = !isImg; icn.hidden = isImg || isVid;
+        if (isImg) th.src = room.file.url;
+        if (av) { av.hidden = !isVid; if (isVid) av.src = room.file.url; }
         document.getElementById("attachName").textContent = f.name;
         document.getElementById("attachSize").textContent = fmtSize(f.size);
         attachBox.hidden = false;
         syncSend();
         text.focus();
     }
-    attachBtn.addEventListener("click", function () { if (!READONLY && room && !room.editing) fileInput.click(); });
-    fileInput.addEventListener("change", function () { pickFile(fileInput.files && fileInput.files[0]); });
+    function closeAttachMenu() { if (attachMenu) { attachMenu.hidden = true; attachBtn.setAttribute("aria-expanded", "false"); } }
+    attachBtn.addEventListener("click", function (e) {
+        if (READONLY || !room || room.editing) return;
+        e.stopPropagation();
+        if (!attachMenu) { fileInput.click(); return; }
+        attachMenu.hidden = !attachMenu.hidden;
+        attachBtn.setAttribute("aria-expanded", attachMenu.hidden ? "false" : "true");
+    });
+    if (attachMenu) {
+        if (hoverDevice.matches) attachMenu.querySelector('[data-pick="roomCamera"]').hidden = true;     // desktop: no camera capture
+        attachMenu.addEventListener("click", function (e) {
+            var b = e.target.closest("[data-pick]");
+            if (!b) return;
+            closeAttachMenu();
+            document.getElementById(b.getAttribute("data-pick")).click();
+        });
+        document.addEventListener("click", function (e) { if (!attachMenu.hidden && !e.target.closest("#attachMenu")) closeAttachMenu(); });
+        document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeAttachMenu(); });
+    }
+    [fileInput, galleryInput, cameraInput].forEach(function (input) {
+        if (input) input.addEventListener("change", function () { pickFile(input.files && input.files[0]); });
+    });
     document.getElementById("attachRemove").addEventListener("click", function () { clearFile(); syncSend(); });
     document.getElementById("barCancel").addEventListener("click", cancelBar);
 
@@ -1186,7 +1306,7 @@
         if (e.pointerType === "mouse") return;                 // mouse: right click / Ctrl+click instead (below); no swipe on desktop
         if (e.isPrimary === false) return;
         var hit = rowOf(e.target);
-        if (!hit || !selectable(room.byId[hit.id])) return;
+        if (!hit || !selectable(room.byId[hit.id]) || e.target.closest("video")) return;
         var p = { id: hit.id, pid: e.pointerId, x: e.clientX, y: e.clientY, mode: "", dx: 0, timer: null, bubble: null, arrow: null, armed: false };
         p.timer = setTimeout(function () {
             if (g !== p) return;
@@ -1212,7 +1332,7 @@
         if (READONLY || !room) return;
         var hit = rowOf(e.target);
         if (!hit || !selectable(room.byId[hit.id])) return;
-        if (e.target.closest("a, button, .quote")) return;     // links, attachments, retry and reply quotes keep their normal click
+        if (e.target.closest("a, button, video, .quote")) return;     // links, attachments, retry and reply quotes keep their normal click
         if (room.sel.length) toggleSel(hit.id);
         else if (e.ctrlKey || e.metaKey) ensureSel(hit.id);   // desktop shortcut for "start selecting"
     }, true);
@@ -1294,7 +1414,8 @@
             if (!r.ok) return { ok: false, message: errMsg(r, "Could not delete") };
             if (!room) return { ok: true };
             if (mode === "all") { m.deleted = true; m.body = ""; m.attachment = null; m.reply = null; syncQuotes(m); if (room.editing === m) cancelBar(); }
-            else delete room.byId[m.id];
+            else { delete room.byId[m.id]; if (store) store.remove(room.id, [m.id]); }
+            if (store && mode === "all") store.put(room.id, [m]);
             return { ok: true };
         });
     }
@@ -1460,14 +1581,11 @@
         var known = state.chats.filter(function (c) { return c.id === cid; })[0];      // show the name instantly if the list knows it
         if (known) { document.getElementById("roomName").textContent = known.peer.name; setPeerAvatar(known.peer.name, known.peer.avatar); room.peerName = known.peer.name; room.peerId = known.peer.id; }
         if (push !== false && window.history && history.pushState) history.pushState({ c: cid }, "", "/chat/" + cid);
-        api("/api/chat/c/" + cid + "/messages").then(function (r) {
-            if (!room || room.id !== cid) return;
-            if (!r.ok) { toast("error", errMsg(r, "Could not open chat")); closeRoom(); return; }
-            var d = r.data;
+        function show(d, saved) {
             room.loaded = true;
             room.hasMore = d.has_more;
             older.hidden = !d.has_more;
-            d.messages.forEach(function (m) {
+            saved.concat(d.messages).forEach(function (m) {
                 room.byId[m.id] = m;
                 if (typeof m.id === "number" && m.id > room.after) room.after = m.id;
             });
@@ -1481,6 +1599,28 @@
             Engine.refreshPresence();
             pollTimer = setInterval(pollRoom, 2500);
             if (hoverDevice.matches && !READONLY) text.focus({ preventScroll: true });   // on phones don't pop the keyboard up by itself
+        }
+        api("/api/chat/c/" + cid + "/messages").then(function (r) {
+            if (!room || room.id !== cid) return;
+            if (!r.ok) {
+                var lost = r.offline || (r.error && (r.error.code === "not_found" || !r.error.code));
+                (store && lost ? store.all(cid).then(function (rows) { return withLocalBlobs(cid, rows); }) : Promise.resolve([]))
+                    .then(function (rows) {
+                        if (!room || room.id !== cid) return;
+                        if (!rows.length) { toast("error", errMsg(r, "Could not open chat")); closeRoom(); return; }
+                        toast("info", "Showing the copy saved on this device.");
+                        show({ messages: rows, has_more: false }, []);
+                    });
+                return;
+            }
+            var d = r.data;
+            room.epoch = d.epoch;
+            if (!store) { show(d, []); return; }
+            syncCache(cid, d.epoch).then(function () { return savedCopies(cid, d); }).then(function (saved) {
+                if (!room || room.id !== cid) return;
+                cacheMessages(cid, d.messages);
+                show(d, saved);
+            });
         });
         renderChats();
     }
@@ -1522,6 +1662,12 @@
             room.busy = false;
             if (!r.ok) return;
             var d = r.data, changed = false, incoming = 0;
+            if (room.epoch !== undefined && d.epoch !== room.epoch) { reloadRoom(cid, true); return; }
+            if (room.epoch === undefined && d.epoch !== undefined) { reloadRoom(cid, false); return; }    // was showing the saved copy
+            if (store) {
+                cacheMessages(cid, d.messages.concat(d.updates.filter(function (m) { return !m.hidden; })));
+                store.remove(cid, d.updates.filter(function (m) { return m.hidden; }).map(function (m) { return m.id; }));
+            }
             d.messages.forEach(function (m) {
                 if (room.byId[m.id]) return;
                 room.byId[m.id] = m;
@@ -1551,6 +1697,7 @@
         api("/api/chat/c/" + cid + "/messages?before=" + room.firstId).then(function (r) {
             btn.disabled = false;
             if (!r.ok || !room || room.id !== cid) return;
+            cacheMessages(cid, r.data.messages);
             r.data.messages.forEach(function (m) { room.byId[m.id] = m; });
             if (r.data.messages.length) room.firstId = r.data.messages[0].id;
             older.hidden = !r.data.has_more;
@@ -1566,14 +1713,27 @@
         Engine.afterSend(m, cid);                     // signed "sent" (+ optional notify) events; strips them from the message
         room.byId[m.id] = m;
         if (typeof m.id === "number" && m.id > room.after) room.after = m.id;
+        if (store) {
+            if (p.file && p.file.size <= limitMb("data-max-video", 50) * 1024 * 1024) store.setBlob(cid, m.id, p.file);
+            cacheMessages(cid, [m]);
+        }
         render("bottom");
         loadList();
     }
-    function postForm(url, form) {
-        return fetch(url, { method: "POST", credentials: "same-origin", cache: "no-store",
-            headers: { Accept: "application/json", "X-CSRFToken": CSRF }, body: form })
-            .then(function (r) { return r.json().catch(function () { return { ok: false, error: { message: "Server error" } }; }); })
-            .catch(function () { return { ok: false, error: { message: "No connection" }, offline: true }; });
+    function postForm(url, form, onProgress) {          // XHR, because fetch cannot report upload progress
+        return new Promise(function (resolve) {
+            var x = new window.XMLHttpRequest();
+            function lost() { resolve({ ok: false, error: { message: "No connection" }, offline: true }); }
+            x.open("POST", url);
+            x.setRequestHeader("Accept", "application/json");
+            x.setRequestHeader("X-CSRFToken", CSRF);
+            if (x.upload) x.upload.onprogress = function (e) { if (e.lengthComputable) onProgress(Math.round(e.loaded * 100 / e.total)); };
+            x.onload = function () {
+                try { resolve(JSON.parse(x.responseText)); } catch (err) { resolve({ ok: false, error: { message: x.status === 413 ? "The file is too large." : "Server error" } }); }
+            };
+            x.onerror = x.onabort = x.ontimeout = lost;
+            x.send(form);
+        });
     }
     function attempt(cid, p, n) {
         var req;
@@ -1583,7 +1743,12 @@
             fd.append("uuid", p.uuid);
             fd.append("body", p.body || "");
             if (p.reply_to) fd.append("reply_to", p.reply_to);
-            req = postForm("/api/chat/c/" + cid + "/attachments", fd);
+            p.progress = 0;
+            req = postForm("/api/chat/c/" + cid + "/attachments", fd, function (pct) {
+                p.progress = pct;
+                var bar = items.querySelector('.msg[data-id="' + p.id + '"] .up-progress');
+                if (bar) bar.value = pct;
+            });
         } else {
             req = api("/api/chat/c/" + cid + "/messages", { body: { uuid: p.uuid, body: p.body, reply_to: p.reply_to || null } });
         }
@@ -1611,7 +1776,7 @@
         }
         if (fileObj) {
             p.file = fileObj.file;
-            p.kind = fileObj.isImage ? "image" : "file";
+            p.kind = fileObj.isImage ? "image" : fileObj.isVideo ? "video" : "file";
             p.attachment = { kind: p.kind, url: fileObj.url || "", blob: fileObj.url, name: fileObj.file.name, size: fileObj.file.size };
             fileObj.url = null;                      // the pending bubble owns the preview URL now
         }
@@ -1629,7 +1794,7 @@
         sendBtn.disabled = true;
         api("/api/chat/messages/" + m.id + "/edit", { body: { body: body } }).then(function (r) {
             if (!room) return;
-            if (r.ok) { room.byId[m.id] = r.data.message; syncQuotes(r.data.message); cancelBar(); render(); loadList(); }
+            if (r.ok) { room.byId[m.id] = r.data.message; cacheMessages(room.id, [r.data.message]); syncQuotes(r.data.message); cancelBar(); render(); loadList(); }
             else { toast("error", errMsg(r, "Could not edit")); syncSend(); }
         });
     }
@@ -1673,6 +1838,61 @@
     });
     if (READONLY) { text.disabled = true; text.placeholder = "Read-only (viewing as a student)"; sendBtn.disabled = true; attachBtn.disabled = true; }
     text.addEventListener("keydown", function (e) { if (e.key === "Escape" && room && (room.reply || room.editing)) { cancelBar(); } });
+
+    /* ---------- header menu (add future chat actions to HEADER_ACTIONS) ---------- */
+    var headBtn = document.getElementById("headMore"), headMenu = document.getElementById("headMenu");
+    var HEADER_ACTIONS = [{ label: "Clear Chat", icon: "fa-trash", run: clearChat }];
+    function closeHeadMenu() { headMenu.hidden = true; headBtn.setAttribute("aria-expanded", "false"); }
+    function clearChat() {
+        if (!room || READONLY) return;
+        var cid = room.id, upto = room.after;
+        closeSelDialog();
+        var ov = el("div", "sel-dialog-ov"), card = el("div", "sel-dialog");
+        ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Clear this chat?");
+        card.appendChild(el("h3", null, "Clear this chat?"));
+        card.appendChild(el("p", "dialog-note", "Its messages disappear for you, including the copy saved on this device. Your classmate still sees them."));
+        var yes = el("button", "danger", "Clear Chat"), no = el("button", "cancel", "Cancel");
+        yes.type = no.type = "button";
+        no.addEventListener("click", closeSelDialog);
+        yes.addEventListener("click", function () {
+            yes.disabled = true;
+            api("/api/chat/c/" + cid + "/clear", { body: { upto: upto } }).then(function (r) {
+                closeSelDialog();
+                if (!r.ok) { toast("error", errMsg(r, "Could not clear the chat")); return; }
+                toast("success", "Chat cleared for you.");
+                reloadRoom(cid, true);
+            });
+        });
+        card.appendChild(yes); card.appendChild(no);
+        ov.appendChild(card);
+        ov.addEventListener("click", function (e) { if (e.target === ov) closeSelDialog(); });
+        document.body.appendChild(ov);
+        selDialog = ov;
+        no.focus();
+    }
+    if (headBtn && headMenu) {
+        if (READONLY) headBtn.hidden = true;
+        HEADER_ACTIONS.forEach(function (a) {
+            var b = el("button");
+            b.type = "button";
+            b.setAttribute("role", "menuitem");
+            b.appendChild(ic(a.icon));
+            b.appendChild(el("span", null, a.label));
+            b.addEventListener("click", function () { closeHeadMenu(); a.run(); });
+            headMenu.appendChild(b);
+        });
+        headBtn.addEventListener("click", function (e) {
+            e.stopPropagation();
+            headMenu.hidden = !headMenu.hidden;
+            headBtn.setAttribute("aria-expanded", headMenu.hidden ? "false" : "true");
+        });
+        document.addEventListener("click", function (e) { if (!headMenu.hidden && !headMenu.contains(e.target)) closeHeadMenu(); });
+        document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeHeadMenu(); });
+    }
+    // acknowledgements the service worker could not send earlier (offline) are retried now
+    if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+        navigator.serviceWorker.ready.then(function (reg) { if (reg.active) reg.active.postMessage("flush-acks"); });
+    }
 
     /* ---------- status engine wiring (no-ops while the engine is off) ---------- */
     Engine.set("watchIds", function () {

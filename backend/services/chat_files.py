@@ -33,6 +33,9 @@ TYPES = {        # extension -> (download mime type, kind of signature check)
 }
 
 
+VIDEO_TYPES = {".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm"}
+
+
 class FileError(ValueError):
     """The message is safe to show to the student."""
 
@@ -74,6 +77,69 @@ def validate(filename, data):
     if not ok:
         raise FileError("This file looks damaged or is not a real %s file." % ext.lstrip(".").upper())
     return (name or "file" + ext), ext, mime
+
+
+def _mp4_ok(fh, size):
+    """Walk the top-level boxes: a complete MP4/MOV has ftyp + moov (with a video track) and no box past the end."""
+    pos, seen, video = 0, set(), False
+    while pos + 8 <= size:
+        fh.seek(pos)
+        head = fh.read(16)
+        length, kind = int.from_bytes(head[:4], "big"), head[4:8]
+        header = 8
+        if length == 1:
+            length, header = int.from_bytes(head[8:16], "big"), 16
+        elif length == 0:
+            length = size - pos
+        if length < header or pos + length > size:
+            return False
+        if kind == b"moov":
+            if length > 32 * 1024 * 1024:
+                return False
+            fh.seek(pos)
+            video = b"vide" in fh.read(length)
+        seen.add(kind)
+        pos += length
+    return b"ftyp" in seen and video
+
+
+def video_extension(filename):
+    ext = os.path.splitext(secure_filename(os.path.basename(filename or "")) or "")[1].lower()
+    return ext if ext in VIDEO_TYPES else None
+
+
+def save_video(stream, filename, limit, folder=None):
+    """Stream a video to the private folder, then check size and real content. Returns (stored, size, mime)."""
+    ext = video_extension(filename)
+    if not ext:
+        raise FileError("Only MP4, MOV or WebM videos are allowed.")
+    folder = folder or CHAT_FOLDER
+    os.makedirs(folder, exist_ok=True)
+    stored = uuid.uuid4().hex + ext
+    final = os.path.join(folder, stored)
+    tmp, size = final + ".part", 0
+    try:
+        with open(tmp, "xb") as out:
+            for block in iter(lambda: stream.read(1 << 20), b""):
+                size += len(block)
+                if size > limit:
+                    raise FileError("The video is larger than %d MB." % (limit // (1024 * 1024)))
+                out.write(block)
+        if not size:
+            raise FileError("The file is empty.")
+        with open(tmp, "rb") as fh:
+            if ext == ".webm":
+                head = fh.read(4096)
+                ok = head[:4] == b"\x1a\x45\xdf\xa3" and b"webm" in head
+            else:
+                ok = _mp4_ok(fh, size)
+        if not ok:
+            raise FileError("This video looks damaged, incomplete or is not a real video file.")
+        os.replace(tmp, final)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+    return stored, size, VIDEO_TYPES[ext]
 
 
 def save(data, ext, folder=None):

@@ -27,7 +27,7 @@ EMAIL_SENDER_ORIGIN = "https://email-sender-wy5o.onrender.com"
 def _connect_src():
     # The Hybrid Question Bank page (teacher only) calls the Hybrid API straight from the browser, so that ONE origin is allowed.
     # The Chat Status Engine (Vercel) is called straight from the chat page, so that ONE origin is allowed - and only when enabled.
-    return "'self' %s%s%s" % (EMAIL_SENDER_ORIGIN, (" " + HYBRID_API_URL) if HYBRID_ENABLED else "",
+    return "'self' https://res.cloudinary.com %s%s%s" % (EMAIL_SENDER_ORIGIN, (" " + HYBRID_API_URL) if HYBRID_ENABLED else "",
                              (" " + CHAT_STATUS_API_URL) if CHAT_STATUS_ENABLED else "")
 
 
@@ -39,6 +39,7 @@ def build_csp(nonce):
         "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com",
         "font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com",
         "img-src 'self' data: blob: https://res.cloudinary.com",
+        "media-src 'self' blob:",
         "connect-src " + _connect_src(),
         "manifest-src 'self'",
         "worker-src 'self'",
@@ -86,8 +87,8 @@ def enforce_https():
 def csrf_protect():
     if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
         return None
-    if request.endpoint == "static":
-        return None
+    if request.endpoint in ("static", "api_chat_push_ack"):
+        return None          # push-ack is called by the service worker: its signed token is the authentication
     sent = request.form.get("csrf_token") or request.headers.get("X-CSRFToken") or ""
     expected = session.get("_csrf_token") or ""
     if expected and sent and hmac.compare_digest(sent, expected):

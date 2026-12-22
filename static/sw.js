@@ -1,4 +1,4 @@
-const CACHE_NAME = 'unpredictable-class-v15';
+const CACHE_NAME = 'unpredictable-class-v16';
 
 // Only truly static, non-login-dependent assets are safe to precache.
 // '/' and '/download' were removed on purpose: those pages render
@@ -30,6 +30,53 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// --- "Delivered" acknowledgement for chat pushes ---
+// Sent only AFTER the notification was really shown on this device. A failed send is kept in IndexedDB and retried
+// (Background Sync where the browser has it, otherwise on the next push / activation / page visit).
+const ACK_URL = '/api/chat/push-ack';
+
+function ackStore(mode, work) {
+  if (!self.indexedDB) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const open = self.indexedDB.open('uc-push-acks', 1);
+    open.onupgradeneeded = () => open.result.createObjectStore('acks');
+    open.onerror = () => resolve(null);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction('acks', mode);
+      const req = work(tx.objectStore('acks'));
+      tx.oncomplete = () => { db.close(); resolve(req ? req.result : null); };
+      tx.onerror = tx.onabort = () => { db.close(); resolve(null); };
+    };
+  });
+}
+
+// true = finished (accepted, or refused for good); false = try again later
+function postAck(token) {
+  return fetch(ACK_URL, {
+    method: 'POST', credentials: 'omit', cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: token })
+  }).then((r) => r.ok || (r.status >= 400 && r.status < 500 && r.status !== 429)).catch(() => false);
+}
+
+function flushAcks() {
+  return ackStore('readonly', (s) => s.getAllKeys()).then((keys) =>
+    (keys || []).reduce((chain, token) => chain.then(() =>
+      postAck(token).then((done) => done ? ackStore('readwrite', (s) => s.delete(token)) : null)), Promise.resolve()));
+}
+
+function acknowledge(token) {
+  return postAck(token).then((done) => {
+    if (done) return flushAcks();
+    return ackStore('readwrite', (s) => s.put(Date.now(), token)).then(() => {
+      if (self.registration.sync) return self.registration.sync.register('push-ack').catch(() => {});
+    });
+  });
+}
+
+self.addEventListener('sync', (event) => { if (event.tag === 'push-ack') event.waitUntil(flushAcks()); });
+self.addEventListener('message', (event) => { if (event.data === 'flush-acks') event.waitUntil(flushAcks()); });
+
 // --- Real push notifications ---
 // Fired by the browser when the server sends a push message (via VAPID),
 // even if this site/app isn't open. Shows a system notification on the
@@ -57,7 +104,9 @@ self.addEventListener('push', (event) => {
     vibrate: [100, 50, 100]
   };
   if (data.tag) options.tag = String(data.tag);   // the same event twice replaces itself
-  event.waitUntil(self.registration.showNotification(String(data.title || 'Unpredictable Class'), options));
+  let shown = self.registration.showNotification(String(data.title || 'Unpredictable Class'), options);
+  if (data.ack) shown = Promise.resolve(shown).then(() => acknowledge(String(data.ack)));
+  event.waitUntil(shown);
 });
 
 self.addEventListener('notificationclick', (event) => {

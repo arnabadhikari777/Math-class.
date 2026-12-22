@@ -203,6 +203,12 @@ def _deliver(job):
         if job["message_id"]:
             msg = conn.execute("SELECT body, kind, status, deleted_for_all FROM chat_messages WHERE id=?",
                                (job["message_id"],)).fetchone()
+    if msg is not None:
+        with get_db() as conn:          # the recipient already cleared this chat: nothing to announce
+            if conn.execute("SELECT 1 FROM chat_clears c JOIN chat_messages m ON m.conversation_id=c.conversation_id "
+                            "WHERE m.id=? AND c.student_id=? AND c.upto_id>=m.id",
+                            (job["message_id"], job["student_id"])).fetchone():
+                wanted = False
     ttl = ttl_for(job["kind"])
     if not wanted or (job["message_id"] and (msg is None or msg["deleted_for_all"] or msg["status"] == "seen")):
         return _finish(job["id"], "skipped")
@@ -214,8 +220,12 @@ def _deliver(job):
         if config.CHAT_PUSH_INCLUDE_MESSAGE_PREVIEW and msg["kind"] == "text":
             clean = " ".join("".join(c for c in msg["body"] if c.isprintable() or c.isspace()).split())
             body = clean[:100] + ("\u2026" if len(clean) > 100 else "")
-    payload = json.dumps({"title": job["title"], "body": body, "url": job["url"], "tag": job["tag"],
-                          "icon": config.PUSH_NOTIFICATION_ICON})
+    data = {"title": job["title"], "body": body, "url": job["url"], "tag": job["tag"],
+            "icon": config.PUSH_NOTIFICATION_ICON}
+    if job["kind"] == "chat" and job["message_id"]:
+        from backend.services import chat_push_ack
+        data["ack"] = chat_push_ack.make(job["student_id"], job["message_id"], ttl)
+    payload = json.dumps(data)
     attempts = job["attempts"] + 1
     try:
         webpush(subscription_info={"endpoint": sub["endpoint"], "keys": {"p256dh": sub["p256dh"], "auth": sub["auth"]}},
