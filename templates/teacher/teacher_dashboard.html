@@ -21,6 +21,10 @@
   <a class="stat stat-link" role="listitem" href="{{ url_for('teacher_contacts') }}" aria-label="New messages: {{ new_contacts }}. Open contact inbox"><span class="stat-ic rose"><i class="fa-solid fa-envelope" aria-hidden="true"></i></span><span class="label">New messages</span><span class="num">{{ new_contacts }}</span><span class="stat-go">Open inbox <i class="fa-solid fa-chevron-right" aria-hidden="true"></i></span></a>
 </div>
 
+<a class="card dbt-card" href="{{ url_for('teacher_live_classes') }}">
+  <div class="dbt-top"><strong><i class="fa-solid fa-video" aria-hidden="true"></i> Live Classroom</strong><span class="text-muted">Create or manage Google Meet classes</span></div>
+</a>
+
 <a class="card dbt-card td-doubts" href="{{ url_for('teacher_doubts') }}">
   <div class="dbt-top"><strong><i class="fa-solid fa-circle-question" aria-hidden="true"></i> Doubt Management</strong><span class="text-muted">Open</span></div>
   <div class="dbt-badges"><span class="badge badge-info">{{ doubt_counts.new }} new</span><span class="badge badge-warn">{{ doubt_counts.pending }} pending</span><span class="badge badge-success">{{ doubt_counts.answered }} answered</span></div>

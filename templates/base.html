@@ -51,6 +51,7 @@
     <a href="{{ url_for('chat_home') }}" data-chat-link class="{{ 'active' if ep in ('chat_home', 'chat_room') }}">Chat</a>
     <a href="{{ url_for('student_profile') }}" class="{{ 'active' if ep == 'student_profile' }}">Profile</a>
     <a href="{{ url_for('doubt_box') }}" class="{{ 'active' if ep.startswith('doubt_') }}">Doubt</a>
+    <a href="{{ url_for('student_live_classes') }}" class="{{ 'active' if ep == 'student_live_classes' }}">Live</a>
   </nav>
   {% elif not is_teacher %}
   <nav class="top-links keep pub-nav" aria-label="Main">
@@ -91,6 +92,7 @@
         <div class="acct-who"><strong>{{ session.get('student_name') or 'Student' }}</strong>{% if session.get('student_class') %}<span>{{ class_display(session.get('student_class')) }}</span>{% endif %}</div>
         <a role="menuitem" href="{{ url_for('student_profile') }}"><i class="fa-solid fa-user" aria-hidden="true"></i> Profile</a>
         <a role="menuitem" href="{{ url_for('doubt_box') }}"><i class="fa-regular fa-folder-open" aria-hidden="true"></i> My Doubts</a>
+        <a role="menuitem" href="{{ url_for('student_live_classes') }}"><i class="fa-solid fa-video" aria-hidden="true"></i> Live Classes</a>
         <a role="menuitem" href="{{ url_for('student_settings') }}"><i class="fa-solid fa-gear" aria-hidden="true"></i> Settings</a>
         <a role="menuitem" href="{{ url_for('download_app') }}"><i class="fa-solid fa-mobile-screen-button" aria-hidden="true"></i> Get the App</a>
         <form method="POST" action="{{ url_for('logout') }}" data-no-busy="1"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -155,6 +157,7 @@
     <div class="side-title">Communication</div>
     <a class="side-link {{ 'active' if ep == 'manage_announcements' }}" href="{{ url_for('manage_announcements') }}"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Notices</a>
     <a class="side-link {{ 'active' if ep.startswith('teacher_doubt') }}" href="{{ url_for('teacher_doubts') }}"><i class="fa-solid fa-circle-question" aria-hidden="true"></i> Doubts{% if teacher_unread %} <span class="notif-badge side-badge">{{ teacher_unread }}</span>{% endif %}</a>
+    <a class="side-link {{ 'active' if ep.startswith('teacher_live') }}" href="{{ url_for('teacher_live_classes') }}"><i class="fa-solid fa-video" aria-hidden="true"></i> Live Classes</a>
     <a class="side-link {{ 'active' if ep == 'teacher_login_activity' }}" href="{{ url_for('teacher_login_activity') }}"><i class="fa-regular fa-clock" aria-hidden="true"></i> Login Activity</a>
     <a class="side-link {{ 'active' if ep == 'teacher_contacts' }}" href="{{ url_for('teacher_contacts') }}"><i class="fa-solid fa-envelope" aria-hidden="true"></i> Inbox</a>
     <a class="side-link {{ 'active' if ep.startswith('api_ai_admin') }}" href="{{ url_for('api_ai_admin.page') }}"><i class="fa-solid fa-robot" aria-hidden="true"></i> AI Chats</a>

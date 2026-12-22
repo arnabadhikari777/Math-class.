@@ -223,3 +223,23 @@ def _hybrid_url_ok(url):
 
 HYBRID_ENABLED = bool(HYBRID_FRONTEND_URL and HYBRID_API_URL and len(HYBRID_SSO_SECRET) >= 32
                       and _hybrid_url_ok(HYBRID_FRONTEND_URL) and _hybrid_url_ok(HYBRID_API_URL))
+
+
+# --- Google Meet live classes ---------------------------------------------------------------------------
+# The teacher connects one Google account; the server then creates a Meet space for every class.
+# Secrets stay on the server. See GOOGLE_MEET_SETUP.md.
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+GOOGLE_REDIRECT_URI = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
+GOOGLE_TOKEN_ENCRYPTION_KEY = os.environ.get("GOOGLE_TOKEN_ENCRYPTION_KEY", "").strip()
+GOOGLE_MEET_SCOPE = "https://www.googleapis.com/auth/meetings.space.created"
+GOOGLE_OAUTH_SCOPES = os.environ.get("GOOGLE_OAUTH_SCOPES", "").split() or ["openid", "email", GOOGLE_MEET_SCOPE]
+GOOGLE_MEET_ACCESS_TYPE = os.environ.get("GOOGLE_MEET_ACCESS_TYPE", "").strip().upper() or "TRUSTED"
+if GOOGLE_MEET_ACCESS_TYPE not in ("OPEN", "TRUSTED", "RESTRICTED"):
+    config_log.warning("GOOGLE_MEET_ACCESS_TYPE must be OPEN, TRUSTED or RESTRICTED; using TRUSTED")
+    GOOGLE_MEET_ACCESS_TYPE = "TRUSTED"
+LIVE_CLASS_JOIN_EARLY_MINUTES = _int_env("LIVE_CLASS_JOIN_EARLY_MINUTES", 5, 0, 30)
+LIVE_CLASS_TEACHER_NAME = os.environ.get("LIVE_CLASS_TEACHER_NAME", "").strip() or "Teacher"
+# TEST MODE: fake links, Google is never called. Honoured only on a local debug run.
+GOOGLE_MEET_MOCK = bool(_bool_env("GOOGLE_MEET_MOCK", False) and DEBUG_MODE
+                        and not any(os.environ.get(k) for k in _PRODUCTION_ENV_HINTS))

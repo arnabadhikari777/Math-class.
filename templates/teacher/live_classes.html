@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Live Classes{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/live.css') }}?v=1">{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Live Classes</h1><p>Google Meet classes, in India Standard Time.</p></div></div>
+
+{% if google.state == 'mock' %}
+<div class="card lc-test"><strong>TEST MODE</strong> Google is not called and no real Meet is created.</div>
+{% elif google.state == 'config' %}
+<div class="card"><h2>Google Meet is not set up</h2>
+  <p>Missing or invalid on the server: {{ google.problems|join(', ') }}. See GOOGLE_MEET_SETUP.md.</p></div>
+{% else %}
+<div class="card lc-google">
+  <div>
+    <strong>{% if google.state == 'connected' %}Google connected{% elif google.state == 'reauth' %}Google needs to be connected again{% else %}Google is not connected{% endif %}</strong>
+    {% if google.email %}<span class="text-muted">{{ google.email }}</span>{% endif %}
+  </div>
+  <div class="lc-actions">
+    <form method="POST" action="{{ url_for('teacher_google_connect') }}" data-no-busy="1"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn {{ 'btn-outline' if google.state == 'connected' else 'btn-primary' }}">{{ 'Reconnect' if google.state != 'disconnected' else 'Connect Google account' }}</button></form>
+    {% if google.state != 'disconnected' %}
+    <form method="POST" action="{{ url_for('teacher_google_disconnect') }}" data-confirm="Disconnect this Google account? Existing Meet links keep working."><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline">Disconnect</button></form>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+
+{% if google.state in ('connected', 'mock') %}
+<div class="card">
+  <h2>Create a live class</h2>
+  <form method="POST" action="{{ url_for('teacher_live_create') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="request_key" value="{{ request_key }}">
+    {% with v = form %}{% include "partials/_live_form.html" %}{% endwith %}
+    <button class="btn btn-primary">Create Live Class</button>
+  </form>
+</div>
+{% endif %}
+
+{% for key, heading in [('live', 'Running now'), ('upcoming', 'Upcoming'), ('completed', 'Completed'), ('cancelled', 'Cancelled')] %}
+<section class="card">
+  <h2>{{ heading }} <span class="badge badge-gray">{{ groups[key]|length }}</span></h2>
+  {% if groups[key] %}
+  <ul class="lc-list">
+    {% for c in groups[key] %}
+    <li class="lc-item">
+      <div class="lc-body">
+        <h3>{{ c.title }}</h3>
+        <p>{{ c.date_label }}, {{ c.time_label }}, {{ c.duration_minutes }} min. {{ class_display(c.class_name) if c.class_name else 'All classes' }}{% if c.subject %}, {{ c.subject }}{% endif %}</p>
+      </div>
+      <div class="lc-actions">
+        {% if key in ('live', 'upcoming') and c.meeting_uri %}
+        <a class="btn btn-sm btn-primary" href="{{ c.meeting_uri }}" target="_blank" rel="noopener noreferrer">Open Meet</a>
+        <button type="button" class="btn btn-sm btn-outline" data-copy="{{ c.meeting_uri }}">Copy link</button>
+        {% endif %}
+        <a class="btn btn-sm btn-outline" href="{{ url_for('teacher_live_detail', class_id=c.id) }}">{{ 'Details and edit' if key in ('live', 'upcoming') else 'Details' }}</a>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="text-muted">No classes here.</p>{% endif %}
+</section>
+{% endfor %}
+{% endblock %}
+{% block extra_js %}<script src="{{ url_for('static', filename='js/live.js') }}?v=1" defer></script>{% endblock %}

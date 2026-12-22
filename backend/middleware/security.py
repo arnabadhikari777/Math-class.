@@ -45,7 +45,7 @@ def build_csp(nonce):
         "worker-src 'self'",
         "object-src 'none'",
         "base-uri 'self'",
-        "form-action 'self' %s" % EMAIL_SENDER_ORIGIN,
+        "form-action 'self' %s https://accounts.google.com" % EMAIL_SENDER_ORIGIN,  # Google connect button redirects there
         "frame-ancestors 'self'",
     ])
 
