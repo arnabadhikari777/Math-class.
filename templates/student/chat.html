@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Chat{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}?v=10">{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}?v=11">{% endblock %}
 {% block content %}
 <div id="chatApp" class="chat-app" data-conv="{{ conv_id or '' }}" data-tab="{{ tab }}" data-readonly="{{ 1 if readonly else 0 }}" data-me="{{ me }}" data-max-image="{{ max_image_mb }}" data-max-video="{{ max_video_mb }}">
   <section class="chat-side" id="chatSide">

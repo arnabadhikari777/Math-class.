@@ -7,6 +7,7 @@
     "use strict";
     var CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
     var app = document.getElementById("chatApp");
+    var API_BASE = (app && app.getAttribute("data-api-base")) || "/api/chat";
     var READONLY = !!(app && app.getAttribute("data-readonly") === "1");
     var phone = window.matchMedia("(max-width: 768px)");
     var hoverDevice = window.matchMedia("(hover: hover)");
@@ -168,7 +169,7 @@
             if (S.token && now() < S.exp) return Promise.resolve(S.token);
             if (S.pending) return S.pending;
             if (now() < S.retryAt) return Promise.resolve(null);
-            S.pending = api("/api/chat/status-token").then(function (r) {
+            S.pending = api(API_BASE + "/status-token").then(function (r) {
                 S.pending = null;
                 if (r && r.ok && r.data && r.data.enabled && r.data.token) {
                     S.cfg = r.data; S.token = r.data.token; S.readonly = !!r.data.readonly;
@@ -384,7 +385,7 @@
                 if (S.off || S.readonly) { items.forEach(drop); return; }
                 if (!t) { items.forEach(function (w) { fail(w, Math.max(0, S.retryAt - now())); }); return; }
                 if (!spend()) { items.forEach(function (w) { w.due = now() + 5000; }); return; }
-                return api("/api/chat/c/" + cid + "/receipt-events", { body: { action: action, ids: items.map(function (w) { return w.id; }) } }).then(function (r) {
+                return api(API_BASE + "/c/" + cid + "/receipt-events", { body: { action: action, ids: items.map(function (w) { return w.id; }) } }).then(function (r) {
                     if (!r || !r.ok || !r.data || !r.data.events) {
                         var code = r && r.error && r.error.code;
                         if (code === "unauthenticated" || code === "forbidden" || code === "not_found" || code === "bad_request") items.forEach(kill);
@@ -568,7 +569,7 @@
     }
     function summaryTick() {
         if (!visible()) return;
-        api("/api/chat/summary").then(function (r) {
+        api(API_BASE + "/summary").then(function (r) {
             if (r && r.ok) paintBadges((r.data.messages || 0) + (r.data.requests || 0));
         });
     }
@@ -729,7 +730,7 @@
                     b.disabled = READONLY;
                     b.addEventListener("click", function () {
                         acts.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
-                        api("/api/chat/requests/" + r.id + "/" + a[0], { post: true }).then(function (res) {
+                        api(API_BASE + "/requests/" + r.id + "/" + a[0], { post: true }).then(function (res) {
                             if (res.ok) {
                                 if (a[0] === "accept" && res.data.conversation_id) openRoom(res.data.conversation_id);
                                 loadList();
@@ -773,7 +774,7 @@
                 b.disabled = READONLY;
                 b.addEventListener("click", function () {
                     b.disabled = true;
-                    api("/api/chat/requests", { body: { student_id: p.id } }).then(function (r) {
+                    api(API_BASE + "/requests", { body: { student_id: p.id } }).then(function (r) {
                         if (r.ok) { b.textContent = "Requested"; toast("success", "Request sent."); }
                         else { b.disabled = false; toast("error", errMsg(r, "Could not send")); }
                     });
@@ -783,7 +784,7 @@
                 b.disabled = READONLY;
                 b.addEventListener("click", function () {
                     b.disabled = true;
-                    api("/api/chat/start", { body: { student_id: p.id } }).then(function (r) {
+                    api(API_BASE + "/start", { body: { student_id: p.id } }).then(function (r) {
                         if (r.ok) openRoom(r.data.conversation_id);
                         else { b.disabled = false; toast("error", errMsg(r, "Could not open")); }
                     });
@@ -800,14 +801,14 @@
         var token = ++state.req, tab = state.tab;
         if (showSkeleton && state.page === 1) skeletonRows(6);
         if (tab === "people") {
-            api("/api/chat/people?page=" + state.page + "&q=" + encodeURIComponent(state.q)).then(function (r) {
+            api(API_BASE + "/people?page=" + state.page + "&q=" + encodeURIComponent(state.q)).then(function (r) {
                 if (token !== state.req || state.tab !== "people") return;      // a newer request / tab won
                 if (r.ok) renderPeople(r.data.people, r.data.has_next);
                 else { list.textContent = ""; list.appendChild(emptyNote("fa-wifi", errMsg(r, "Could not load"))); }
             });
             return;
         }
-        api("/api/chat/chats").then(function (r) {
+        api(API_BASE + "/chats").then(function (r) {
             if (token !== state.req || state.tab !== tab) return;
             if (!r.ok) {
                 if (showSkeleton) { list.textContent = ""; list.appendChild(emptyNote("fa-wifi", errMsg(r, "Could not load chats"))); }
@@ -1409,7 +1410,7 @@
         });
     }
     function deleteOne(m, mode) {                             // same endpoints and same local effect as the old single-message menu
-        var url = "/api/chat/messages/" + m.id + (mode === "all" ? "/delete" : "/hide");
+        var url = API_BASE + "/messages/" + m.id + (mode === "all" ? "/delete" : "/hide");
         return api(url, { post: true }).then(function (r) {
             if (!r.ok) return { ok: false, message: errMsg(r, "Could not delete") };
             if (!room) return { ok: true };
@@ -1551,7 +1552,7 @@
         });
         if (maxIn && maxIn > room.seenSent) {
             room.seenSent = maxIn;
-            api("/api/chat/c/" + room.id + "/seen", { body: { upto: maxIn } }).then(function (r) {
+            api(API_BASE + "/c/" + room.id + "/seen", { body: { upto: maxIn } }).then(function (r) {
                 if (r.ok && room) {
                     Object.keys(room.byId).forEach(function (k) { var m = room.byId[k]; if (!m.mine && m.id <= maxIn) m.status = "seen"; });
                     ackIncoming(true);                      // SQLite has just stored "seen": ask for the signed event again if it was early
@@ -1600,7 +1601,7 @@
             pollTimer = setInterval(pollRoom, 2500);
             if (hoverDevice.matches && !READONLY) text.focus({ preventScroll: true });   // on phones don't pop the keyboard up by itself
         }
-        api("/api/chat/c/" + cid + "/messages").then(function (r) {
+        api(API_BASE + "/c/" + cid + "/messages").then(function (r) {
             if (!room || room.id !== cid) return;
             if (!r.ok) {
                 var lost = r.offline || (r.error && (r.error.code === "not_found" || !r.error.code));
@@ -1657,7 +1658,7 @@
         if (!room || !room.loaded || !visible() || room.busy) return;
         var cid = room.id;
         room.busy = true;
-        api("/api/chat/c/" + cid + "/poll?after=" + room.after + (room.since ? "&since=" + encodeURIComponent(room.since) : "")).then(function (r) {
+        api(API_BASE + "/c/" + cid + "/poll?after=" + room.after + (room.since ? "&since=" + encodeURIComponent(room.since) : "")).then(function (r) {
             if (!room || room.id !== cid) return;
             room.busy = false;
             if (!r.ok) return;
@@ -1694,7 +1695,7 @@
         if (!room || !room.firstId) return;
         var cid = room.id, btn = this;
         btn.disabled = true;
-        api("/api/chat/c/" + cid + "/messages?before=" + room.firstId).then(function (r) {
+        api(API_BASE + "/c/" + cid + "/messages?before=" + room.firstId).then(function (r) {
             btn.disabled = false;
             if (!r.ok || !room || room.id !== cid) return;
             cacheMessages(cid, r.data.messages);
@@ -1744,13 +1745,13 @@
             fd.append("body", p.body || "");
             if (p.reply_to) fd.append("reply_to", p.reply_to);
             p.progress = 0;
-            req = postForm("/api/chat/c/" + cid + "/attachments", fd, function (pct) {
+            req = postForm(API_BASE + "/c/" + cid + "/attachments", fd, function (pct) {
                 p.progress = pct;
                 var bar = items.querySelector('.msg[data-id="' + p.id + '"] .up-progress');
                 if (bar) bar.value = pct;
             });
         } else {
-            req = api("/api/chat/c/" + cid + "/messages", { body: { uuid: p.uuid, body: p.body, reply_to: p.reply_to || null } });
+            req = api(API_BASE + "/c/" + cid + "/messages", { body: { uuid: p.uuid, body: p.body, reply_to: p.reply_to || null } });
         }
         req.then(function (r) {
             if (!room || room.id !== cid) return;
@@ -1792,7 +1793,7 @@
         if (!m) return;
         if (body === m.body) { cancelBar(); return; }
         sendBtn.disabled = true;
-        api("/api/chat/messages/" + m.id + "/edit", { body: { body: body } }).then(function (r) {
+        api(API_BASE + "/messages/" + m.id + "/edit", { body: { body: body } }).then(function (r) {
             if (!room) return;
             if (r.ok) { room.byId[m.id] = r.data.message; cacheMessages(room.id, [r.data.message]); syncQuotes(r.data.message); cancelBar(); render(); loadList(); }
             else { toast("error", errMsg(r, "Could not edit")); syncSend(); }
@@ -1807,10 +1808,10 @@
         var t = Date.now();
         if (t - typingSent > 3000) {
             typingSent = t;
-            api("/api/chat/c/" + room.id + "/typing", { body: { typing: true } });
+            api(API_BASE + "/c/" + room.id + "/typing", { body: { typing: true } });
         }
         clearTimeout(typingStop);
-        typingStop = setTimeout(function () { typingSent = 0; if (room) api("/api/chat/c/" + room.id + "/typing", { body: { typing: false } }); }, 4000);
+        typingStop = setTimeout(function () { typingSent = 0; if (room) api(API_BASE + "/c/" + room.id + "/typing", { body: { typing: false } }); }, 4000);
     });
     text.addEventListener("focus", function () { if (room && room.stick) setTimeout(toBottom, 250); });
     text.addEventListener("keydown", function (e) {
@@ -1856,7 +1857,7 @@
         no.addEventListener("click", closeSelDialog);
         yes.addEventListener("click", function () {
             yes.disabled = true;
-            api("/api/chat/c/" + cid + "/clear", { body: { upto: upto } }).then(function (r) {
+            api(API_BASE + "/c/" + cid + "/clear", { body: { upto: upto } }).then(function (r) {
                 closeSelDialog();
                 if (!r.ok) { toast("error", errMsg(r, "Could not clear the chat")); return; }
                 toast("success", "Chat cleared for you.");

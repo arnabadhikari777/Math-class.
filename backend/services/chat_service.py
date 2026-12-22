@@ -33,7 +33,11 @@ MAX_BODY = 2000
 PAGE = 40
 PEOPLE_PER_PAGE = 20
 _UUID_RE = re.compile(r"^[A-Za-z0-9\-]{8,36}$")
-_ELIGIBLE = "s.is_verified=1 AND s.is_blocked=0 AND COALESCE(s.is_archived,0)=0"
+# Real students only: verified, not blocked/archived, and not the system teacher identity.
+_ELIGIBLE = ("s.is_verified=1 AND s.is_blocked=0 AND COALESCE(s.is_archived,0)=0 "
+             "AND COALESCE(s.is_system,0)=0")
+_TEACHER_EMAIL = "__teacher_chat__@system.local"
+_teacher_id_cache = None
 
 
 class ChatError(Exception):
@@ -96,11 +100,39 @@ def set_privacy(me, is_public):
         conn.commit()
 
 
+def teacher_chat_id():
+    """Stable student id used as the teacher's identity in chat tables. Cached after first lookup."""
+    global _teacher_id_cache
+    if _teacher_id_cache is not None:
+        return _teacher_id_cache
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT id FROM students WHERE email=? AND COALESCE(is_system,0)=1",
+            (_TEACHER_EMAIL,),
+        ).fetchone()
+        if row is None:
+            row = conn.execute("SELECT id FROM students WHERE email=?", (_TEACHER_EMAIL,)).fetchone()
+        if row is None:
+            raise ChatError("misconfigured", "Teacher chat identity is not set up. Run migrations.", 503)
+        _teacher_id_cache = int(row["id"])
+        return _teacher_id_cache
+
+
 def _student(conn, sid):
     return conn.execute(
         "SELECT s.id, s.name, s.class_name, s.profile_image_url, COALESCE(p.is_public,1) AS is_public, p.last_seen_at "
         "FROM students s LEFT JOIN chat_profiles p ON p.student_id=s.id "
         "WHERE s.id=? AND " + _ELIGIBLE, (sid,)).fetchone()
+
+
+def _student_any(conn, sid):
+    """Like _student but also allows the system teacher identity (for peer cards when student opens Sir)."""
+    return conn.execute(
+        "SELECT s.id, s.name, s.class_name, s.profile_image_url, COALESCE(p.is_public,1) AS is_public, p.last_seen_at "
+        "FROM students s LEFT JOIN chat_profiles p ON p.student_id=s.id "
+        "WHERE s.id=? AND s.is_verified=1 AND s.is_blocked=0 AND COALESCE(s.is_archived,0)=0",
+        (sid,),
+    ).fetchone()
 
 
 def _peer_card(row, privacy=None):
@@ -164,7 +196,10 @@ def start(me, other_id):
     with get_db() as conn:
         other = _student(conn, other_id)
         if other is None:
-            raise ChatError("not_found", "Student not found.", 404)
+            # Allow students to open an existing/new chat with Sir (system identity).
+            other = _student_any(conn, other_id)
+            if other is None:
+                raise ChatError("not_found", "Student not found.", 404)
         existing = _find(conn, me, other_id)
         if existing:
             return existing["id"]
@@ -173,6 +208,29 @@ def start(me, other_id):
         cid = _get_or_create(conn, me, other_id)
         conn.commit()
         return cid
+
+
+def start_as_teacher(student_id):
+    """Teacher always may open (or create) a chat with any eligible student. Bypasses privacy requests."""
+    me = teacher_chat_id()
+    if me == student_id:
+        raise ChatError("self", "Invalid student.")
+    with get_db() as conn:
+        other = _student(conn, student_id)
+        if other is None:
+            raise ChatError("not_found", "Student not found.", 404)
+        existing = _find(conn, me, student_id)
+        if existing:
+            return existing["id"]
+        cid = _get_or_create(conn, me, student_id)
+        conn.commit()
+        return cid
+
+
+def list_people_for_teacher(q="", page=1):
+    """Students the teacher can message (all eligible real students)."""
+    me = teacher_chat_id()
+    return list_people(me, q=q, page=page)
 
 
 # ------------------------------------------------------------------ requests (private accounts)
@@ -363,7 +421,7 @@ def _mark_delivered(conn, me, cid=None):
 def history(me, cid, before=None, readonly=False):
     with get_db() as conn:
         conv = _member(conn, me, cid)
-        peer = _student(conn, _other(conv, me))
+        peer = _student_any(conn, _other(conv, me))
         if not readonly:
             _mark_delivered(conn, me, cid)
             conn.commit()
@@ -746,7 +804,7 @@ def chat_list(me, readonly=False):
             last[r["conversation_id"]] = r
         items = []
         for c in convs:
-            peer = _student(conn, _other(c, me))
+            peer = _student_any(conn, _other(c, me))
             if peer is None:
                 continue
             priv = settings_service.get(conn, peer["id"])

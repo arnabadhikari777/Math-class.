@@ -239,7 +239,7 @@ def _down_question_bank(conn):
     conn.execute("DROP TABLE IF EXISTS bank_categories")
 
 
-from backend.db import m008_exam_system, m010_support_tables, m011_publish_marking, m012_autosave, m013_sessions, m014_workspace, m015_chat, m016_username, m017_notification_dismissals, m018_doubts, m019_doubts_schema_check, m020_profile_permissions, m021_ai_chat_management, m022_student_settings, m023_chat_features, m024_push_outbox, m025_chat_clear, m026_contact_names  # noqa: E402
+from backend.db import m008_exam_system, m010_support_tables, m011_publish_marking, m012_autosave, m013_sessions, m014_workspace, m015_chat, m016_username, m017_notification_dismissals, m018_doubts, m019_doubts_schema_check, m020_profile_permissions, m021_ai_chat_management, m022_student_settings, m023_chat_features, m024_push_outbox, m025_chat_clear, m026_contact_names, m027_teacher_chat  # noqa: E402
 
 
 def _up_drop_legacy_attempts(conn):
