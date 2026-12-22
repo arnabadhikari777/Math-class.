@@ -1,0 +1,54 @@
+/* Shared by the student AI widget and the teacher's "Student AI Chats" page (see static/js/ai-render.js).
+   Colours come from the page's own CSS variables, so light and dark mode both work. */
+
+/* ---------- lists, headings, code ---------- */
+.aiw-list { margin: 0.3rem 0; padding-left: 1.3rem; }
+.aiw-list li { margin: 0.18rem 0; overflow-wrap: anywhere; }
+.aiw-h { margin: 0.5rem 0 0.2rem; }
+.aiw-pre {
+    margin: 0.4rem 0; padding: 0.5rem 0.65rem; max-width: 100%; overflow-x: auto; border-radius: 8px;
+    background: rgba(127, 127, 127, 0.14); font-size: 0.82em; line-height: 1.45;
+}
+.aiw-pre code { font-family: ui-monospace, Menlo, Consolas, monospace; white-space: pre; background: none; padding: 0; }
+
+/* ---------- graphs and geometry diagrams ---------- */
+.aiw-fig { margin: 0.5rem 0; padding: 0.4rem 0.45rem 0.5rem; max-width: 100%; box-sizing: border-box; border-radius: 12px;
+    border: 1px solid var(--aiw-line, var(--border, rgba(127, 127, 127, 0.3))); background: var(--aiw-surface, var(--bg, transparent)); }
+.aiw-fig-title { font-weight: 600; font-size: 0.85em; text-align: center; margin: 0 0 0.25rem; overflow-wrap: anywhere; }
+.aiw-svg { display: block; width: 100%; max-width: 520px; height: auto; max-height: 68vh; margin: 0 auto; }
+.aiw-plot-bg { fill: rgba(127, 127, 127, 0.05); }
+.aiw-grid { stroke: rgba(127, 127, 127, 0.22); stroke-width: 0.6; }
+.aiw-axis { stroke: var(--aiw-text, var(--text, #334155)); stroke-width: 1.2; }
+.aiw-tick, .aiw-axname, .aiw-flabel, .aiw-plabel { fill: var(--aiw-text, var(--text, #0f172a)); font-size: 9.5px; font-family: inherit; }
+.aiw-axname { font-style: italic; font-size: 11px; }
+.aiw-flabel { font-size: 10.5px; paint-order: stroke; stroke: var(--aiw-surface, var(--bg, #fff)); stroke-width: 3px; stroke-linejoin: round; }
+.aiw-plabel { font-size: 13px; font-weight: 700; paint-order: stroke; stroke: var(--aiw-surface, var(--bg, #fff)); stroke-width: 3px; stroke-linejoin: round; }
+.aiw-shape { fill: none; stroke: #0ea5e9; stroke-width: 1.8; }
+.aiw-poly { fill: rgba(99, 102, 241, 0.12); stroke: none; }
+.aiw-seg { stroke: var(--aiw-text, var(--text, #0f172a)); stroke-width: 1.8; stroke-linecap: round; }
+.aiw-mark { stroke: #dc2626; stroke-width: 1.4; }
+.aiw-dot { fill: #dc2626; }
+.aiw-fig-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 0.9rem; justify-content: center; margin-top: 0.3rem; font-size: 0.8em; }
+.aiw-fig-key { display: inline-flex; align-items: center; gap: 0.3rem; overflow-wrap: anywhere; }
+.aiw-fig-sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.aiw-fig-note { margin: 0.4rem 0; font-size: 0.82em; font-style: italic; opacity: 0.7; }
+
+/* ---------- long equations never push the page sideways ---------- */
+.aiw-math:not(.aiw-math-d) { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; }
+.aiw-math .katex-display { margin: 0.2em 0; }
+
+/* ---------- teacher page: the same look as the student chat, scoped so nothing else changes ---------- */
+.aic-rich { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.aic-rich p { margin: 0.25rem 0; }
+.aic-rich .aiw-math:not([data-r]) { opacity: 0.5; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.aic-rich .aiw-math-raw { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85em; background: rgba(127, 127, 127, 0.15);
+    padding: 0 0.25rem; border-radius: 4px; opacity: 1; white-space: pre-wrap; }
+.aic-rich .aiw-math-d { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; text-align: center; }
+.aic-rich .aiw-mathblock { margin: 0.35rem 0; max-width: 100%; overflow-x: auto; overflow-y: hidden; padding: 0.35rem 0.5rem; border-radius: 10px;
+    background: linear-gradient(135deg, rgba(99, 102, 241, 0.09), rgba(6, 182, 212, 0.07)); border-left: 3px solid #6366f1; }
+.aic-rich .katex { font-size: 1.05em; }
+.aic-rich .aiw-tablewrap { margin: 0.45rem 0; max-width: 100%; overflow-x: auto; border: 1px solid var(--border, rgba(127, 127, 127, 0.3)); border-radius: 8px; }
+.aic-rich .aiw-tablewrap table { border-collapse: collapse; width: 100%; font-size: 0.9em; }
+.aic-rich .aiw-tablewrap th, .aic-rich .aiw-tablewrap td { padding: 0.35rem 0.55rem; text-align: left; border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.25)); }
+.aic-rich .aiw-tablewrap th { background: rgba(127, 127, 127, 0.12); }
+.aic-rich code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.88em; background: rgba(127, 127, 127, 0.15); padding: 0 0.25rem; border-radius: 4px; }

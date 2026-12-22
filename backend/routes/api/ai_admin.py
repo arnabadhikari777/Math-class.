@@ -44,6 +44,14 @@ def test_connections():
     return ok({"results": ai_provider.diagnose()})
 
 
+@bp.get("/api/v1/teacher/ai/config")
+@teacher_api
+def config():
+    """Sir-only, no network call: how each AI is configured right now (mode direct / groq-hosted, model, endpoint
+    host, how many keys, which keys are cooling down). Key text is never part of the answer."""
+    return ok({"providers": ai_provider.config_summary(), "max_keys": ai_provider.MAX_KEYS})
+
+
 @bp.get("/api/v1/teacher/ai/students")
 @teacher_api
 def students():

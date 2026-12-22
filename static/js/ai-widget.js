@@ -92,287 +92,15 @@
         return n;
     }
 
-    // Safe mini-formatter: only textContent / createElement (no innerHTML => no XSS).
-    // Supports: **bold**, `code`, LaTeX ($..$, $$..$$, \(..\), \[..\]) and | tables |.
-    var INLINE_SRC = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$(?!\s)([^$\n]*?[^\s$])\$(?!\d)|\*\*(?=\S)([\s\S]+?)\*\*|`([^`\n]+)`/
-        .source;
-
-    function mathSpan(tex, display) {
-        var s = el("span", "aiw-math" + (display ? " aiw-math-d" : ""), tex);
-        s.setAttribute("data-tex", tex);
-        return s;
-    }
-
-    function fillInline(node, text) {
-        var re = new RegExp(INLINE_SRC, "g");
-        var last = 0,
-            m;
-        while ((m = re.exec(text))) {
-            if (m.index > last)
-                node.appendChild(
-                    document.createTextNode(text.slice(last, m.index))
-                );
-            if (m[1] != null) node.appendChild(mathSpan(m[1].trim(), true));
-            else if (m[2] != null)
-                node.appendChild(mathSpan(m[2].trim(), true));
-            else if (m[3] != null)
-                node.appendChild(mathSpan(m[3].trim(), false));
-            else if (m[4] != null)
-                node.appendChild(mathSpan(m[4].trim(), false));
-            else if (m[5] != null) {
-                var b = el("strong");
-                fillInline(b, m[5]);
-                node.appendChild(b);
-            } else if (m[6] != null) node.appendChild(el("code", null, m[6]));
-            last = re.lastIndex;
-        }
-        if (last < text.length)
-            node.appendChild(document.createTextNode(text.slice(last)));
-    }
-
-    function isSep(line) {
-        return (
-            line.indexOf("|") !== -1 &&
-            /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(line)
-        );
-    }
-    // split a table row on "|" but never inside math / code
-    function splitRow(line) {
-        var keep = [];
-        var s = line
-            .trim()
-            .replace(
-                /\$\$[\s\S]+?\$\$|\\\([\s\S]+?\\\)|\$(?!\s)[^$\n]*?[^\s$]\$(?!\d)|`[^`\n]+`|\\\|/g,
-                function (m) {
-                    keep.push(m);
-                    return "\u0001" + (keep.length - 1) + "\u0001";
-                }
-            );
-        if (s.charAt(0) === "|") s = s.slice(1);
-        if (s.charAt(s.length - 1) === "|") s = s.slice(0, -1);
-        return s.split("|").map(function (c) {
-            return c
-                .replace(/\u0001(\d+)\u0001/g, function (_, n) {
-                    return keep[+n] === "\\|" ? "|" : keep[+n];
-                })
-                .trim();
-        });
-    }
-
-    function parseBlocks(text) {
-        var lines = String(text).replace(/\r\n?/g, "\n").split("\n");
-        var blocks = [],
-            para = [],
-            i = 0;
-        function flush() {
-            if (para.length) {
-                blocks.push({ t: "p", lines: para });
-                para = [];
-            }
-        }
-        while (i < lines.length) {
-            var line = lines[i],
-                tr = line.trim();
-            if (!tr) {
-                flush();
-                i++;
-                continue;
-            }
-            // display math block: $$ ... $$  or  \[ ... \]  (one or many lines)
-            var om = tr.match(/^(\$\$|\\\[)/);
-            if (om) {
-                var close = om[1] === "$$" ? "$$" : "\\]";
-                var rest = tr.slice(om[1].length),
-                    at = rest.indexOf(close);
-                if (at !== -1) {
-                    if (!rest.slice(at + close.length).trim()) {
-                        flush();
-                        blocks.push({
-                            t: "math",
-                            tex: rest.slice(0, at).trim()
-                        });
-                        i++;
-                        continue;
-                    }
-                } else {
-                    var buf = [rest],
-                        j = i + 1,
-                        found = false;
-                    while (j < lines.length) {
-                        var k = lines[j].indexOf(close);
-                        if (k !== -1) {
-                            buf.push(lines[j].slice(0, k));
-                            found = true;
-                            break;
-                        }
-                        buf.push(lines[j]);
-                        j++;
-                    }
-                    if (found) {
-                        flush();
-                        blocks.push({
-                            t: "math",
-                            tex: buf.join("\n").trim()
-                        });
-                        i = j + 1;
-                        continue;
-                    }
-                }
-            }
-            // table: header row + |---|---| separator row
-            if (
-                tr.indexOf("|") !== -1 &&
-                i + 1 < lines.length &&
-                isSep(lines[i + 1])
-            ) {
-                flush();
-                var head = splitRow(line);
-                var align = splitRow(lines[i + 1]).map(function (c) {
-                    var l = c.charAt(0) === ":",
-                        r = c.charAt(c.length - 1) === ":";
-                    return l && r ? "center" : r ? "right" : l ? "left" : "";
-                });
-                var rows = [];
-                i += 2;
-                while (
-                    i < lines.length &&
-                    lines[i].trim() &&
-                    lines[i].indexOf("|") !== -1
-                ) {
-                    rows.push(splitRow(lines[i]));
-                    i++;
-                }
-                blocks.push({ t: "table", head: head, align: align, rows: rows });
-                continue;
-            }
-            para.push(line);
-            i++;
-        }
-        flush();
-        return blocks;
-    }
-
-    function buildTable(b) {
-        var wrap = el("div", "aiw-tablewrap aiw-tw");
-        var table = document.createElement("table");
-        var thead = document.createElement("thead");
-        var htr = document.createElement("tr");
-        b.head.forEach(function (c, i) {
-            var th = el("th");
-            if (b.align[i]) th.style.textAlign = b.align[i];
-            fillInline(th, c);
-            htr.appendChild(th);
-        });
-        thead.appendChild(htr);
-        table.appendChild(thead);
-        var tbody = document.createElement("tbody");
-        b.rows.forEach(function (r) {
-            var row = document.createElement("tr");
-            for (var i = 0; i < b.head.length; i++) {
-                var td = el("td");
-                if (b.align[i]) td.style.textAlign = b.align[i];
-                fillInline(td, r[i] || "");
-                row.appendChild(td);
-            }
-            tbody.appendChild(row);
-        });
-        table.appendChild(tbody);
-        wrap.appendChild(table);
-        return wrap;
-    }
-
+    // Message formatting + LaTeX + graphs/diagrams live in static/js/ai-render.js, shared with the teacher's
+    // "Student AI Chats" page. Only textContent / createElement is used there (no innerHTML => no XSS).
+    var R = window.AIRender;
     function fillRich(node, text) {
-        parseBlocks(text).forEach(function (b) {
-            if (b.t === "math") {
-                var w = el("div", "aiw-mathblock aiw-tw");
-                w.appendChild(mathSpan(b.tex, true));
-                node.appendChild(w);
-            } else if (b.t === "table") {
-                node.appendChild(buildTable(b));
-            } else {
-                var p = el("p");
-                b.lines.forEach(function (line, i) {
-                    if (i) p.appendChild(document.createElement("br"));
-                    fillInline(p, line);
-                });
-                node.appendChild(p);
-            }
-        });
-    }
-
-    // ---- KaTeX: loaded lazily (only when a message really contains math) ----
-    var KATEX_BASE = "https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/";
-    var katexP = null;
-    function loadCss(href) {
-        return new Promise(function (resolve) {
-            if (document.querySelector('link[href*="katex"]')) {
-                resolve();
-                return;
-            }
-            var l = document.createElement("link");
-            l.rel = "stylesheet";
-            l.href = href;
-            l.onload = resolve;
-            l.onerror = resolve;
-            document.head.appendChild(l);
-        });
-    }
-    function ensureKatex() {
-        if (window.katex) return Promise.resolve(window.katex);
-        if (katexP) return katexP;
-        katexP = Promise.all([
-            loadCss(KATEX_BASE + "katex.min.css"),
-            new Promise(function (resolve, reject) {
-                var s = document.createElement("script");
-                s.src = KATEX_BASE + "katex.min.js";
-                s.async = true;
-                s.onload = function () {
-                    window.katex
-                        ? resolve(window.katex)
-                        : reject(new Error("katex missing"));
-                };
-                s.onerror = function () {
-                    reject(new Error("katex load failed"));
-                };
-                document.head.appendChild(s);
-            })
-        ]).then(function (r) {
-            return r[1];
-        });
-        katexP.catch(function () {
-            katexP = null;
-        });
-        return katexP;
+        if (R) R.fillRich(node, text);
+        else node.appendChild(el("p", null, String(text == null ? "" : text)));   // renderer missing: plain text
     }
     function renderMath(node) {
-        var list = node.querySelectorAll(".aiw-math:not([data-r])");
-        if (!list.length) return Promise.resolve();
-        return ensureKatex()
-            .then(function (k) {
-                Array.prototype.forEach.call(list, function (s) {
-                    var tex = s.getAttribute("data-tex") || "";
-                    try {
-                        s.textContent = "";
-                        k.render(tex, s, {
-                            displayMode: s.classList.contains("aiw-math-d"),
-                            throwOnError: false,
-                            strict: "ignore",
-                            trust: false
-                        });
-                    } catch (e) {
-                        s.textContent = tex;
-                        s.classList.add("aiw-math-raw");
-                    }
-                    s.setAttribute("data-r", "1");
-                });
-            })
-            .catch(function () {
-                // offline / blocked: keep the raw LaTeX text, styled as code
-                Array.prototype.forEach.call(list, function (s) {
-                    s.classList.add("aiw-math-raw");
-                    s.setAttribute("data-r", "1");
-                });
-            });
+        return R ? R.renderMath(node) : Promise.resolve();
     }
 
     var fab = el("button", "aiw-fab");
@@ -546,6 +274,7 @@
             for (var p = n.parentNode; p && p !== root; p = p.parentNode) {
                 if (
                     p.tagName === "P" ||
+                    p.tagName === "LI" ||
                     p.tagName === "TR" ||
                     p.tagName === "TABLE" ||
                     (p.classList && p.classList.contains("aiw-tw"))
@@ -564,7 +293,11 @@
                     steps.push({ n: c, g: g, p: 0, ch: chainOf(c) });
                     total += g.length;
                 } else if (c.nodeType === 1) {
-                    if (c.classList.contains("aiw-math") || c.tagName === "BR") {
+                    if (
+                        c.classList.contains("aiw-math") ||
+                        c.classList.contains("aiw-fig") ||
+                        c.tagName === "BR"
+                    ) {
                         var w = c.tagName === "BR" ? 1 : 4;
                         steps.push({ u: c, w: w, ch: chainOf(c) });
                         total += w;
@@ -575,7 +308,7 @@
         if (!steps.length) return null;
 
         // hide everything, then uncover it as the "typing" reaches it
-        var hideSel = "p, tr, table, .aiw-tw";
+        var hideSel = "p, li, tr, table, .aiw-tw";
         Array.prototype.forEach.call(root.querySelectorAll(hideSel), function (e) {
             e.style.display = "none";
         });

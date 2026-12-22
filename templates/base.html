@@ -204,9 +204,13 @@
 
 <canvas id="confetti"></canvas>
 
+{% if is_student or is_teacher %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ai-render.css') }}?v=1">
+<script src="{{ url_for('static', filename='js/ai-render.js') }}?v=1" defer></script>
+{% endif %}
 {% if is_student %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/ai-widget.css') }}?v=16">
-<script src="{{ url_for('static', filename='js/ai-widget.js') }}?v=16" defer></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/ai-widget.css') }}?v=17">
+<script src="{{ url_for('static', filename='js/ai-widget.js') }}?v=17" defer></script>
 {% endif %}
 <script src="{{ url_for('static', filename='js/ui.js') }}?v=3" defer></script>
 <script src="{{ url_for('static', filename='js/shell.js') }}?v=4" defer></script>

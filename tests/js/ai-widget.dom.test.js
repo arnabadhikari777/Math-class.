@@ -37,6 +37,7 @@ Object.defineProperty(w, "innerHeight", { value: 800, configurable: true });
 const vvListeners = {};
 w.visualViewport = { height: 800, offsetTop: 0, addEventListener(t, f) { vvListeners[t] = f; } };
 w.AMC = { toast() {}, confirm: () => Promise.resolve(true) };
+w.eval(fs.readFileSync(path.join(__dirname, "..", "..", "static", "js", "ai-render.js"), "utf8"));   // shared renderer, loaded first (as in base.html)
 w.eval(fs.readFileSync(path.join(__dirname, "..", "..", "static", "js", "ai-widget.js"), "utf8"));
 
 const doc = w.document, $ = s => doc.querySelector(s), $$ = s => [...doc.querySelectorAll(s)];
@@ -64,7 +65,7 @@ async function t(name, fn) { await fn(); n++; }
         assert.strictEqual($$(".aiw-chip").length, 0, "no row of big model buttons any more");
         const kids = [...$(".aiw-panel").children].map(c => c.className.split(" ")[0]);
         assert.strictEqual(kids[0], "aiw-head"); assert.strictEqual(kids[kids.length - 1], "aiw-form");
-        assert.deepStrictEqual($$(".aiw-actions .aiw-ib").map(b => b.getAttribute("aria-label")), ["Chat history", "New chat", "Minimize", "Close"]);
+        assert.deepStrictEqual($$(".aiw-actions .aiw-ib").map(b => b.getAttribute("aria-label")), ["Chat history", "New chat", "Full screen", "Minimize", "Close"]);
     });
     await t("input row: textarea, equation button, send - and the textarea grows", async () => {
         assert.deepStrictEqual([...$(".aiw-form").children].map(c => c.tagName + (c.className ? "." + c.className : "")), ["TEXTAREA", "BUTTON.aiw-mathbtn", "BUTTON.aiw-send"]);
@@ -132,10 +133,10 @@ async function t(name, fn) { await fn(); n++; }
         assert.strictEqual(chatCalls().pop().body.conversation_id, undefined);
     });
     await t("minimise and close controls", async () => {
-        click($$(".aiw-actions .aiw-ib")[2]);
+        click($$(".aiw-actions .aiw-ib")[3]);          // [history, new, full screen, minimise, close]
         assert.ok($(".aiw-panel").classList.contains("min"));
         click($(".aiw-id")); assert.ok(!$(".aiw-panel").classList.contains("min"), "tapping the title restores");
-        click($$(".aiw-actions .aiw-ib")[3]);
+        click($$(".aiw-actions .aiw-ib")[4]);
         assert.ok(!$(".aiw-panel").classList.contains("open"));
     });
     await t("soft keyboard: the panel follows the visible viewport", async () => {

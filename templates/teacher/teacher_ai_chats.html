@@ -75,8 +75,20 @@
         border-radius: 10px;
         border: 1px solid var(--border);
         background: var(--bg);
-        white-space: pre-wrap;
         overflow-wrap: anywhere;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+    .aic-wrap > div {
+        min-width: 0;
+    }
+    .aic-key {
+        font-size: 0.8rem;
+        color: var(--text-muted);
+        margin: 0.1rem 0 0 0.9rem;
+    }
+    .aic-msg.warn {
+        border-left: 4px solid #f59e0b;
     }
     .aic-msg.user {
         border-left: 4px solid var(--primary);
@@ -114,9 +126,11 @@
 <div class="aic-card" style="margin-bottom: 1rem">
     <h3>AI connection test</h3>
     <p class="aic-empty" style="padding: 0 0 0.5rem">
-        Sends one tiny question to every AI in <code>.env</code> and shows which
-        work. If one fails, the reason is shown here (only you can see this).
+        Sends one tiny question with <b>every key</b> (up to 5 per AI) and shows
+        which work. If one fails, the reason is shown here (only you can see
+        this). Keys themselves are never shown.
     </p>
+    <div id="aicCfg" style="margin-bottom: 0.6rem"></div>
     <button
         id="aicTest"
         class="aic-in"
@@ -216,6 +230,81 @@
                 s.class_name +
                 (s.roll ? " · Roll " + s.roll : "")
             );
+        }
+        var ICON = {
+            ok: "fa-solid fa-circle-check",
+            partial: "fa-solid fa-triangle-exclamation",
+            failed: "fa-solid fa-circle-xmark",
+            misconfigured: "fa-solid fa-circle-exclamation",
+            disabled: "fa-solid fa-ban",
+            no_key: "fa-regular fa-circle"
+        };
+        var MODE = {
+            direct: "direct API",
+            "groq-hosted": "hosted on Groq",
+            disabled: "switched off",
+            misconfigured: "misconfigured",
+            off: "no key"
+        };
+        function detailLine(x) {
+            var bits = [];
+            if (x.mode) bits.push("mode: " + (MODE[x.mode] || x.mode));
+            if (x.model) bits.push("model: " + x.model);
+            if (x.endpoint) bits.push("endpoint: " + x.endpoint);
+            if (x.key_count != null) bits.push(x.key_count + " key(s)");
+            return bits.join("  \u00b7  ");
+        }
+        function diagRow(x) {
+            var good = x.status === "ok";
+            var w = el("div", "aic-msg " + (good ? "assistant" : x.status === "partial" ? "warn" : "user"));
+            var ic = document.createElement("i");
+            ic.className = ICON[x.status] || ICON.no_key;
+            ic.setAttribute("aria-hidden", "true");
+            var meta = el("div", "aic-meta");
+            meta.appendChild(ic);
+            meta.appendChild(
+                document.createTextNode(
+                    " " + x.provider + "  \u2192  students see: " + x.shown_as +
+                        (x.ms != null ? "  \u00b7  " + x.ms + " ms" : "")
+                )
+            );
+            w.appendChild(meta);
+            w.appendChild(document.createTextNode(x.detail));
+            var info = detailLine(x);
+            if (info) w.appendChild(el("div", "aic-key", info));
+            if (x.note) w.appendChild(el("div", "aic-key", x.note));
+            if (x.keys && x.keys.length > 1) {
+                x.keys.forEach(function (k) {
+                    w.appendChild(
+                        el("div", "aic-key", "Key " + k.slot + (k.slot === 1 ? " (primary)" : "") + ": " +
+                            (k.status === "ok" ? "working" : k.detail) + (k.ms != null ? " \u00b7 " + k.ms + " ms" : ""))
+                    );
+                });
+            }
+            return w;
+        }
+        function loadConfig() {
+            var box = $("aicCfg");
+            get("/config").then(function (r) {
+                box.textContent = "";
+                if (!r.ok || !r.data.providers.length) {
+                    box.appendChild(el("div", "aic-empty", "No AI has a key or a saved name in .env yet."));
+                    return;
+                }
+                r.data.providers.forEach(function (p) {
+                    var w = el("div", "aic-msg " + (p.usable ? "assistant" : "user"));
+                    w.appendChild(el("div", "aic-meta", p.provider + "  \u2192  students see: " + p.shown_as));
+                    w.appendChild(document.createTextNode(p.usable ? "Ready." : p.problem || "Not active (no key)."));
+                    w.appendChild(el("div", "aic-key", detailLine(p)));
+                    if (p.note) w.appendChild(el("div", "aic-key", p.note));
+                    p.keys.forEach(function (k) {
+                        if (k.cooling_seconds > 0)
+                            w.appendChild(el("div", "aic-key", "Key " + k.slot + " is resting for about " +
+                                k.cooling_seconds + " s (" + k.cooling_reason + "); it will be used again after that."));
+                    });
+                    box.appendChild(w);
+                });
+            });
         }
         var curStudent = null,
             curConv = null,
@@ -325,6 +414,7 @@
                                 d.test.result.total_marks;
                         box.appendChild(el("div", "aic-meta", t));
                     }
+                    var bodies = [];
                     d.messages.forEach(function (m) {
                         var w = el("div", "aic-msg " + m.role);
                         w.appendChild(
@@ -341,8 +431,16 @@
                                     m.created_at
                             )
                         );
-                        w.appendChild(document.createTextNode(m.content));
+                        var body = el("div", "aic-rich");
+                        if (window.AIRender) window.AIRender.fillRich(body, m.content);
+                        else body.textContent = m.content;
+                        w.appendChild(body);
                         box.appendChild(w);
+                        bodies.push(body);
+                    });
+                    // maths and figures (same renderer as the student's chat); one broken equation never breaks the page
+                    bodies.forEach(function (b) {
+                        if (window.AIRender) window.AIRender.renderMath(b);
                     });
                     pager($("aicMsgsPg"), r.meta, function (p) {
                         openConv(id, p);
@@ -422,35 +520,7 @@
                         return;
                     }
                     r.data.results.forEach(function (x) {
-                        var w = el(
-                            "div",
-                            "aic-msg " +
-                                (x.status === "ok" ? "assistant" : "user")
-                        );
-                        var ic = document.createElement("i");
-                        ic.className =
-                            x.status === "ok"
-                                ? "fa-solid fa-circle-check"
-                                : x.status === "failed"
-                                  ? "fa-solid fa-circle-xmark"
-                                  : "fa-regular fa-circle";
-                        ic.setAttribute("aria-hidden", "true");
-                        var meta = el("div", "aic-meta");
-                        meta.appendChild(ic);
-                        meta.appendChild(
-                            document.createTextNode(
-                                " " +
-                                    x.provider +
-                                    "  \u2192  students see: " +
-                                    x.shown_as +
-                                    (x.ms != null
-                                        ? "  \u00b7  " + x.ms + " ms"
-                                        : "")
-                            )
-                        );
-                        w.appendChild(meta);
-                        w.appendChild(document.createTextNode(x.detail));
-                        out.appendChild(w);
+                        out.appendChild(diagRow(x));
                     });
                 })
                 .catch(function () {
@@ -460,6 +530,7 @@
                 });
         });
         loadStudents(1);
+        loadConfig();
     })();
 </script>
 {% endblock %}

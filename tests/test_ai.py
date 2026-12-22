@@ -178,6 +178,8 @@ class AITests(unittest.TestCase):
 
     def chat(self, c, body, router=None):
         router = router or Router()
+        from backend.ai import provider as _prov
+        _prov.reset_key_state()        # key cooldowns live in memory; every test call starts clean
         with mock.patch("backend.ai.provider.requests.post", router):
             r = c.post("/api/v1/ai/chat", data=json.dumps(body), content_type="application/json",
                        headers={"X-CSRFToken": CSRF})
@@ -604,6 +606,84 @@ class AITests(unittest.TestCase):
         self.assertTrue(rows and all(x["status"] == "ok" for x in rows), rows)
         self.assertNotIn(GKEY, r.get_data(as_text=True))
         self.assertNotIn(QKEY, r.get_data(as_text=True))
+
+    def test_94_teacher_config_is_teacher_only_and_has_no_key_text(self):
+        self.assertIn(self.student_client(self.sa).get("/api/v1/teacher/ai/config").status_code, (401, 403))
+        self.assertEqual(self.app.test_client().get("/api/v1/teacher/ai/config").status_code, 401)
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY_1": "second-gemini-KEY-789"}):
+            r = self.teacher_client().get("/api/v1/teacher/ai/config")
+        self.assertEqual(r.status_code, 200)
+        data = r.get_json()["data"]
+        self.assertEqual(data["max_keys"], 5)
+        gem = [p for p in data["providers"] if p["provider"] == "Gemini"][0]
+        self.assertEqual((gem["key_count"], gem["mode"], gem["usable"]), (2, "direct", True))
+        text = r.get_data(as_text=True)
+        for secret in (GKEY, QKEY, "second-gemini-KEY-789"):
+            self.assertNotIn(secret, text)
+
+    def test_95_shared_renderer_is_loaded_for_students_and_teachers(self):
+        s = self.student_client(self.sa).get("/dashboard").get_data(as_text=True)
+        self.assertIn("ai-render.js", s)
+        self.assertLess(s.index("ai-render.js"), s.index("ai-widget.js"))          # renderer first
+        t = self.teacher_client().get("/teacher/ai-chats").get_data(as_text=True)
+        self.assertIn("ai-render.js", t)
+        self.assertIn("ai-render.css", t)
+        self.assertIn("window.AIRender", t)
+        self.assertNotIn("ai-widget.js", t)            # the student widget still never loads for teachers
+        self.assertNotIn("textContent = m.content", t.replace("else body.textContent = m.content", ""))
+        for path in ("/static/js/ai-render.js", "/static/css/ai-render.css"):
+            self.assertEqual(self.student_client(self.sa).get(path).status_code, 200)
+        js = self.student_client(self.sa).get("/static/js/ai-render.js").get_data(as_text=True)
+        self.assertNotIn("innerHTML", js)               # untrusted AI text is never inserted as HTML
+        self.assertNotIn("eval(", js.replace("// no eval", ""))
+        self.assert_no_real_names(js)
+
+    def test_96_prompt_has_adaptive_maths_rules_and_keeps_name_rules(self):
+        c = self.student_client(self.sa)
+        r, router = self.chat(c, {"message": "ax^2+bx+c=0 er root koto?"})
+        self.assertEqual(r.status_code, 200)
+        prompt = router.system_text(0)
+        for needle in ("ADAPTIVE LENGTH", "LANGUAGE POLICY", "Quadratic Equation", "`graph`", "NO picture",
+                       "Reply in Bengali", "«[[STUDENT_NAME]]»", "Never translate, transliterate"):
+            self.assertIn(needle, prompt)
+        self.assertNotIn("«Alice»", prompt)    # real name is only put back after the answer
+
+    def test_97_math_answers_are_stored_unchanged_and_shown_unchanged_to_teacher(self):
+        answer = ("Alice, এবার Quadratic Equation solve করি।\n\n$$x=\\frac{5\\pm\\sqrt{25-24}}{2}$$\n\n"
+                  "```graph\n{\"x\":[0,5],\"functions\":[{\"expr\":\"x^2-5x+6\"}]}\n```\n**Answer:** $x=2,3$")
+        c = self.student_client(self.sa)
+        r, _ = self.chat(c, {"message": "x^2-5x+6=0"}, router=Router(gemini=gemini_ok(answer)))
+        self.assertEqual(r.status_code, 200)
+        data = r.get_json()["data"]
+        self.assertEqual(data["message"]["content"], answer)
+        m = self.teacher_client().get(f"/api/v1/teacher/ai/conversations/{data['conversation_id']}/messages").get_json()
+        bot = [x for x in m["data"]["messages"] if x["role"] == "assistant"][-1]
+        self.assertEqual(bot["content"], answer)
+        self.assertEqual(bot["provider_label"], "Gemini")                    # provider info still available to the teacher
+        self.assertEqual(m["data"]["student"]["name"], "Alice")
+
+    def test_98_second_key_answers_when_primary_is_rate_limited_and_students_see_nothing_odd(self):
+        seen = []
+
+        def post(url, headers=None, json=None, timeout=None):
+            key = headers.get("x-goog-api-key") or headers.get("Authorization", "")
+            seen.append(key)
+            if key == GKEY:
+                return FakeResp(429, {"error": {"message": "quota"}})
+            return gemini_ok("answer from the second key")
+        c = self.student_client(self.sa)
+        from backend.ai import provider as _prov
+        _prov.reset_key_state()
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY_1": "second-gemini-KEY-789"}), \
+                mock.patch("backend.ai.provider.requests.post", post):
+            r = c.post("/api/v1/ai/chat", data=json.dumps({"message": "rotate"}), content_type="application/json",
+                       headers={"X-CSRFToken": CSRF})
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
+        self.assertEqual(r.get_json()["data"]["message"]["content"], "answer from the second key")
+        self.assertEqual(seen, [GKEY, "second-gemini-KEY-789"])
+        self.assertFalse(r.get_json()["data"]["fallback"])                  # same AI answered, just with another key
+        self.assertNotIn("second-gemini", r.get_data(as_text=True))
+        _prov.reset_key_state()
 
     def test_99_original_records_untouched(self):
         now = _snapshot(self.db)
