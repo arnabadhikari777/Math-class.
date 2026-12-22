@@ -29,6 +29,7 @@ import backend.routes.web.auth          # noqa: E402,F401
 import backend.routes.web.student       # noqa: E402,F401
 import backend.routes.web.notifications # noqa: E402,F401
 import backend.routes.web.chat          # noqa: E402,F401
+import backend.routes.web.nicknames     # noqa: E402,F401
 import backend.routes.web.doubts        # noqa: E402,F401
 import backend.routes.web.settings      # noqa: E402,F401
 import backend.routes.web.pwa           # noqa: E402,F401
@@ -43,8 +44,6 @@ import backend.routes.teacher.results        # noqa: E402,F401
 import backend.routes.teacher.cleanup        # noqa: E402,F401
 import backend.routes.teacher.communication  # noqa: E402,F401
 import backend.routes.teacher.chat_recovery  # noqa: E402,F401
-import backend.routes.teacher.live_classes   # noqa: E402,F401
-import backend.routes.web.live_classes       # noqa: E402,F401
 
 from backend.middleware import guards                                       # noqa: E402
 from backend.routes.api import ai_admin, ai_api, public_api, student_api, teacher_api  # noqa: E402

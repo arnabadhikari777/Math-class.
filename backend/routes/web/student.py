@@ -13,7 +13,6 @@ from backend.core import app
 from backend.db.connection import get_db
 from backend.middleware.auth import student_login_required
 from backend.services import exam_service, student_service
-from backend.services import live_class_service
 from backend.services.insights_service import build_result_insights
 from backend.utils.helpers import percentage
 from backend.utils.usernames import assign_username
@@ -62,7 +61,6 @@ def student_dashboard():
         ).fetchall()
     return render_template(
         "student/student_dashboard.html",
-        live_classes=[c for c in live_class_service.for_student(session["student_id"]) if c["phase"] != "cancelled"],
         student=student, tests=tests, my_results=my_results,
         attempted_test_ids=attempted_test_ids, announcements=announcements,
         total_attempted=total_attempted, avg_pct=avg_pct, recent_notes=recent_notes

@@ -32,15 +32,6 @@
     <a class="sd-act" href="{{ url_for('student_settings') }}"><span class="sd-ic amber"><i class="fa-solid fa-gear" aria-hidden="true"></i></span><span class="sd-t">Settings</span></a>
   </nav>
 
-  {# ───────── Live classes ───────── #}
-  {% if live_classes %}
-  {% set c = live_classes[0] %}
-  <a class="card dbt-card lc-dash" href="{{ url_for('student_live_classes') }}">
-    <div class="dbt-top"><strong><i class="fa-solid fa-video" aria-hidden="true"></i> Live Classes</strong><span class="text-muted">{{ 'Live now' if c.phase == 'live' else c.date_label ~ ', ' ~ c.time_label }}</span></div>
-    <div>{{ c.title }}</div>
-  </a>
-  {% endif %}
-
   {# ───────── Progress numbers ───────── #}
   <dl class="sdh-kpis" aria-label="Your progress">
     <div class="kpi"><dt class="label">Open tests</dt><dd class="num">{{ open_tests }}</dd></div>
