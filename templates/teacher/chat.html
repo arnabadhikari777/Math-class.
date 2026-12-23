@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Messages{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{{ url_for('static', filename='css/chat.css') }}?v=11">{% endblock %}
+{% block content %}
+<div id="chatApp" class="chat-app" data-teacher="1" data-conv="{{ conv_id or '' }}" data-tab="{{ tab }}" data-readonly="0" data-me="{{ me }}" data-max-image="{{ max_image_mb }}" data-max-video="{{ max_video_mb }}">
+  <section class="chat-side" id="chatSide">
+    <header class="side-head">
+      <h1>Messages</h1>
+    </header>
+    <div class="chat-tabs" role="tablist" aria-label="Chat sections">
+      <button type="button" role="tab" data-tab="chats" class="on" aria-selected="true"><i class="fa-solid fa-comment-dots" aria-hidden="true"></i><span>Chats</span><span class="cbadge" id="tabBadgeChats" hidden></span></button>
+      <button type="button" role="tab" data-tab="people" aria-selected="false"><i class="fa-solid fa-user-group" aria-hidden="true"></i><span>Students</span></button>
+    </div>
+    <div class="chat-search" id="chatSearch" hidden>
+      <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+      <input type="search" id="chatSearchInput" placeholder="Search students by name" autocomplete="off" maxlength="40" aria-label="Search students">
+    </div>
+    <div class="chat-list" id="chatList" aria-live="polite"></div>
+    <div class="chat-more" id="chatMore" hidden><button type="button" class="btn btn-outline btn-sm" id="chatMoreBtn">Load more</button></div>
+  </section>
+
+  {% include "partials/chat_room.html" %}
+
+  <section class="chat-empty" id="chatEmpty"><div class="empty-ic"><i class="fa-regular fa-comments" aria-hidden="true"></i></div><h2>Your messages</h2><p>Select a chat, or find a student in Students to start talking.</p></section>
+</div>
+<script src="{{ url_for('static', filename='js/chat-extras.js') }}?v=2"></script>
+{% endblock %}

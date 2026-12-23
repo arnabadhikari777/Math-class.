@@ -32,12 +32,11 @@ ACTIVE_SECONDS = 12          # "has this conversation open right now" (no push n
 MAX_BODY = 2000
 PAGE = 40
 PEOPLE_PER_PAGE = 20
+# The teacher chats through ONE reserved students row, so the same tables, receipts and attachments are used.
+# TEACHER_KEY sits in its email column and is not a valid address: registration, login and reset can never reach it.
+TEACHER_KEY = "system:teacher-chat"
 _UUID_RE = re.compile(r"^[A-Za-z0-9\-]{8,36}$")
-# Real students only: verified, not blocked/archived, and not the system teacher identity.
-_ELIGIBLE = ("s.is_verified=1 AND s.is_blocked=0 AND COALESCE(s.is_archived,0)=0 "
-             "AND COALESCE(s.is_system,0)=0")
-_TEACHER_EMAIL = "__teacher_chat__@system.local"
-_teacher_id_cache = None
+_ELIGIBLE = "s.is_verified=1 AND s.is_blocked=0 AND COALESCE(s.is_archived,0)=0"
 
 
 class ChatError(Exception):
@@ -100,39 +99,18 @@ def set_privacy(me, is_public):
         conn.commit()
 
 
-def teacher_chat_id():
-    """Stable student id used as the teacher's identity in chat tables. Cached after first lookup."""
-    global _teacher_id_cache
-    if _teacher_id_cache is not None:
-        return _teacher_id_cache
-    with get_db() as conn:
-        row = conn.execute(
-            "SELECT id FROM students WHERE email=? AND COALESCE(is_system,0)=1",
-            (_TEACHER_EMAIL,),
-        ).fetchone()
-        if row is None:
-            row = conn.execute("SELECT id FROM students WHERE email=?", (_TEACHER_EMAIL,)).fetchone()
-        if row is None:
-            raise ChatError("misconfigured", "Teacher chat identity is not set up. Run migrations.", 503)
-        _teacher_id_cache = int(row["id"])
-        return _teacher_id_cache
+def teacher_row_id(conn):
+    """Id of the reserved row the teacher chats as (None until teacher chat is first used)."""
+    row = conn.execute("SELECT id FROM students WHERE email=?", (TEACHER_KEY,)).fetchone()
+    return row["id"] if row else None
 
 
 def _student(conn, sid):
+    """A chat participant: an eligible student, or the teacher."""
     return conn.execute(
         "SELECT s.id, s.name, s.class_name, s.profile_image_url, COALESCE(p.is_public,1) AS is_public, p.last_seen_at "
         "FROM students s LEFT JOIN chat_profiles p ON p.student_id=s.id "
-        "WHERE s.id=? AND " + _ELIGIBLE, (sid,)).fetchone()
-
-
-def _student_any(conn, sid):
-    """Like _student but also allows the system teacher identity (for peer cards when student opens Sir)."""
-    return conn.execute(
-        "SELECT s.id, s.name, s.class_name, s.profile_image_url, COALESCE(p.is_public,1) AS is_public, p.last_seen_at "
-        "FROM students s LEFT JOIN chat_profiles p ON p.student_id=s.id "
-        "WHERE s.id=? AND s.is_verified=1 AND s.is_blocked=0 AND COALESCE(s.is_archived,0)=0",
-        (sid,),
-    ).fetchone()
+        "WHERE s.id=? AND ((" + _ELIGIBLE + ") OR s.email=?)", (sid, TEACHER_KEY)).fetchone()
 
 
 def _peer_card(row, privacy=None):
@@ -195,11 +173,8 @@ def start(me, other_id):
         raise ChatError("self", "You cannot chat with yourself.")
     with get_db() as conn:
         other = _student(conn, other_id)
-        if other is None:
-            # Allow students to open an existing/new chat with Sir (system identity).
-            other = _student_any(conn, other_id)
-            if other is None:
-                raise ChatError("not_found", "Student not found.", 404)
+        if other is None or other_id == teacher_row_id(conn):     # only the teacher opens a teacher chat
+            raise ChatError("not_found", "Student not found.", 404)
         existing = _find(conn, me, other_id)
         if existing:
             return existing["id"]
@@ -208,29 +183,6 @@ def start(me, other_id):
         cid = _get_or_create(conn, me, other_id)
         conn.commit()
         return cid
-
-
-def start_as_teacher(student_id):
-    """Teacher always may open (or create) a chat with any eligible student. Bypasses privacy requests."""
-    me = teacher_chat_id()
-    if me == student_id:
-        raise ChatError("self", "Invalid student.")
-    with get_db() as conn:
-        other = _student(conn, student_id)
-        if other is None:
-            raise ChatError("not_found", "Student not found.", 404)
-        existing = _find(conn, me, student_id)
-        if existing:
-            return existing["id"]
-        cid = _get_or_create(conn, me, student_id)
-        conn.commit()
-        return cid
-
-
-def list_people_for_teacher(q="", page=1):
-    """Students the teacher can message (all eligible real students)."""
-    me = teacher_chat_id()
-    return list_people(me, q=q, page=page)
 
 
 # ------------------------------------------------------------------ requests (private accounts)
@@ -244,7 +196,7 @@ def send_request(me, other_id):
         raise ChatError("self", "You cannot send a request to yourself.")
     with get_db() as conn:
         other, mine = _student(conn, other_id), _student(conn, me)
-        if other is None or mine is None:
+        if other is None or mine is None or other_id == teacher_row_id(conn):
             raise ChatError("not_found", "Student not found.", 404)
         if _find(conn, me, other_id):
             raise ChatError("already_chatting", "You can already chat with this student.")
@@ -347,16 +299,16 @@ def _preview_text(p):
     return (p["body"] or "")[:120]
 
 
-def _attachment(row):
+def _attachment(row, api="/api/chat"):
     if row["deleted_for_all"] or row["kind"] not in ("image", "video", "file"):
         return None
     if row["kind"] == "image":
         return {"kind": "image", "url": image_store.thumb(row["attachment_url"], 720), "full": row["attachment_url"],
                 "name": row["attachment_name"], "size": row["attachment_size"]}
     if row["kind"] == "video":
-        return {"kind": "video", "url": "/api/chat/messages/%d/video" % row["id"], "name": row["attachment_name"],
+        return {"kind": "video", "url": "%s/messages/%d/video" % (api, row["id"]), "name": row["attachment_name"],
                 "size": row["attachment_size"], "mime": row["attachment_mime"]}
-    return {"kind": "file", "url": "/api/chat/messages/%d/file" % row["id"], "name": row["attachment_name"],
+    return {"kind": "file", "url": "%s/messages/%d/file" % (api, row["id"]), "name": row["attachment_name"],
             "size": row["attachment_size"], "mime": row["attachment_mime"]}
 
 
@@ -367,7 +319,7 @@ def _reply_thumb(p):
     return image_store.thumb(p["attachment_url"], 120)
 
 
-def _serialize(row, me, reply_row=None):
+def _serialize(row, me, reply_row=None, api="/api/chat"):
     deleted = bool(row["deleted_for_all"])
     reply = None
     if row["reply_to_id"]:
@@ -379,7 +331,7 @@ def _serialize(row, me, reply_row=None):
         "id": row["id"], "mine": row["sender_id"] == me, "kind": row["kind"],
         "body": "" if deleted else row["body"], "deleted": deleted,
         "edited": bool(row["edited_at"]) and not deleted,
-        "reply": None if deleted else reply, "attachment": _attachment(row),
+        "reply": None if deleted else reply, "attachment": _attachment(row, api),
         "status": row["status"], "created_at": iso_z(row["created_at"]),
         "delivered_at": iso_z(row["delivered_at"]), "seen_at": iso_z(row["seen_at"]),
     }
@@ -394,7 +346,8 @@ def _serialize_many(conn, rows, me):
                               "WHERE id IN (%%s) AND NOT %s" % chat_clear.cleared_sql("chat_messages", "?")
                               % marks, ids + [me]):
             prev[p["id"]] = p
-    return [_serialize(r, me, prev.get(r["reply_to_id"])) for r in rows]
+    api = "/api/teacher-chat" if me == teacher_row_id(conn) else "/api/chat"
+    return [_serialize(r, me, prev.get(r["reply_to_id"]), api) for r in rows]
 
 
 def _peer_state(conn, peer_id, cid):
@@ -421,7 +374,7 @@ def _mark_delivered(conn, me, cid=None):
 def history(me, cid, before=None, readonly=False):
     with get_db() as conn:
         conv = _member(conn, me, cid)
-        peer = _student_any(conn, _other(conv, me))
+        peer = _student(conn, _other(conv, me))
         if not readonly:
             _mark_delivered(conn, me, cid)
             conn.commit()
@@ -541,6 +494,7 @@ def _send(me, cid, client_uuid, body, reply_to_id=None, att=None):
         conn.commit()
         looking = bool(pp and pp["active_conv_id"] == cid and (_age_seconds(pp["active_at"]) or 999) <= ACTIVE_SECONDS)
         sender_name = mine["name"]
+        to_teacher = peer_id == teacher_row_id(conn)
         replied_to_peer = bool(reply_row and reply_row["sender_id"] == peer_id)
     # ONE bell entry per chat (refreshed, never duplicated) + a phone push when the other student is not looking.
     if a.get("kind") == "image":
@@ -557,7 +511,8 @@ def _send(me, cid, client_uuid, body, reply_to_id=None, att=None):
     # CHAT_PUSH_SENDER=rust is the phone push left to the Vercel engine - never both, so nobody gets two notifications.
     rust_push = chat_status_token.rust_sender_active()
     t_push = time.monotonic()
-    saved = notify_student(peer_id, title, msg, "/chat/%d" % cid, push=(not suppress) and not rust_push, message_id=out["id"])
+    saved = not to_teacher and notify_student(
+        peer_id, title, msg, "/chat/%d" % cid, push=(not suppress) and not rust_push, message_id=out["id"])
     # Latency trace, stage 1 ("message saved in PythonAnywhere"): ids and numbers only - never the text, a token or a key.
     # The same message id appears in the browser trace (after_send, enqueue_*) and in the Vercel logs (chat_push_trace).
     log.info("chat_push_trace stage=saved mid=%s cid=%s sender=%s python_push=%s suppressed=%s notify_ms=%d",
@@ -802,10 +757,14 @@ def chat_list(me, readonly=False):
                 "SELECT m.* FROM chat_messages m WHERE m.id IN (SELECT MAX(id) FROM chat_messages "
                 "WHERE " + _NOT_HIDDEN + " AND conversation_id IN (%s) GROUP BY conversation_id)" % marks, [me] + ids):
             last[r["conversation_id"]] = r
+        teacher = teacher_row_id(conn)
         items = []
         for c in convs:
-            peer = _student_any(conn, _other(c, me))
+            peer = _student(conn, _other(c, me))
             if peer is None:
+                continue
+            if teacher in (c["user_low"], c["user_high"]) and not conn.execute(
+                    "SELECT 1 FROM chat_messages WHERE conversation_id=? LIMIT 1", (c["id"],)).fetchone():
                 continue
             priv = settings_service.get(conn, peer["id"])
             m = last.get(c["id"])

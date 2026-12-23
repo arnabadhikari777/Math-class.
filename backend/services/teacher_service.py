@@ -12,8 +12,8 @@ def overview(conn):
         return conn.execute(sql).fetchone()[0]
     return {
         "students_verified": one("SELECT COUNT(*) FROM students WHERE is_verified=1"),
-        "students_pending": one("SELECT COUNT(*) FROM students WHERE is_verified=0"),
-        "students_blocked": one("SELECT COUNT(*) FROM students WHERE is_blocked=1"),
+        "students_pending": one("SELECT COUNT(*) FROM students WHERE is_verified=0 AND email!='system:teacher-chat'"),
+        "students_blocked": one("SELECT COUNT(*) FROM students WHERE is_blocked=1 AND email!='system:teacher-chat'"),
         "notes": one("SELECT COUNT(*) FROM notes"),
         "tests": one("SELECT COUNT(*) FROM tests"),
         "tests_active": one("SELECT COUNT(*) FROM tests WHERE is_active=1"),
@@ -23,7 +23,7 @@ def overview(conn):
 
 
 def search_students(conn, q, class_name, status, per_page, offset):
-    where, params = ["1=1"], []
+    where, params = ["email!='system:teacher-chat'"], []
     if q:
         like = f"%{escape_like(q)}%"
         where.append("(name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\' "

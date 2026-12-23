@@ -33,7 +33,6 @@ def init_db():
         _ensure_column(conn, "students", "admitted_by_teacher", "INTEGER DEFAULT 0")
         _ensure_column(conn, "students", "is_blocked", "INTEGER DEFAULT 0")
         _ensure_column(conn, "students", "notes_internal", "TEXT")
-        _ensure_column(conn, "students", "is_system", "INTEGER NOT NULL DEFAULT 0")
 
         c.execute("""
             CREATE TABLE IF NOT EXISTS otp_codes (

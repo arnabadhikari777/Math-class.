@@ -7,7 +7,7 @@ gets a READ-ONLY chat: nothing is marked delivered/seen, no heartbeat, nothing c
 import os
 import time
 
-from flask import abort, flash, redirect, render_template, request, send_file, session, url_for
+from flask import abort, flash, g, redirect, render_template, request, send_file, session, url_for
 
 from backend.core import app
 from backend.middleware.auth import student_login_required
@@ -24,6 +24,11 @@ HEARTBEAT_EVERY = 20   # seconds between "I am online" database writes per stude
 
 def _readonly():
     return bool(session.get("impersonating"))
+
+
+def _me():
+    """Whose chat this request acts on. ``g.chat_me`` is only ever set by the teacher routes, after the teacher check."""
+    return g.get("chat_me") or session["student_id"]
 
 
 def _wrap(fn):
@@ -88,13 +93,13 @@ def student_settings_chat_privacy():
 @app.route("/api/chat/summary")
 @student_api
 def api_chat_summary():
-    return ok(chat.summary(session["student_id"], _readonly()))
+    return ok(chat.summary(_me(), _readonly()))
 
 
 @app.route("/api/chat/chats")
 @student_api
 def api_chat_chats():
-    me = session["student_id"]
+    me = _me()
     items = chat.chat_list(me, _readonly())
     return ok({"chats": items, "requests": chat.incoming_requests(me), "privacy_public": chat.get_privacy(me),
                "readonly": _readonly()})
@@ -107,7 +112,7 @@ def api_chat_people():
         page = int(request.args.get("page", 1))
     except ValueError:
         page = 1
-    people, has_next = chat.list_people(session["student_id"], request.args.get("q", ""), page)
+    people, has_next = chat.list_people(_me(), request.args.get("q", ""), page)
     return ok({"people": people, "has_next": has_next})
 
 
@@ -122,7 +127,7 @@ def api_chat_start():
     if blocked:
         return blocked
     data = request.get_json(silent=True) or {}
-    return _wrap(lambda: ok({"conversation_id": chat.start(session["student_id"], int(data.get("student_id") or 0))}))
+    return _wrap(lambda: ok({"conversation_id": chat.start(_me(), int(data.get("student_id") or 0))}))
 
 
 @app.route("/api/chat/requests", methods=["POST"])
@@ -134,7 +139,7 @@ def api_chat_request_send():
     data = request.get_json(silent=True) or {}
 
     def run():
-        chat.send_request(session["student_id"], int(data.get("student_id") or 0))
+        chat.send_request(_me(), int(data.get("student_id") or 0))
         return ok({"sent": True}, status=201)
     return _wrap(run)
 
@@ -147,7 +152,7 @@ def api_chat_request_answer(request_id, action):
         return blocked
     if action not in ("accept", "reject"):
         return fail("bad_request", "Unknown action.", 400)
-    return _wrap(lambda: ok({"conversation_id": chat.answer_request(session["student_id"], request_id, action == "accept")}))
+    return _wrap(lambda: ok({"conversation_id": chat.answer_request(_me(), request_id, action == "accept")}))
 
 
 def _int(name, default=0):
@@ -160,7 +165,7 @@ def _int(name, default=0):
 @app.route("/api/chat/c/<int:cid>/messages", methods=["GET", "POST"])
 @student_api
 def api_chat_messages(cid):
-    me = session["student_id"]
+    me = _me()
     if request.method == "GET":
         return _wrap(lambda: ok(chat.history(me, cid, _int("before") or None, _readonly())))
     blocked = _write_guard()
@@ -191,7 +196,7 @@ def api_chat_attachment(cid):
     blocked = _write_guard()
     if blocked:
         return blocked
-    me = session["student_id"]
+    me = _me()
     f = request.files.get("file")
     if f is None or not f.filename:
         return fail("empty", "Please choose a file first.", 400)
@@ -223,13 +228,13 @@ def api_chat_edit(message_id):
     if blocked:
         return blocked
     data = request.get_json(silent=True) or {}
-    return _wrap(lambda: ok({"message": chat.edit_message(session["student_id"], message_id, str(data.get("body", "")))}))
+    return _wrap(lambda: ok({"message": chat.edit_message(_me(), message_id, str(data.get("body", "")))}))
 
 
 @app.route("/api/chat/messages/<int:message_id>/history")
 @student_api
 def api_chat_edit_history(message_id):
-    return _wrap(lambda: ok({"versions": chat.edit_history(session["student_id"], message_id)}))
+    return _wrap(lambda: ok({"versions": chat.edit_history(_me(), message_id)}))
 
 
 @app.route("/api/chat/messages/<int:message_id>/hide", methods=["POST"])
@@ -241,7 +246,7 @@ def api_chat_hide(message_id):
         return blocked
 
     def run():
-        chat.hide_for_me(session["student_id"], message_id)
+        chat.hide_for_me(_me(), message_id)
         return ok({"id": message_id})
     return _wrap(run)
 
@@ -251,7 +256,7 @@ def api_chat_hide(message_id):
 def api_chat_file(message_id):
     """A shared document. Only the two people in the chat can download it; always as a download, never in the page."""
     try:
-        path, name, mime = chat.file_for_download(session["student_id"], message_id)
+        path, name, mime = chat.file_for_download(_me(), message_id)
     except chat.ChatError as exc:
         return fail(exc.code, exc.message, exc.status)
     if not os.path.isfile(path):
@@ -265,7 +270,7 @@ def api_chat_file(message_id):
 @app.route("/api/chat/c/<int:cid>/poll")
 @student_api
 def api_chat_poll(cid):
-    return _wrap(lambda: ok(chat.poll(session["student_id"], cid, _int("after"), request.args.get("since"), _readonly())))
+    return _wrap(lambda: ok(chat.poll(_me(), cid, _int("after"), request.args.get("since"), _readonly())))
 
 
 @app.route("/api/chat/c/<int:cid>/seen", methods=["POST"])
@@ -278,7 +283,7 @@ def api_chat_seen(cid):
         upto = int(data.get("upto") or 0) or None
     except (TypeError, ValueError):
         upto = None
-    return _wrap(lambda: ok({"updated": chat.mark_seen(session["student_id"], cid, upto)}))
+    return _wrap(lambda: ok({"updated": chat.mark_seen(_me(), cid, upto)}))
 
 
 @app.route("/api/chat/status-token")
@@ -293,7 +298,7 @@ def api_chat_status_token():
     if not cfg.get("enabled"):
         return ok({"enabled": False})
     try:
-        token, ttl = chat_status_token.status_token(session["student_id"], _readonly())
+        token, ttl = chat_status_token.status_token(_me(), _readonly())
     except Exception:
         app.logger.exception("chat status token failed")
         return ok({"enabled": False})
@@ -312,7 +317,7 @@ def api_chat_receipt_events(cid):
     data = request.get_json(silent=True) or {}
     action = str(data.get("action", ""))
     ids = data.get("ids") if isinstance(data.get("ids"), list) else []
-    return _wrap(lambda: ok({"events": chat.receipt_events(session["student_id"], cid, action, ids)}))
+    return _wrap(lambda: ok({"events": chat.receipt_events(_me(), cid, action, ids)}))
 
 
 @app.route("/api/chat/c/<int:cid>/typing", methods=["POST"])
@@ -323,7 +328,7 @@ def api_chat_typing(cid):
     data = request.get_json(silent=True) or {}
 
     def run():
-        chat.set_typing(session["student_id"], cid, bool(data.get("typing")))
+        chat.set_typing(_me(), cid, bool(data.get("typing")))
         return ok({})
     return _wrap(run)
 
@@ -336,7 +341,7 @@ def api_chat_delete(message_id):
         return blocked
 
     def run():
-        chat.delete_for_everyone(session["student_id"], message_id)
+        chat.delete_for_everyone(_me(), message_id)
         return ok({"id": message_id})
     return _wrap(run)
 
@@ -346,7 +351,7 @@ def api_chat_delete(message_id):
 def api_chat_video(message_id):
     """A shared video, playable in the page (Range requests work, so seeking works). Same access rule as files."""
     try:
-        path, name, mime = chat.file_for_download(session["student_id"], message_id)
+        path, name, mime = chat.file_for_download(_me(), message_id)
     except chat.ChatError as exc:
         return fail(exc.code, exc.message, exc.status)
     if not mime.startswith("video/") or not os.path.isfile(path):
@@ -368,7 +373,7 @@ def api_chat_clear(cid):
         return fail("bad_request", "Invalid request.", 400)
 
     def run():
-        result = chat_clear.clear(session["student_id"], cid, upto)
+        result = chat_clear.clear(_me(), cid, upto)
         batch_id = result.pop("batch_id")
         body, status = ok(result)
         if batch_id:                              # back up after the answer is sent: pictures/videos can take a while

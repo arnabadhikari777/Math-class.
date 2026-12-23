@@ -342,3 +342,7 @@ body.tq-sheet-open { overflow: hidden; }
 /* Teacher dashboard: clearer "Recent tests" rows */
 .td-recent .row-item{align-items:center;gap:.6rem}
 .td-recent .row-item .ttl{font-weight:600}
+
+/* "Messages" unread badge in Quick actions and the drawer */
+.td-group .quick-actions a[data-chat-link] .chat-nav-badge { top: 6px; right: 6px; }
+.side-link[data-chat-link] .chat-nav-badge { position: static; margin-left: auto; }

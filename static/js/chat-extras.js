@@ -29,7 +29,7 @@
   document.addEventListener("keydown", function (e) { if (box && e.key === "Escape") history.back(); });
 
   var menu = document.getElementById("headMenu");
-  if (!menu || root.dataset.readonly === "1") return;
+  if (!menu || root.dataset.readonly === "1" || root.dataset.teacher === "1") return;
   var b = document.createElement("button");
   b.type = "button"; b.setAttribute("role", "menuitem"); b.textContent = "Edit nickname";
   b.onclick = function () {

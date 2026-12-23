@@ -19,7 +19,7 @@ def data_cleanup():
         def cnt(sql):
             return conn.execute(sql).fetchone()["c"]
         counts = {
-            "students": cnt("SELECT COUNT(*) AS c FROM students"),
+            "students": cnt("SELECT COUNT(*) AS c FROM students WHERE email!='system:teacher-chat'"),
             "tests": cnt("SELECT COUNT(*) AS c FROM tests"),
             "active_tests": cnt("SELECT COUNT(*) AS c FROM tests WHERE is_active=1"),
             "inactive_tests": cnt("SELECT COUNT(*) AS c FROM tests WHERE is_active=0 AND is_archived=0"),

@@ -29,7 +29,7 @@ def students_list():
     class_filter = request.args.get("class", "").strip()
     status = request.args.get("status", "all")
     with get_db() as conn:
-        sql = "SELECT * FROM students WHERE is_archived=?"
+        sql = "SELECT * FROM students WHERE is_archived=? AND email!='system:teacher-chat'"
         params = [1 if status == "archived" else 0]
         if q:
             # %, _ and backslash typed by the teacher are searched literally (they used to act as wildcards)
@@ -48,7 +48,7 @@ def students_list():
             sql += " AND is_blocked=1"
         sql += " ORDER BY class_name, name"
         students = conn.execute(sql, params).fetchall()
-        classes = [r[0] for r in conn.execute("SELECT DISTINCT class_name FROM students ORDER BY class_name").fetchall()]
+        classes = [r[0] for r in conn.execute("SELECT DISTINCT class_name FROM students WHERE email!='system:teacher-chat' ORDER BY class_name").fetchall()]
     return render_template(
         "teacher/students_list.html", students=students, q=q, class_filter=class_filter,
         status=status, classes=classes
@@ -446,7 +446,7 @@ def export_students():
     with get_db() as conn:
         rows = conn.execute(
             """SELECT id, name, class_name, roll, email, mobile, is_verified, is_blocked, registered_at
-               FROM students ORDER BY class_name, name"""
+               FROM students WHERE email!='system:teacher-chat' ORDER BY class_name, name"""
         ).fetchall()
     output = io.StringIO()
     writer = csv.writer(output)

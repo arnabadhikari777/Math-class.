@@ -58,7 +58,7 @@ def students():
     page_, per_page, offset = paging(20, 100)
     q = request.args.get("q", "").strip()[:60]
     only = request.args.get("with_chats", "1") != "0"
-    where, params = "WHERE 1=1", []
+    where, params = "WHERE s.email!='system:teacher-chat'", []
     if q:
         like = "%" + escape_like(q) + "%"
         where += " AND (s.name LIKE ? ESCAPE '\\' OR s.roll LIKE ? ESCAPE '\\')"

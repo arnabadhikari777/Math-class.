@@ -455,3 +455,6 @@ body:has(#chatApp) .container { margin-bottom: 0; padding-bottom: 0; animation: 
 .room-attach video { width: 128px; height: 96px; object-fit: cover; border-radius: 8px; background: #000; }
 .room-attach video[hidden] { display: none; }
 .sel-dialog .dialog-note { margin: 0 0 .8rem; font-size: .9rem; color: var(--text-muted); }
+
+/* ───────── teacher chat page (same screen, inside the teacher shell) ───────── */
+.teacher-shell .chat-app .side-head { min-height: 52px; }

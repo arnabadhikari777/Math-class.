@@ -18,13 +18,14 @@
 <link rel="icon" type="image/png" sizes="192x192" href="{{ url_for('static', filename='icons/icon-192.png') }}">
 <link rel="icon" type="image/png" sizes="48x48" href="{{ url_for('static', filename='icons/icon-48.png') }}">
 <meta name="csrf-token" content="{{ csrf_token() }}">
+{% if session.get('is_teacher') and not session.get('student_id') %}<meta name="chat-api" content="/api/teacher-chat">{% endif %}
 <title>{% block title %}Home{% endblock %} · Unpredictable Class</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=14">
-{% if session.get('is_teacher') and not session.get('student_id') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher.css') }}?v=2">{% endif %}
+{% if session.get('is_teacher') and not session.get('student_id') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher.css') }}?v=3">{% endif %}
 {% if session.get('student_id') or session.get('is_teacher') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/mathpad.css') }}?v=1">{% endif %}
 {% block extra_head %}{% endblock %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ds.css') }}?v=12">
@@ -153,6 +154,7 @@
     <a class="side-link {{ 'active' if ep == 'hybrid.bank' }}" href="{{ url_for('hybrid.bank') }}"><i class="fa-solid fa-database" aria-hidden="true"></i> Hybrid Question Bank</a>
     <a class="side-link" href="{{ url_for('hybrid.launch') }}"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Hybrid Question Maker</a>
     <div class="side-title">Communication</div>
+    <a class="side-link {{ 'active' if ep in ('teacher_chat_home', 'teacher_chat_room') }}" href="{{ url_for('teacher_chat_home') }}" data-chat-link><i class="fa-solid fa-comments" aria-hidden="true"></i> Messages</a>
     <a class="side-link {{ 'active' if ep == 'manage_announcements' }}" href="{{ url_for('manage_announcements') }}"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Notices</a>
     <a class="side-link {{ 'active' if ep.startswith('teacher_doubt') }}" href="{{ url_for('teacher_doubts') }}"><i class="fa-solid fa-circle-question" aria-hidden="true"></i> Doubts{% if teacher_unread %} <span class="notif-badge side-badge">{{ teacher_unread }}</span>{% endif %}</a>
     <a class="side-link {{ 'active' if ep == 'teacher_login_activity' }}" href="{{ url_for('teacher_login_activity') }}"><i class="fa-regular fa-clock" aria-hidden="true"></i> Login Activity</a>
@@ -215,11 +217,11 @@
 <script src="{{ url_for('static', filename='js/ui.js') }}?v=3" defer></script>
 <script src="{{ url_for('static', filename='js/shell.js') }}?v=4" defer></script>
 {% if is_student or is_teacher %}<script src="{{ url_for('static', filename='js/doubts.js') }}?v=4" defer></script>{% endif %}
-{% if is_teacher %}<script src="{{ url_for('static', filename='js/teacher.js') }}?v=2" defer></script>{% endif %}
-{% if is_student %}<script src="{{ url_for('static', filename='js/notify-center.js') }}?v=1" defer></script>
+{% if is_teacher %}<script src="{{ url_for('static', filename='js/teacher.js') }}?v=2" defer></script>
 <script src="{{ url_for('static', filename='js/chat-store.js') }}?v=1" defer></script>
 <script src="{{ url_for('static', filename='js/chat.js') }}?v=11" defer></script>{% endif %}
-{% if is_teacher and not is_student %}<script src="{{ url_for('static', filename='js/chat-store.js') }}?v=1" defer></script>
+{% if is_student %}<script src="{{ url_for('static', filename='js/notify-center.js') }}?v=1" defer></script>
+<script src="{{ url_for('static', filename='js/chat-store.js') }}?v=1" defer></script>
 <script src="{{ url_for('static', filename='js/chat.js') }}?v=11" defer></script>{% endif %}
 <script src="{{ url_for('static', filename='js/app.js') }}?v=2" defer></script>
 <script src="{{ url_for('static', filename='js/math.js') }}?v=1" defer></script>

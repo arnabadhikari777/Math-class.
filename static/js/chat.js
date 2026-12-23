@@ -7,10 +7,18 @@
     "use strict";
     var CSRF = (document.querySelector('meta[name="csrf-token"]') || {}).content || "";
     var app = document.getElementById("chatApp");
-    var API_BASE = (app && app.getAttribute("data-api-base")) || "/api/chat";
     var READONLY = !!(app && app.getAttribute("data-readonly") === "1");
     var phone = window.matchMedia("(max-width: 768px)");
     var hoverDevice = window.matchMedia("(hover: hover)");
+
+    /* The teacher pages use this same screen: only the API prefix and the page address differ. */
+    var API = (document.querySelector('meta[name="chat-api"]') || {}).content || "/api/chat";
+    var TEACHER = API !== "/api/chat";
+    var PAGES = TEACHER ? "/teacher/chat" : "/chat";
+    var ROOM_PATH = new RegExp("^" + PAGES + "/(\\d+)");
+    var PEER_WORD = TEACHER ? "student" : "classmate";
+    var PEER_TITLE = TEACHER ? "Student" : "Classmate";
+    function apiUrl(url) { return url.replace(/^\/api\/chat(?=\/)/, API); }
 
     function api(url, opts) {
         opts = opts || {};
@@ -24,7 +32,7 @@
             init.method = "POST";
             init.headers["X-CSRFToken"] = CSRF;
         }
-        return fetch(url, init)
+        return fetch(apiUrl(url), init)
             .then(function (r) { return r.json().catch(function () { return { ok: false, error: { message: "Server error" } }; }); })
             .catch(function () { return { ok: false, error: { message: "No connection" }, offline: true }; });
     }
@@ -169,7 +177,7 @@
             if (S.token && now() < S.exp) return Promise.resolve(S.token);
             if (S.pending) return S.pending;
             if (now() < S.retryAt) return Promise.resolve(null);
-            S.pending = api(API_BASE + "/status-token").then(function (r) {
+            S.pending = api("/api/chat/status-token").then(function (r) {
                 S.pending = null;
                 if (r && r.ok && r.data && r.data.enabled && r.data.token) {
                     S.cfg = r.data; S.token = r.data.token; S.readonly = !!r.data.readonly;
@@ -385,7 +393,7 @@
                 if (S.off || S.readonly) { items.forEach(drop); return; }
                 if (!t) { items.forEach(function (w) { fail(w, Math.max(0, S.retryAt - now())); }); return; }
                 if (!spend()) { items.forEach(function (w) { w.due = now() + 5000; }); return; }
-                return api(API_BASE + "/c/" + cid + "/receipt-events", { body: { action: action, ids: items.map(function (w) { return w.id; }) } }).then(function (r) {
+                return api("/api/chat/c/" + cid + "/receipt-events", { body: { action: action, ids: items.map(function (w) { return w.id; }) } }).then(function (r) {
                     if (!r || !r.ok || !r.data || !r.data.events) {
                         var code = r && r.error && r.error.code;
                         if (code === "unauthenticated" || code === "forbidden" || code === "not_found" || code === "bad_request") items.forEach(kill);
@@ -515,6 +523,7 @@
         function registerPush() {
             if (S.subDone || !S.cfg || !S.cfg.rust_push || S.readonly) return;
             S.subDone = true;
+            if (document.querySelector('meta[name="chat-api"]')) return;      // phone push subscriptions belong to students only
             if (!("serviceWorker" in navigator) || !window.Notification || Notification.permission !== "granted") return;
             navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
                 if (!sub) return;
@@ -569,7 +578,7 @@
     }
     function summaryTick() {
         if (!visible()) return;
-        api(API_BASE + "/summary").then(function (r) {
+        api("/api/chat/summary").then(function (r) {
             if (r && r.ok) paintBadges((r.data.messages || 0) + (r.data.requests || 0));
         });
     }
@@ -686,7 +695,7 @@
     function renderChats() {
         repaintList(function () {
             if (!state.chats.length) {
-                list.appendChild(emptyNote("fa-comments", "No chats yet. Open People and say hello."));
+                list.appendChild(emptyNote("fa-comments", "No chats yet. Open " + (TEACHER ? "Students" : "People") + " and say hello."));
                 return;
             }
             state.chats.forEach(function (c) {
@@ -730,7 +739,7 @@
                     b.disabled = READONLY;
                     b.addEventListener("click", function () {
                         acts.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
-                        api(API_BASE + "/requests/" + r.id + "/" + a[0], { post: true }).then(function (res) {
+                        api("/api/chat/requests/" + r.id + "/" + a[0], { post: true }).then(function (res) {
                             if (res.ok) {
                                 if (a[0] === "accept" && res.data.conversation_id) openRoom(res.data.conversation_id);
                                 loadList();
@@ -755,13 +764,16 @@
         }
         people.forEach(function (p) {
             var row = el("div", "chat-row static");
-            row.appendChild(avatar(p.name, false));
+            row.appendChild(avatar(p.name, !!p.online, p.avatar));
             var mid = el("div", "mid");
             var top = el("div", "top");
             top.appendChild(el("strong", null, p.name));
             if (!p.is_public) { var lock = ic("fa-lock"); lock.classList.add("lock"); lock.title = "Private account"; top.appendChild(lock); }
             mid.appendChild(top);
-            mid.appendChild(el("div", "bot", p.class_name ? "Class " + p.class_name : ""));
+            var sub = p.class_name ? "Class " + p.class_name : "";
+            if (p.online) sub += " · online";
+            else if (p.last_seen) sub += " · last seen " + ago(p.last_seen);
+            mid.appendChild(el("div", "bot", sub));
             row.appendChild(mid);
             var b = el("button", "btn btn-sm btn-primary");
             b.type = "button";
@@ -774,7 +786,7 @@
                 b.disabled = READONLY;
                 b.addEventListener("click", function () {
                     b.disabled = true;
-                    api(API_BASE + "/requests", { body: { student_id: p.id } }).then(function (r) {
+                    api("/api/chat/requests", { body: { student_id: p.id } }).then(function (r) {
                         if (r.ok) { b.textContent = "Requested"; toast("success", "Request sent."); }
                         else { b.disabled = false; toast("error", errMsg(r, "Could not send")); }
                     });
@@ -784,7 +796,7 @@
                 b.disabled = READONLY;
                 b.addEventListener("click", function () {
                     b.disabled = true;
-                    api(API_BASE + "/start", { body: { student_id: p.id } }).then(function (r) {
+                    api("/api/chat/start", { body: { student_id: p.id } }).then(function (r) {
                         if (r.ok) openRoom(r.data.conversation_id);
                         else { b.disabled = false; toast("error", errMsg(r, "Could not open")); }
                     });
@@ -801,14 +813,14 @@
         var token = ++state.req, tab = state.tab;
         if (showSkeleton && state.page === 1) skeletonRows(6);
         if (tab === "people") {
-            api(API_BASE + "/people?page=" + state.page + "&q=" + encodeURIComponent(state.q)).then(function (r) {
+            api("/api/chat/people?page=" + state.page + "&q=" + encodeURIComponent(state.q)).then(function (r) {
                 if (token !== state.req || state.tab !== "people") return;      // a newer request / tab won
                 if (r.ok) renderPeople(r.data.people, r.data.has_next);
                 else { list.textContent = ""; list.appendChild(emptyNote("fa-wifi", errMsg(r, "Could not load"))); }
             });
             return;
         }
-        api(API_BASE + "/chats").then(function (r) {
+        api("/api/chat/chats").then(function (r) {
             if (token !== state.req || state.tab !== tab) return;
             if (!r.ok) {
                 if (showSkeleton) { list.textContent = ""; list.appendChild(emptyNote("fa-wifi", errMsg(r, "Could not load chats"))); }
@@ -951,7 +963,7 @@
         var r = m.reply;
         var q = el("div", "quote" + (r.mine ? " q-mine" : ""));
         var tx = el("div", "q-txt");
-        tx.appendChild(el("strong", null, r.mine ? "You" : (room.peerName || "Classmate")));
+        tx.appendChild(el("strong", null, r.mine ? "You" : (room.peerName || PEER_TITLE)));
         tx.appendChild(el("span", null, r.gone ? "Message no longer available" : r.deleted ? "This message was deleted" : (r.text || "")));
         q.appendChild(tx);
         if (!r.deleted) {                                  // photo -> small picture, document -> file icon
@@ -1068,7 +1080,7 @@
     function startReply(m) {
         if (room.editing) { text.value = ""; grow(); room.editing = null; }
         room.reply = m;
-        showBar("fa-reply", m.mine ? "Replying to yourself" : "Replying to " + (room.peerName || "classmate"), previewOf(m),
+        showBar("fa-reply", m.mine ? "Replying to yourself" : "Replying to " + (room.peerName || PEER_WORD), previewOf(m),
                 m.attachment && m.attachment.kind === "image" ? m.attachment.url : null);
         attachBtn.disabled = READONLY;
         text.focus();
@@ -1183,7 +1195,7 @@
         var sorted = list.filter(function (m) { return !m.deleted && m.body; }).sort(function (a, b) { return a.id - b.id; });
         if (!sorted.length) return "";
         if (sorted.length === 1) return sorted[0].body;
-        return sorted.map(function (m) { return "[" + clock(m.created_at) + "] " + (m.mine ? "You" : (room.peerName || "Classmate")) + ": " + m.body; }).join("\n");
+        return sorted.map(function (m) { return "[" + clock(m.created_at) + "] " + (m.mine ? "You" : (room.peerName || PEER_TITLE)) + ": " + m.body; }).join("\n");
     }
     function closeSelMenu() { selMenu.hidden = true; selMore.setAttribute("aria-expanded", "false"); }
     function syncSelUI() {                                    // toolbar visibility + which buttons are enabled
@@ -1410,7 +1422,7 @@
         });
     }
     function deleteOne(m, mode) {                             // same endpoints and same local effect as the old single-message menu
-        var url = API_BASE + "/messages/" + m.id + (mode === "all" ? "/delete" : "/hide");
+        var url = "/api/chat/messages/" + m.id + (mode === "all" ? "/delete" : "/hide");
         return api(url, { post: true }).then(function (r) {
             if (!r.ok) return { ok: false, message: errMsg(r, "Could not delete") };
             if (!room) return { ok: true };
@@ -1552,7 +1564,7 @@
         });
         if (maxIn && maxIn > room.seenSent) {
             room.seenSent = maxIn;
-            api(API_BASE + "/c/" + room.id + "/seen", { body: { upto: maxIn } }).then(function (r) {
+            api("/api/chat/c/" + room.id + "/seen", { body: { upto: maxIn } }).then(function (r) {
                 if (r.ok && room) {
                     Object.keys(room.byId).forEach(function (k) { var m = room.byId[k]; if (!m.mine && m.id <= maxIn) m.status = "seen"; });
                     ackIncoming(true);                      // SQLite has just stored "seen": ask for the signed event again if it was early
@@ -1581,7 +1593,7 @@
         document.getElementById("roomStatus").textContent = "";
         var known = state.chats.filter(function (c) { return c.id === cid; })[0];      // show the name instantly if the list knows it
         if (known) { document.getElementById("roomName").textContent = known.peer.name; setPeerAvatar(known.peer.name, known.peer.avatar); room.peerName = known.peer.name; room.peerId = known.peer.id; }
-        if (push !== false && window.history && history.pushState) history.pushState({ c: cid }, "", "/chat/" + cid);
+        if (push !== false && window.history && history.pushState) history.pushState({ c: cid }, "", PAGES + "/" + cid);
         function show(d, saved) {
             room.loaded = true;
             room.hasMore = d.has_more;
@@ -1601,7 +1613,7 @@
             pollTimer = setInterval(pollRoom, 2500);
             if (hoverDevice.matches && !READONLY) text.focus({ preventScroll: true });   // on phones don't pop the keyboard up by itself
         }
-        api(API_BASE + "/c/" + cid + "/messages").then(function (r) {
+        api("/api/chat/c/" + cid + "/messages").then(function (r) {
             if (!room || room.id !== cid) return;
             if (!r.ok) {
                 var lost = r.offline || (r.error && (r.error.code === "not_found" || !r.error.code));
@@ -1633,12 +1645,12 @@
         room = null;
         state.conv = null;
         setView(false);
-        if (!skipHistory && window.history && history.pushState && /^\/chat\/\d+/.test(location.pathname)) history.pushState({}, "", "/chat");
+        if (!skipHistory && window.history && history.pushState && ROOM_PATH.test(location.pathname)) history.pushState({}, "", PAGES);
         if (state.tab === "chats") renderChats();
     }
     document.getElementById("roomBack").addEventListener("click", function () { closeRoom(); loadList(); });
     window.addEventListener("popstate", function () {
-        var m = /^\/chat\/(\d+)/.exec(location.pathname);
+        var m = ROOM_PATH.exec(location.pathname);
         if (m) openRoom(parseInt(m[1], 10), false); else closeRoom(true);
     });
 
@@ -1658,7 +1670,7 @@
         if (!room || !room.loaded || !visible() || room.busy) return;
         var cid = room.id;
         room.busy = true;
-        api(API_BASE + "/c/" + cid + "/poll?after=" + room.after + (room.since ? "&since=" + encodeURIComponent(room.since) : "")).then(function (r) {
+        api("/api/chat/c/" + cid + "/poll?after=" + room.after + (room.since ? "&since=" + encodeURIComponent(room.since) : "")).then(function (r) {
             if (!room || room.id !== cid) return;
             room.busy = false;
             if (!r.ok) return;
@@ -1695,7 +1707,7 @@
         if (!room || !room.firstId) return;
         var cid = room.id, btn = this;
         btn.disabled = true;
-        api(API_BASE + "/c/" + cid + "/messages?before=" + room.firstId).then(function (r) {
+        api("/api/chat/c/" + cid + "/messages?before=" + room.firstId).then(function (r) {
             btn.disabled = false;
             if (!r.ok || !room || room.id !== cid) return;
             cacheMessages(cid, r.data.messages);
@@ -1725,7 +1737,7 @@
         return new Promise(function (resolve) {
             var x = new window.XMLHttpRequest();
             function lost() { resolve({ ok: false, error: { message: "No connection" }, offline: true }); }
-            x.open("POST", url);
+            x.open("POST", apiUrl(url));
             x.setRequestHeader("Accept", "application/json");
             x.setRequestHeader("X-CSRFToken", CSRF);
             if (x.upload) x.upload.onprogress = function (e) { if (e.lengthComputable) onProgress(Math.round(e.loaded * 100 / e.total)); };
@@ -1745,13 +1757,13 @@
             fd.append("body", p.body || "");
             if (p.reply_to) fd.append("reply_to", p.reply_to);
             p.progress = 0;
-            req = postForm(API_BASE + "/c/" + cid + "/attachments", fd, function (pct) {
+            req = postForm("/api/chat/c/" + cid + "/attachments", fd, function (pct) {
                 p.progress = pct;
                 var bar = items.querySelector('.msg[data-id="' + p.id + '"] .up-progress');
                 if (bar) bar.value = pct;
             });
         } else {
-            req = api(API_BASE + "/c/" + cid + "/messages", { body: { uuid: p.uuid, body: p.body, reply_to: p.reply_to || null } });
+            req = api("/api/chat/c/" + cid + "/messages", { body: { uuid: p.uuid, body: p.body, reply_to: p.reply_to || null } });
         }
         req.then(function (r) {
             if (!room || room.id !== cid) return;
@@ -1793,7 +1805,7 @@
         if (!m) return;
         if (body === m.body) { cancelBar(); return; }
         sendBtn.disabled = true;
-        api(API_BASE + "/messages/" + m.id + "/edit", { body: { body: body } }).then(function (r) {
+        api("/api/chat/messages/" + m.id + "/edit", { body: { body: body } }).then(function (r) {
             if (!room) return;
             if (r.ok) { room.byId[m.id] = r.data.message; cacheMessages(room.id, [r.data.message]); syncQuotes(r.data.message); cancelBar(); render(); loadList(); }
             else { toast("error", errMsg(r, "Could not edit")); syncSend(); }
@@ -1808,10 +1820,10 @@
         var t = Date.now();
         if (t - typingSent > 3000) {
             typingSent = t;
-            api(API_BASE + "/c/" + room.id + "/typing", { body: { typing: true } });
+            api("/api/chat/c/" + room.id + "/typing", { body: { typing: true } });
         }
         clearTimeout(typingStop);
-        typingStop = setTimeout(function () { typingSent = 0; if (room) api(API_BASE + "/c/" + room.id + "/typing", { body: { typing: false } }); }, 4000);
+        typingStop = setTimeout(function () { typingSent = 0; if (room) api("/api/chat/c/" + room.id + "/typing", { body: { typing: false } }); }, 4000);
     });
     text.addEventListener("focus", function () { if (room && room.stick) setTimeout(toBottom, 250); });
     text.addEventListener("keydown", function (e) {
@@ -1851,13 +1863,13 @@
         var ov = el("div", "sel-dialog-ov"), card = el("div", "sel-dialog");
         ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true"); ov.setAttribute("aria-label", "Clear this chat?");
         card.appendChild(el("h3", null, "Clear this chat?"));
-        card.appendChild(el("p", "dialog-note", "Its messages disappear for you, including the copy saved on this device. Your classmate still sees them."));
+        card.appendChild(el("p", "dialog-note", "Its messages disappear for you, including the copy saved on this device. Your " + PEER_WORD + " still sees them."));
         var yes = el("button", "danger", "Clear Chat"), no = el("button", "cancel", "Cancel");
         yes.type = no.type = "button";
         no.addEventListener("click", closeSelDialog);
         yes.addEventListener("click", function () {
             yes.disabled = true;
-            api(API_BASE + "/c/" + cid + "/clear", { body: { upto: upto } }).then(function (r) {
+            api("/api/chat/c/" + cid + "/clear", { body: { upto: upto } }).then(function (r) {
                 closeSelDialog();
                 if (!r.ok) { toast("error", errMsg(r, "Could not clear the chat")); return; }
                 toast("success", "Chat cleared for you.");
