@@ -37,6 +37,11 @@ def register():
         if not name or not class_name_raw or not email or not password:
             flash("Please fill all required fields.", "error")
             return redirect(url_for("register"))
+        from backend.services import teacher_identity
+        name_err = teacher_identity.student_name_error(name)
+        if name_err:
+            flash(name_err, "error")
+            return redirect(url_for("register"))
         from backend.utils.classes import require_class
         try:
             class_name = require_class(class_name_raw, allow_empty=False)

@@ -26,7 +26,7 @@ def teacher_id():
         if found is None:
             conn.execute(
                 "INSERT OR IGNORE INTO students (name, class_name, email, password_hash, is_verified, is_blocked, "
-                "is_archived, registered_at) VALUES ('Teacher', 'OTHER', ?, '!', 0, 1, 1, ?)",
+                "is_archived, registered_at) VALUES ('Owner of the App', 'OTHER', ?, '!', 0, 1, 1, ?)",
                 (chat.TEACHER_KEY, now_ist_iso()))
             conn.commit()
             found = chat.teacher_row_id(conn)

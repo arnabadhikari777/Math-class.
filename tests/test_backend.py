@@ -222,7 +222,8 @@ class BackendTests(unittest.TestCase):
                                    "016_username", "017_notification_dismissals", "018_doubts",
                                    "019_doubts_schema_check", "020_profile_permissions",
                                    "021_ai_chat_management", "022_student_settings",
-                                   "023_chat_features", "024_push_outbox", "025_chat_clear_recovery", "026_student_contact_names"})
+                                   "023_chat_features", "024_push_outbox", "025_chat_clear_recovery", "026_student_contact_names",
+                                   "028_teacher_identity"})
 
     def test_12_backup_created_before_migrating(self):
         folder = os.path.join(self.proj, "backups")

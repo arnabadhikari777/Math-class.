@@ -108,9 +108,11 @@ def teacher_row_id(conn):
 def _student(conn, sid):
     """A chat participant: an eligible student, or the teacher."""
     return conn.execute(
-        "SELECT s.id, s.name, s.class_name, s.profile_image_url, COALESCE(p.is_public,1) AS is_public, p.last_seen_at "
+        "SELECT s.id, s.name, s.class_name, s.profile_image_url, COALESCE(p.is_public,1) AS is_public, p.last_seen_at, "
+        "(s.email=?) AS verified, t.name_font "       # verified = the reserved teacher row, nothing else
         "FROM students s LEFT JOIN chat_profiles p ON p.student_id=s.id "
-        "WHERE s.id=? AND ((" + _ELIGIBLE + ") OR s.email=?)", (sid, TEACHER_KEY)).fetchone()
+        "LEFT JOIN teacher_chat_identity t ON t.student_id=s.id "
+        "WHERE s.id=? AND ((" + _ELIGIBLE + ") OR s.email=?)", (TEACHER_KEY, sid, TEACHER_KEY)).fetchone()
 
 
 def _peer_card(row, privacy=None):
@@ -120,6 +122,11 @@ def _peer_card(row, privacy=None):
     if privacy is not None and privacy.get("chat_show_photo", True) and "profile_image_url" in row.keys() \
             and row["profile_image_url"]:
         card["avatar"] = image_store.thumb(row["profile_image_url"], 96)
+    if "verified" in row.keys() and row["verified"]:
+        card["verified"] = True
+        card["name_font"] = row["name_font"] or "classic"
+    else:                     # a student's name can never carry a hand-made check mark
+        card["name"] = teacher_identity.strip_badge_chars(card["name"])
     return card
 
 
@@ -360,6 +367,17 @@ def _peer_state(conn, peer_id, cid):
             "typing": typing, "shared": bool(show)}
 
 
+def _live_peer(conn, peer_id, cid):
+    """Presence for a poll. The teacher's identity rides along so a change shows in an already open chat."""
+    state = _peer_state(conn, peer_id, cid)
+    row = _student(conn, peer_id)
+    if row is not None and row["verified"]:
+        state.update(_peer_card(row, {}), avatar=None)
+        if row["profile_image_url"]:
+            state["avatar"] = image_store.thumb(row["profile_image_url"], 96)
+    return state
+
+
 def _mark_delivered(conn, me, cid=None):
     stamp = now()
     sql = ("UPDATE chat_messages SET status='delivered', delivered_at=?, updated_at=? "
@@ -417,7 +435,7 @@ def poll(me, cid, after=0, since=None, readonly=False):
                 "SELECT h.message_id FROM chat_message_hidden h JOIN chat_messages m ON m.id=h.message_id "
                 "WHERE h.student_id=? AND m.conversation_id=? AND h.hidden_at>?", (me, cid, since_db))]
         return {**chat_clear.state_for(conn, cid, me), "messages": _serialize_many(conn, new, me), "updates": _serialize_many(conn, updates, me) + hidden,
-                "server_time": iso_z(stamp), "peer": _peer_state(conn, _other(conv, me), cid)}
+                "server_time": iso_z(stamp), "peer": _live_peer(conn, _other(conv, me), cid)}
 
 
 def mark_seen(me, cid, upto=None):
@@ -804,3 +822,6 @@ def summary(me, readonly=False):
         reqs = conn.execute("SELECT COUNT(*) FROM chat_requests WHERE receiver_id=? AND status='pending'",
                             (me,)).fetchone()[0]
     return {"messages": unread, "requests": reqs}
+
+
+from backend.services import teacher_identity  # noqa: E402  (imported last: it builds on this module)

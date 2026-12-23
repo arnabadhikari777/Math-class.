@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Chat profile{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@600&family=Galada&family=Space+Grotesk:wght@600&family=Tiro+Bangla&display=swap"><link rel="stylesheet" href="{{ url_for('static', filename='css/teacher-identity.css') }}?v=1">{% endblock %}
+{% macro badge() %}<svg class="vbadge" viewBox="0 0 16 16" role="img" aria-label="Verified"><circle cx="8" cy="8" r="8"/><path d="M4.4 8.3l2.4 2.4 4.8-5"/></svg>{% endmacro %}
+{% macro face() %}<span class="tid-av">{% if identity.avatar %}<img src="{{ identity.avatar }}" alt="">{% else %}π{% endif %}</span>{% endmacro %}
+{% macro who() %}<span class="who-name"><strong class="tid-name tid-font-{{ identity.name_font }}">{{ identity.name }}</strong>{{ badge() }}</span>{% endmacro %}
+{% block content %}
+<div class="tid-page">
+  <p><a href="{{ url_for('teacher_chat_home') }}">Back to messages</a></p>
+  <h1>Chat profile</h1>
+
+  <section class="tid-preview" aria-label="How students will see you">
+    <h2>How students see you</h2>
+    <p class="tid-hint">In their chat list</p>
+    <div class="tid-row">{{ face() }}<div class="tid-mid">{{ who() }}<span class="tid-sub">Your latest message appears here</span></div></div>
+    <p class="tid-hint">At the top of the chat</p>
+    <div class="tid-row tid-head">{{ face() }}<div class="tid-mid">{{ who() }}<span class="tid-sub">online</span></div></div>
+    <p class="tid-hint">When they reply to you</p>
+    <div class="tid-quote">{{ who() }}<span class="tid-sub">Your message</span></div>
+  </section>
+
+  <form method="POST" enctype="multipart/form-data" class="tid-form" id="tidForm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="tidName">Display name</label>
+    <input type="text" id="tidName" name="name" value="{{ identity.name }}" maxlength="{{ name_max }}" required data-default="{{ default_name }}">
+
+    <label for="tidFile">Chat picture</label>
+    <input type="file" id="tidFile" name="picture" accept="image/jpeg,image/png,image/webp" data-max="{{ max_mb }}">
+    <p class="tid-hint" id="tidFileNote">JPG, PNG or WEBP, up to {{ max_mb }} MB.</p>
+    {% if identity.avatar %}<label class="tid-check"><input type="checkbox" name="remove_picture" value="1" id="tidRemove"> Remove current picture</label>{% endif %}
+
+    <fieldset>
+      <legend>Name style</legend>
+      {% for key, label in fonts.items() %}
+      <label class="tid-font"><input type="radio" name="font" value="{{ key }}" {% if key == identity.name_font %}checked{% endif %}>
+        <span class="tid-name tid-font-{{ key }}">{{ identity.name }}</span><small>{{ label }}</small></label>
+      {% endfor %}
+    </fieldset>
+    <button type="submit" class="btn btn-primary">Save changes</button>
+  </form>
+</div>
+<script src="{{ url_for('static', filename='js/teacher-profile.js') }}?v=1" defer></script>
+{% endblock %}

@@ -23,6 +23,8 @@ def api_chat_nickname(cid):
     try:
         with chat.get_db() as conn:
             other = chat._other(chat._member(conn, me, cid), me)
+            if other == chat.teacher_row_id(conn):
+                return fail("forbidden", "The verified name cannot be changed.", 403)
             if nick:
                 conn.execute("INSERT INTO student_contact_names (owner_student_id,target_student_id,nickname) VALUES (?,?,?) "
                              "ON CONFLICT(owner_student_id,target_student_id) DO UPDATE SET nickname=excluded.nickname, "
@@ -50,7 +52,7 @@ def apply_nicknames(resp):
                     walk(v, key)
             elif isinstance(x, dict):
                 sid = x.get("student_id") if key == "requests" else x.get("id") if key in ("peer", "people") else None
-                if "name" in x and sid in names:
+                if "name" in x and sid in names and not x.get("verified"):
                     x["name"] = names[sid]
                 for k, v in x.items():
                     walk(v, k)

@@ -11,13 +11,13 @@ The API lives under /api/ so CSRF, expired-session and error answers are JSON, e
 import time
 from functools import wraps
 
-from flask import abort, g, render_template, request, session
+from flask import abort, flash, g, redirect, render_template, request, session, url_for
 
 from backend import config
 from backend.core import app
 from backend.middleware.auth import teacher_login_required
 from backend.services import chat_service as chat
-from backend.services import teacher_chat
+from backend.services import teacher_chat, teacher_identity
 from backend.utils.api_response import fail, ok, teacher_api
 
 API = "/api/teacher-chat"
@@ -72,6 +72,32 @@ def teacher_chat_room(cid):
     if not chat.can_open(teacher_chat.teacher_id(), cid):
         abort(404)
     return _page(cid, "chats")
+
+
+@app.route("/teacher/chat/profile", methods=["GET", "POST"])
+@teacher_login_required
+def teacher_chat_profile():
+    identity = teacher_identity.current()
+    if request.method == "POST":
+        picture = request.files.get("picture")
+        chosen = bool(picture and picture.filename)
+        try:
+            teacher_identity.save(
+                request.form.get("name"), request.form.get("font"),
+                filename=picture.filename if chosen else None,
+                data=picture.stream.read(teacher_identity.MAX_AVATAR_BYTES + 1) if chosen else None,
+                remove_picture=request.form.get("remove_picture") == "1")
+        except teacher_identity.IdentityError as exc:
+            flash(str(exc), "error")
+            identity.update(name=request.form.get("name", "")[:80])      # keep what was typed
+            if request.form.get("font") in teacher_identity.FONTS:
+                identity["name_font"] = request.form["font"]
+        else:
+            flash("Chat profile saved. Students see it now.", "success")
+            return redirect(url_for("teacher_chat_profile"))
+    return render_template("teacher/chat_profile.html", identity=identity, fonts=teacher_identity.FONTS,
+                           default_name=teacher_identity.DEFAULT_NAME, name_max=teacher_identity.NAME_MAX,
+                           max_mb=teacher_identity.MAX_AVATAR_BYTES // (1024 * 1024))
 
 
 # ------------------------------------------------------------------ JSON API: teacher-only answers

@@ -46,7 +46,7 @@ class TeacherChat(AppCase):
     def test_two_way_messages_receipts_reply_edit_delete(self):
         first = self.say(self.t, T, "Hello Sam")
         chats = self.s.get(S + "/chats").get_json()["data"]["chats"]
-        self.assertIn("Teacher", [c["peer"]["name"] for c in chats])
+        self.assertIn("Owner of the App", [c["peer"]["name"] for c in chats])
         self.s.post(S + "/c/%d/seen" % self.cid, json={}, headers={"X-CSRFToken": CSRF})
         self.assertEqual(self.msgs(self.t, T)[-1]["status"], "seen")
         answer = self.say(self.s, S, "Hello Sir", reply_to=first["id"])

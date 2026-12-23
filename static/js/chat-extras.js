@@ -31,7 +31,7 @@
   var menu = document.getElementById("headMenu");
   if (!menu || root.dataset.readonly === "1" || root.dataset.teacher === "1") return;
   var b = document.createElement("button");
-  b.type = "button"; b.setAttribute("role", "menuitem"); b.textContent = "Edit nickname";
+  b.type = "button"; b.className = "nick-item"; b.setAttribute("role", "menuitem"); b.textContent = "Edit nickname";
   b.onclick = function () {
     var m = location.pathname.match(/^\/chat\/(\d+)/);
     if (!m) return;

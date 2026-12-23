@@ -671,6 +671,55 @@
         if (online) a.appendChild(el("span", "dot"));
         return a;
     }
+    /* Verified identity. Only the server sets "verified"; names are always written as text, never as HTML. */
+    var FONTS = { classic: 1, elegant: 1, rounded: 1, signature: 1, modern: 1 };
+    function verifiedBadge() {
+        var NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");
+        s.setAttribute("viewBox", "0 0 16 16"); s.setAttribute("class", "vbadge");
+        s.setAttribute("role", "img"); s.setAttribute("aria-label", "Verified");
+        var c = document.createElementNS(NS, "circle"), t = document.createElementNS(NS, "path");
+        c.setAttribute("cx", "8"); c.setAttribute("cy", "8"); c.setAttribute("r", "8");
+        t.setAttribute("d", "M4.4 8.3l2.4 2.4 4.8-5");
+        s.appendChild(c); s.appendChild(t);
+        return s;
+    }
+    function fontClass(p) { return p && p.verified ? "tid-font-" + (FONTS[p.name_font] ? p.name_font : "classic") : ""; }
+    function nameLine(peer) {
+        var line = el("span", "who-name");
+        line.appendChild(el("strong", fontClass(peer), peer.name));
+        if (peer.verified) line.appendChild(verifiedBadge());
+        return line;
+    }
+    function peerAvatar(peer, online) {
+        var a = avatar(peer.name, online, peer.avatar);
+        if (peer.verified) {
+            a.classList.add("av-owner");
+            if (!safeUrl(peer.avatar)) a.firstChild.textContent = "\u03c0";      // built-in picture
+        }
+        return a;
+    }
+    function showRoomPeer(p) {
+        var name = document.getElementById("roomName"), line = name.parentNode, av = document.getElementById("roomAvatar");
+        var key = [p.name, p.avatar || "", p.verified ? 1 : 0, p.name_font || ""].join("|");
+        room.peerName = p.name; room.peerVerified = !!p.verified; room.peerFont = fontClass(p);
+        document.getElementById("chatRoom").classList.toggle("peer-verified", !!p.verified);
+        if (name.getAttribute("data-key") === key) return;           // polled every few seconds: redraw only on change
+        name.setAttribute("data-key", key);
+        name.textContent = p.name; name.className = room.peerFont;
+        var old = line.querySelector(".vbadge");
+        if (old) old.remove();
+        if (p.verified) line.appendChild(verifiedBadge());
+        setPeerAvatar(p.name, p.avatar);
+        av.classList.toggle("av-owner", !!p.verified);
+        if (p.verified && !safeUrl(p.avatar)) av.textContent = "\u03c0";
+    }
+    function clearRoomPeer() {
+        var name = document.getElementById("roomName"), old = name.parentNode.querySelector(".vbadge");
+        name.textContent = ""; name.className = ""; name.removeAttribute("data-key");
+        if (old) old.remove();
+        document.getElementById("roomAvatar").classList.remove("av-owner");
+        document.getElementById("chatRoom").classList.remove("peer-verified");
+    }
     function skeletonRows(n) {
         list.textContent = "";
         for (var i = 0; i < n; i++) {
@@ -701,10 +750,10 @@
             state.chats.forEach(function (c) {
                 var row = el("button", "chat-row" + (c.id === state.conv ? " active" : "") + (c.unread ? " unread" : ""));
                 row.type = "button";
-                row.appendChild(avatar(c.peer.name, Engine.online(c.peer.id, c.online), c.peer.avatar));
+                row.appendChild(peerAvatar(c.peer, Engine.online(c.peer.id, c.online)));
                 var mid = el("div", "mid");
                 var top = el("div", "top");
-                top.appendChild(el("strong", null, c.peer.name));
+                top.appendChild(nameLine(c.peer));
                 top.appendChild(el("span", "when", listTime(c.last_at)));
                 mid.appendChild(top);
                 var bot = el("div", "bot");
@@ -963,7 +1012,8 @@
         var r = m.reply;
         var q = el("div", "quote" + (r.mine ? " q-mine" : ""));
         var tx = el("div", "q-txt");
-        tx.appendChild(el("strong", null, r.mine ? "You" : (room.peerName || PEER_TITLE)));
+        tx.appendChild(r.mine ? el("strong", null, "You")
+            : nameLine({ name: room.peerName || PEER_TITLE, verified: room.peerVerified, name_font: (room.peerFont || "").slice(9) }));
         tx.appendChild(el("span", null, r.gone ? "Message no longer available" : r.deleted ? "This message was deleted" : (r.text || "")));
         q.appendChild(tx);
         if (!r.deleted) {                                  // photo -> small picture, document -> file icon
@@ -1521,11 +1571,7 @@
         room.lastPeer = p;
         if (room.peerId) p = Engine.mergePeer(room.peerId, p);          // adds engine presence; never reveals what the peer hides
         var st = document.getElementById("roomStatus");
-        if (p.name) {
-            document.getElementById("roomName").textContent = p.name;
-            room.peerName = p.name;
-            setPeerAvatar(p.name, p.avatar);
-        }
+        if (p.name) showRoomPeer(p);
         var typing = !!p.typing;
         st.classList.toggle("online", !!p.online && !typing);
         st.classList.toggle("typing", typing);
@@ -1589,10 +1635,10 @@
         state.conv = cid;
         setView(true);
         roomSkeleton();
-        document.getElementById("roomName").textContent = "";
+        clearRoomPeer();
         document.getElementById("roomStatus").textContent = "";
         var known = state.chats.filter(function (c) { return c.id === cid; })[0];      // show the name instantly if the list knows it
-        if (known) { document.getElementById("roomName").textContent = known.peer.name; setPeerAvatar(known.peer.name, known.peer.avatar); room.peerName = known.peer.name; room.peerId = known.peer.id; }
+        if (known) { showRoomPeer(known.peer); room.peerId = known.peer.id; }
         if (push !== false && window.history && history.pushState) history.pushState({ c: cid }, "", PAGES + "/" + cid);
         function show(d, saved) {
             room.loaded = true;

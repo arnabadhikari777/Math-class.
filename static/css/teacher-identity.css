@@ -1,0 +1,37 @@
+/* Verified teacher identity: name styles (a fixed list), badge, built-in picture, profile page. */
+.who-name { display: inline-flex; align-items: center; gap: .3rem; min-width: 0; max-width: 100%; }
+.who-name > strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vbadge { flex: none; width: 15px; height: 15px; }
+.vbadge circle { fill: #0a84ff; }
+.vbadge path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* !important: the chat list and header set their own weight on <strong>. */
+.tid-font-classic { font-family: Inter, "Noto Sans Bengali", system-ui, sans-serif !important; }
+.tid-font-elegant { font-family: "Tiro Bangla", Georgia, serif !important; font-weight: 400 !important; }
+.tid-font-rounded { font-family: "Baloo Da 2", "Noto Sans Bengali", system-ui, sans-serif !important; font-weight: 600 !important; }
+.tid-font-signature { font-family: Galada, "Noto Sans Bengali", cursive !important; font-weight: 400 !important; }
+.tid-font-modern { font-family: "Space Grotesk", "Noto Sans Bengali", system-ui, sans-serif !important; font-weight: 600 !important; }
+
+.avatar.av-owner { background: #173a6a; color: #fff; font: 700 1.45rem/1 Georgia, serif; }
+.chat-room.peer-verified .nick-item { display: none; }
+
+.tid-page { max-width: 34rem; margin: 0 auto; }
+.tid-preview { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); padding: 1rem; margin-bottom: 1.25rem; }
+.tid-preview h2 { font-size: 1rem; margin: 0 0 .5rem; }
+.tid-hint { color: var(--text-muted); font-size: .8rem; margin: .5rem 0 .25rem; }
+.tid-row { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.tid-head { border-bottom: 1px solid var(--border); padding-bottom: .5rem; }
+.tid-mid { display: flex; flex-direction: column; min-width: 0; flex: 1; align-items: flex-start; }
+.tid-sub { color: var(--text-muted); font-size: .82rem; }
+.tid-av { flex: none; width: 48px; height: 48px; border-radius: 50%; overflow: hidden; display: grid; place-items: center; background: #173a6a; color: #fff; font: 700 1.45rem/1 Georgia, serif; }
+.tid-av img { width: 100%; height: 100%; object-fit: cover; }
+.tid-quote { border-left: 3px solid var(--primary); border-radius: 6px; background: var(--bg-soft); padding: .4rem .7rem; display: flex; flex-direction: column; align-items: flex-start; }
+.tid-form { display: flex; flex-direction: column; gap: .5rem; }
+.tid-form > label, .tid-form legend { font-weight: 650; margin-top: .5rem; }
+.tid-form input[type="text"], .tid-form input[type="file"] { width: 100%; max-width: 100%; }
+.tid-form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.tid-font { display: flex; align-items: center; gap: .6rem; padding: .6rem .75rem; margin-top: .4rem; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.tid-font input { flex: none; width: auto; margin: 0; }
+.tid-font .tid-name { flex: 1; min-width: 0; font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tid-font small { color: var(--text-muted); flex: none; }
+.tid-font:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }

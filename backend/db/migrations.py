@@ -239,7 +239,7 @@ def _down_question_bank(conn):
     conn.execute("DROP TABLE IF EXISTS bank_categories")
 
 
-from backend.db import m008_exam_system, m010_support_tables, m011_publish_marking, m012_autosave, m013_sessions, m014_workspace, m015_chat, m016_username, m017_notification_dismissals, m018_doubts, m019_doubts_schema_check, m020_profile_permissions, m021_ai_chat_management, m022_student_settings, m023_chat_features, m024_push_outbox, m025_chat_clear, m026_contact_names  # noqa: E402
+from backend.db import m008_exam_system, m010_support_tables, m011_publish_marking, m012_autosave, m013_sessions, m014_workspace, m015_chat, m016_username, m017_notification_dismissals, m018_doubts, m019_doubts_schema_check, m020_profile_permissions, m021_ai_chat_management, m022_student_settings, m023_chat_features, m024_push_outbox, m025_chat_clear, m026_contact_names, m028_teacher_identity  # noqa: E402
 
 
 def _up_drop_legacy_attempts(conn):
@@ -320,6 +320,8 @@ MIGRATIONS = [
      m025_chat_clear.up, m025_chat_clear.down),
     ("026_student_contact_names", "Private chat nicknames (new table only)",
      m026_contact_names.up, m026_contact_names.down),
+    ("028_teacher_identity", "Teacher chat identity: name style table and default display name (additive)",
+     m028_teacher_identity.up, m028_teacher_identity.down),
 ]
 
 
