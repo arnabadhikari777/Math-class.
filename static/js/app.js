@@ -85,3 +85,63 @@
         form.submit();
     });
 })();
+
+/* Form usability: linked labels, mobile keyboards, password reveal, no double submit */
+(function () {
+    "use strict";
+    var FIELD = "input:not([type=hidden]):not([type=submit]):not([type=button]), select, textarea";
+    var uid = 0;
+    document.querySelectorAll("label:not([for])").forEach(function (label) {
+        if (label.querySelector(FIELD)) return;
+        var next = label.nextElementSibling;
+        var field = next && (next.matches(FIELD) ? next : next.querySelector(FIELD));
+        if (!field) return;
+        if (!field.id) field.id = "fld-" + (++uid);
+        label.htmlFor = field.id;
+    });
+    var hints = { email: { autocomplete: "email", inputmode: "email" },
+                  mobile: { autocomplete: "tel", inputmode: "tel" },
+                  otp_code: { autocomplete: "one-time-code", inputmode: "numeric" } };
+    Object.keys(hints).forEach(function (name) {
+        document.querySelectorAll('input[name="' + name + '"]').forEach(function (el) {
+            Object.keys(hints[name]).forEach(function (a) {
+                if (!el.hasAttribute(a)) el.setAttribute(a, hints[name][a]);
+            });
+        });
+    });
+    document.querySelectorAll("input[type=password]").forEach(function (input) {
+        // Keep an existing icon wrapper (its CSS targets "wrapper > input"); otherwise add one.
+        var wrap = input.parentNode;
+        if (wrap.querySelector("i")) {
+            wrap.classList.add("pw-host");
+        } else {
+            wrap = document.createElement("span");
+            wrap.className = "pw-wrap";
+            input.parentNode.insertBefore(wrap, input);
+            wrap.appendChild(input);
+        }
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "pw-toggle";
+        btn.textContent = "Show";
+        btn.setAttribute("aria-label", "Show password");
+        btn.addEventListener("click", function () {
+            var show = input.type === "password";
+            input.type = show ? "text" : "password";
+            btn.textContent = show ? "Hide" : "Show";
+            btn.setAttribute("aria-label", btn.textContent + " password");
+        });
+        wrap.appendChild(btn);
+    });
+    // Runs after page handlers: a form they cancelled (confirm dialog, AJAX) is left alone.
+    window.addEventListener("submit", function (e) {
+        var form = e.target;
+        if (e.defaultPrevented || (form.method || "").toLowerCase() !== "post" || form.target) return;
+        if (form.dataset.sending) { e.preventDefault(); return; }
+        form.dataset.sending = "1";
+        setTimeout(function () { delete form.dataset.sending; }, 4000);
+    });
+    window.addEventListener("pageshow", function () {
+        document.querySelectorAll("form[data-sending]").forEach(function (f) { delete f.dataset.sending; });
+    });
+})();

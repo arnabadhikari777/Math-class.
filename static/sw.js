@@ -1,4 +1,4 @@
-const CACHE_NAME = 'unpredictable-class-v16';
+const CACHE_NAME = 'unpredictable-class-v17';
 
 // Only truly static, non-login-dependent assets are safe to precache.
 // '/' and '/download' were removed on purpose: those pages render

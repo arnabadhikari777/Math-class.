@@ -49,7 +49,7 @@
     </div>
   </div>
   <form method="GET" class="sm-filter">
-    <input type="search" name="q" value="{{ q or '' }}" placeholder="Search name, username, email, mobile, roll…" aria-label="Search students">
+    <input type="search" name="q" value="{{ q or '' }}" placeholder="Search students" title="Name, username, email or mobile" aria-label="Search students" aria-label="Search students">
     <select name="class" aria-label="Class">
       <option value="">All classes</option>
       {% for c in classes %}

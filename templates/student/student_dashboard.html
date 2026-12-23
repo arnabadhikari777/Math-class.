@@ -6,7 +6,7 @@
 <div class="sd">
 
   {# ───────── Profile ───────── #}
-  <section class="sdh" aria-label="Student profile">
+<section class="sdh" aria-label="Student profile">
     <div class="sdh-avatar{% if student.profile_image_url %} has-img{% endif %}">
       {% if student.profile_image_url %}
       <img src="{{ student.profile_image_url|cdn_thumb(240) }}" alt="Profile picture of {{ student.name }}" width="96" height="96" decoding="async">

@@ -502,7 +502,7 @@ class BackendTests(unittest.TestCase):
         r = self.app.test_client().get("/sw.js")
         self.assertEqual(r.headers["Cache-Control"], "no-cache")
         js = r.get_data(as_text=True)
-        self.assertIn("unpredictable-class-v16", js)
+        self.assertIn("unpredictable-class-v17", js)
         self.assertIn("startsWith('/static/')", js)
         self.assertNotIn("caches.match(event.request))\n  );\n});", js.split("addEventListener('fetch'")[1][-60:])
         fetch_part = js.split("addEventListener('fetch'")[1]

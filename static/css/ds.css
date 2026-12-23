@@ -1204,3 +1204,11 @@ td.sm-name {
    better balanced on phones. Only presentation; no markup, route or behaviour change. */
 body.student-shell:not(.exam-page) .row-list .row-item { border: 0; border-radius: 0; background: transparent; box-shadow: none; padding-left: 0; padding-right: 0; }
 body.student-shell:not(.exam-page) .row-list .row-item + .row-item { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+
+/* Password reveal, teacher dashboard spacing */
+.pw-wrap{position:relative;display:block}
+.pw-wrap>input{width:100%;padding-right:4.5rem!important}
+.pw-toggle{position:absolute;right:4px;top:50%;transform:translateY(-50%);min-width:56px;min-height:40px;border:0;background:none;color:inherit;font:inherit;font-size:.85rem;font-weight:600;cursor:pointer}
+.td-doubts{display:block;margin-bottom:1rem}
+.pw-host{position:relative}
+.pw-host>input{padding-right:4.5rem!important}
