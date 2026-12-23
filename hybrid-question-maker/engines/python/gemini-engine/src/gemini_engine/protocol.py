@@ -109,7 +109,7 @@ def _describe() -> dict:
 
 def _generate(req: dict) -> dict:
     try:
-        return gen.generate(req.get("params") or {}, req.get("deadline_ms"))
+        return gen.generate_reviewed(req.get("params") or {}, req.get("deadline_ms"))
     except gen.GenError as e:
         raise EngineError(e.code, e.message, e.retryable, e.details)
 

@@ -2,11 +2,15 @@
 // same rule), so unrelated subjects/chapters can never be combined. Used by Generate, Question Sets, Search and Categories.
 
 import { h, select } from "./ui.js";
+import { CHAPTERS } from "./chapters.js";
+
+// Math Class is a Mathematics site: the subject is never asked. These names count as the Mathematics subject.
+const MATH_NAMES = ["mathematics", "math", "maths", "গণিত"];
+const key = (s) => String(s).trim().toLowerCase().replace(/\s+/g, " ");
 
 const LEVELS = [
   { kind: "class", id: "classId", label: "Class", all: "All classes", ask: "Choose a class" },
-  { kind: "subject", id: "subjectId", label: "Subject", all: "All subjects", ask: "Choose a subject", parent: "classId" },
-  { kind: "chapter", id: "chapterId", label: "Chapter", all: "All chapters", ask: "Choose a chapter", parent: "subjectId" },
+  { kind: "chapter", id: "chapterId", label: "Chapter", all: "All chapters", ask: "Choose a chapter", parent: "classId" },
   { kind: "topic", id: "topicId", label: "Topic (optional)", all: "All topics of the chapter", ask: "Any topic", parent: "chapterId" },
 ];
 
@@ -22,14 +26,28 @@ export function createPicker(client, opts = {}) {
   const level = (kind) => LEVELS.find((l) => l.kind === kind);
   const below = (kind) => LEVELS.slice(LEVELS.findIndex((l) => l.kind === kind) + 1);
 
+  const classNo = () => st.lists.class.find((c) => c.id === st.classId)?.class_number;
+
+  async function mathSubjects() {
+    const all = (await client.categories({ kind: "subject", parent_id: st.classId, counts: "false" })).categories;
+    return all.filter((c) => MATH_NAMES.includes(key(c.name))).sort((a, b) => MATH_NAMES.indexOf(key(a.name)) - MATH_NAMES.indexOf(key(b.name)));
+  }
+
   async function load(kind) {
     const lv = level(kind);
     const parent = lv.parent ? st[lv.parent] : "";
     if (lv.parent && !parent) { st.lists[kind] = []; return; }
     st.loading.add(kind); draw();
     try {
-      const params = lv.parent ? { kind, parent_id: parent, counts: "false" } : { kind, counts: "false" };
-      st.lists[kind] = (await client.categories(params)).categories;
+      if (kind === "class") {
+        st.lists.class = (await client.categories({ kind, counts: "false" })).categories.filter((c) => !c.class_number || c.class_number >= 6);
+      } else if (kind === "chapter") {
+        const found = [];
+        for (const s of await mathSubjects()) found.push(...(await client.categories({ kind, parent_id: s.id, counts: "false" })).categories);
+        st.lists.chapter = found;
+      } else {
+        st.lists[kind] = (await client.categories({ kind, parent_id: parent, counts: "false" })).categories;
+      }
     } catch (e) {
       st.lists[kind] = [];
       st.message = e.message || "The list could not be loaded.";
@@ -37,8 +55,11 @@ export function createPicker(client, opts = {}) {
   }
 
   async function choose(kind, id) {
+    if (kind === "chapter" && id.startsWith("preset:")) return add("chapter", CHAPTERS[classNo()][Number(id.slice(7))]);
     const lv = level(kind);
     st[lv.id] = id;
+    if (kind === "chapter") st.subjectId = st.lists.chapter.find((c) => c.id === id)?.parent_id ?? "";
+    if (kind === "class") st.subjectId = "";
     for (const b of below(kind)) { st[b.id] = ""; st.lists[b.kind] = []; }
     st.adding = null; st.message = "";
     draw(); opts.onChange?.();
@@ -51,7 +72,12 @@ export function createPicker(client, opts = {}) {
     name = name.trim();
     if (!name) { st.message = "Type a name first."; return draw(); }
     try {
-      const c = await client.createCategory({ kind, parent_id: st[lv.parent], name });
+      let parent = st[lv.parent];
+      if (kind === "chapter") {
+        const [subject] = await mathSubjects();
+        parent = (subject ?? await client.createCategory({ kind: "subject", parent_id: st.classId, name: "Mathematics" })).id;
+      }
+      const c = await client.createCategory({ kind, parent_id: parent, name });
       st.adding = null; st.message = "";
       await load(kind);
       await choose(kind, c.id);
@@ -61,11 +87,26 @@ export function createPicker(client, opts = {}) {
     }
   }
 
+  // The book's chapters in book order (saved ones use their real id), followed by the teacher's own chapters.
+  function options(kind) {
+    const saved = st.lists[kind].map((c) => ({ value: c.id, label: c.name }));
+    const book = kind === "chapter" ? CHAPTERS[classNo()] : null;
+    if (!book) return saved;
+    const byName = new Map(saved.map((o) => [key(o.label), o]));
+    const out = [];
+    book.forEach((name, i) => {
+      const own = byName.get(key(name));
+      if (own) { byName.delete(key(name)); out.push({ value: own.value, label: `${i + 1}. ${own.label}` }); }
+      else if (opts.allowAdd) out.push({ value: `preset:${i}`, label: `${i + 1}. ${name}` });
+    });
+    return [...out, ...byName.values()];
+  }
+
   function field(lv) {
     const parentOk = !lv.parent || st[lv.parent];
-    const list = st.lists[lv.kind];
     const noun = lv.kind;
-    const control = select(list.map((c) => ({ value: c.id, label: c.name })), st[lv.id], (v) => choose(lv.kind, v),
+    const choices = options(lv.kind);
+    const control = select(choices, st[lv.id], (v) => choose(lv.kind, v),
       { placeholder: opts.filterMode ? lv.all : lv.ask, disabled: !parentOk || st.loading.has(lv.kind), label: lv.label, id: `pick-${lv.kind}` });
     const canAdd = opts.allowAdd && lv.kind !== "class" && parentOk;
     const adding = st.adding === lv.kind;
@@ -73,7 +114,7 @@ export function createPicker(client, opts = {}) {
       h("label", { for: `pick-${lv.kind}` }, lv.label),
       h("div", { class: "row" }, control,
         canAdd && !adding ? h("button", { class: "btn small", type: "button", "data-role": `add-${noun}`, onclick: () => { st.adding = lv.kind; st.message = ""; draw(); } }, `+ New ${noun}`) : null),
-      parentOk && !st.loading.has(lv.kind) && list.length === 0 && lv.parent
+      parentOk && !st.loading.has(lv.kind) && choices.length === 0 && lv.parent
         ? h("p", { class: "hint", "data-role": `empty-${noun}` }, `No ${noun}s here yet.${opts.allowAdd ? ` Use “New ${noun}” to add one.` : ""}`) : null,
       adding ? addForm(lv) : null);
   }
@@ -99,7 +140,7 @@ export function createPicker(client, opts = {}) {
     /** the selected category ids as query parameters (only the chosen levels) */
     get params() { const v = this.value; return Object.fromEntries(Object.entries(v).filter(([, x]) => x)); },
     async setValues(v) { // used when a saved set is opened for a new selection
-      await choose("class", v.class_id || ""); if (v.subject_id) await choose("subject", v.subject_id);
+      await choose("class", v.class_id || "");
       if (v.chapter_id) await choose("chapter", v.chapter_id); if (v.topic_id) await choose("topic", v.topic_id);
     },
     async reload() { await load("class"); for (const l of LEVELS.slice(1)) if (st[l.parent]) await load(l.kind); },

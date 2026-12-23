@@ -27,7 +27,7 @@
     return parts.length ? parts.join(" \u203A ") : "Uncategorised";
   }
   function importable(q) {
-    return q.teacher_review_status !== "rejected" && (q.verification_status === "VERIFIED" || q.teacher_review_status === "approved") && /^[ABCD]$/.test(q.answer_key || "");
+    return q.teacher_review_status !== "rejected" && /^[ABCD]$/.test(q.answer_key || "");
   }
   function secondKey(q, by, sets) {
     if (by === "set") return (sets[q.set_id] && sets[q.set_id].title) || "Question set";
@@ -88,7 +88,7 @@
   function loadCategories() {
     return api("/categories" + qs({ counts: "false" })).then(function (d) {
       var all = d.categories || [];
-      state.classes = all.filter(function (c) { return c.kind === "class"; });
+      state.classes = all.filter(function (c) { return c.kind === "class" && !(c.class_number < 6); });
       state.subjects = all.filter(function (c) { return c.kind === "subject"; });
       state.chapters = all.filter(function (c) { return c.kind === "chapter"; });
       fill($("hqg-class"), state.classes, "All classes"); cascade();
@@ -144,12 +144,10 @@
     }));
     var set = state.sets[q.set_id], c = q.category || {};
     var badges = el("div", { class: "hqb-badges" }, [
-      badge(q.verification_status === "VERIFIED" ? "Answer verified" : q.verification_status === "NEEDS_REVIEW" ? "Needs review in HQM" : q.verification_status === "VERIFICATION_ERROR" ? "Verification failed" : "Not verified",
-            q.verification_status === "VERIFIED" ? "ok" : "warn"),
       q.teacher_review_status === "approved" ? badge("Teacher approved", "ok") : q.teacher_review_status === "rejected" ? badge("Rejected", "bad") : null,
       badge("Difficulty " + q.difficulty), c.class ? badge(c.class) : null, set ? badge(set.title) : null, done ? badge("Added to test", "ok") : null]);
     var src = el("div", { class: "hqb-src", text: istTime(q.created_at) });
-    return el("div", { class: "hqb-card" + (cb.checked ? " sel" : ""), "data-id": q.id }, [
+    return el("div", { class: "hqb-card math-render" + (cb.checked ? " sel" : ""), "data-id": q.id }, [
       el("div", { class: "hqb-head" }, [cb, el("div", { class: "hqb-text", text: q.question_text })]), opts, badges, src]);
   }
   function render() {
@@ -164,6 +162,7 @@
       });
       list.appendChild(box);
     });
+    if (window.renderMathIn) window.renderMathIn(list);
     count();
   }
 

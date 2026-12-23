@@ -98,6 +98,9 @@ type Service struct {
 	Log      *slog.Logger
 	Now      func() time.Time
 
+	// Verify runs the old Rust + C++ answer checks. Off by default: the AI engine reviews every question instead.
+	Verify bool
+
 	GenerateTimeout time.Duration
 	VerifyTimeout   time.Duration
 
@@ -352,7 +355,11 @@ func (s *Service) execute(jobCtx context.Context, owner string, job genbank.Job,
 	s.stamp(&job)
 	_ = s.Store.UpdateJob(ctx, job)
 
-	sel := genprompt.Selection{ClassName: res.Class.Name, Subject: res.Subject.Name, Chapter: res.Chapter.Name, Difficulty: job.Difficulty}
+	className := res.Class.Name
+	if n := res.Class.ClassNumber; n >= curriculum.MinClass && n <= curriculum.MaxClass {
+		className = fmt.Sprintf("Class %d", n) // clearer for the AI than "SIX"
+	}
+	sel := genprompt.Selection{ClassName: className, Subject: "Mathematics", Chapter: res.Chapter.Name, Scope: res.Chapter.Description, Difficulty: job.Difficulty}
 	if res.Topic != nil {
 		sel.Topic = res.Topic.Name
 	}
@@ -389,7 +396,10 @@ slots:
 				continue
 			}
 			// verification by BOTH engines, coordinated here
-			rec := s.verify(ctx, owner, q)
+			rec := verified{Status: genbank.Unverified}
+			if s.Verify {
+				rec = s.verify(ctx, owner, q)
+			}
 			now := s.Now()
 			gq := genbank.Question{ID: newID("gq-"), SetID: set.ID, JobID: job.ID, Owner: owner, Number: nextNumber,
 				ClassID: set.ClassID, SubjectID: set.SubjectID, ChapterID: set.ChapterID, TopicID: set.TopicID, Difficulty: job.Difficulty,

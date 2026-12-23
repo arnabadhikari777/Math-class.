@@ -1,8 +1,8 @@
-// "Create questions": the teacher only SELECTS (class, subject, chapter, optional topic, difficulty, number). There is no prompt box,
+// "Create questions": the teacher only SELECTS (class, chapter, optional topic, difficulty, number). There is no prompt box,
 // no question-type control (every question is a multiple-choice question) and no technical wording. The server builds every AI
 // instruction itself.
 
-import { h, select, statusPill, DIFFICULTY_NAMES } from "./ui.js";
+import { h, select, DIFFICULTY_NAMES } from "./ui.js";
 import { createPicker } from "./picker.js";
 import { formatIST } from "./time.js";
 
@@ -22,7 +22,7 @@ export function createGenerateView(ctx) {
 
   const missing = () => {
     const v = picker.value; const m = [];
-    if (!v.class_id) m.push("Choose a class."); else if (!v.subject_id) m.push("Choose a subject."); else if (!v.chapter_id) m.push("Choose a chapter.");
+    if (!v.class_id) m.push("Choose a class."); else if (!v.chapter_id) m.push("Choose a chapter.");
     if (!st.difficulty) m.push("Choose a difficulty level (1 to 10).");
     return m;
   };
@@ -101,12 +101,9 @@ export function createGenerateView(ctx) {
     if (!j) return null;
     const done = !running();
     const pct = j.requested ? Math.round((j.generated / j.requested) * 100) : 0;
-    const c = j.counts || {};
     return h("section", { class: "card", "data-role": "progress", "aria-live": "polite" }, h("h2", {}, done ? "Result" : "Creating your questions"),
       h("progress", { max: String(j.requested), value: String(j.generated), "aria-label": "Questions created" }),
       h("p", { "data-role": "progress-text" }, `${j.generated} of ${j.requested} questions created${running() ? ` (${pct}%)` : ""}`),
-      h("ul", { class: "chips" }, [["Verified", c.verified, "ok"], ["Needs review", c.needs_review, "warn"], ["Not verified", c.unverified, "muted"], ["Verification error", c.verification_error, "bad"]]
-        .filter(([, n]) => n).map(([label, n, tone]) => h("li", { class: `pill ${tone}` }, `${label}: ${n}`))),
       done ? h("p", { class: j.status === "completed" ? "banner ok" : "banner bad", "data-role": "job-message" }, j.message) : null,
       j.duplicates_skipped ? h("p", { class: "muted" }, `${j.duplicates_skipped} repeated question(s) were skipped instead of being saved twice.`) : null,
       (j.errors || []).length ? h("details", { "data-role": "job-errors", open: done && j.status !== "completed" }, h("summary", {}, `Problems (${j.errors.length})`),

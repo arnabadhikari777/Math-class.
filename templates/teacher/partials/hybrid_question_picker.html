@@ -14,15 +14,15 @@
 <div id="hqg" data-api-url="{{ hybrid.api_url }}" data-launch-token-url="{{ url_for('hybrid.launch_token') }}"
      data-import-url="{{ url_for('hybrid.import_to_test', test_id=0) }}" data-csrf="{{ csrf_token() }}">
   <div class="card">
-    <p class="helper-text">Questions made by the Hybrid Question Maker generator, grouped by category. Only questions whose answer is verified (or approved by you in Hybrid Question Maker) can be added to a test.</p>
+    <p class="helper-text">Questions made by the Hybrid Question Maker generator, grouped by category. Check each question and its answer before adding it to a test.</p>
     <div class="hqb-filters">
       <input id="hqg-q" type="search" maxlength="100" placeholder="Search question or option" aria-label="Search">
       <select id="hqg-class" aria-label="Class"><option value="">All classes</option></select>
-      <select id="hqg-subject" aria-label="Subject"><option value="">All subjects</option></select>
+      <select id="hqg-subject" aria-label="Subject" hidden><option value="">All subjects</option></select>
       <select id="hqg-chapter" aria-label="Chapter"><option value="">All chapters</option></select>
       <select id="hqg-set" aria-label="Test name"><option value="">All test names</option></select>
       <select id="hqg-diff" aria-label="Difficulty"><option value="">Any difficulty</option>{% for n in range(1, 11) %}<option value="{{ n }}">Difficulty {{ n }}</option>{% endfor %}</select>
-      <select id="hqg-status" aria-label="Answer status"><option value="usable">Ready to add (verified / approved)</option><option value="">All questions</option><option value="NEEDS_REVIEW">Needs review</option><option value="VERIFIED">Verified</option></select>
+      <select id="hqg-status" aria-label="Question status" hidden><option value="usable" selected>Ready to add</option></select>
       <label class="hqb-check">From <input id="hqg-from" type="date"></label>
       <label class="hqb-check">To <input id="hqg-to" type="date"></label>
       <label class="hqb-check">Group inside category by

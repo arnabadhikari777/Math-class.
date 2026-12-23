@@ -14,11 +14,11 @@ func TestClassesAreCreatedAutomaticallyAndOnlyOnce(t *testing.T) {
 	forEachBackend(t, func(t *testing.T, b p2Backend, svc *curriculum.Service) {
 		for i := 0; i < 3; i++ {
 			cs, err := svc.List(testCtx(t), teacher, curriculum.Filter{Kind: curriculum.KindClass}, false)
-			if err != nil || len(cs) != 12 {
+			if err != nil || len(cs) != 13 {
 				t.Fatalf("run %d: %d classes, %v", i, len(cs), err)
 			}
 			for n, c := range cs {
-				if c.ClassNumber != n+1 || c.Name != "Class "+itoa(n+1) || c.Source != curriculum.SourceAuto || c.ClassID != c.ID {
+				if c.ClassNumber != n+1 || c.Name != curriculum.ClassLabel(n+1) || c.Source != curriculum.SourceAuto || c.ClassID != c.ID {
 					t.Fatalf("bad class record %+v", c)
 				}
 			}

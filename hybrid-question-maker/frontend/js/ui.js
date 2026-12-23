@@ -41,9 +41,22 @@ export function select(options, value, onchange, { placeholder = "Choose…", di
   return el;
 }
 
-export const VERIFICATION_LABEL = { VERIFIED: "Verified", NEEDS_REVIEW: "Needs review", UNVERIFIED: "Not verified", VERIFICATION_ERROR: "Verification error" };
-export const VERIFICATION_TONE = { VERIFIED: "ok", NEEDS_REVIEW: "warn", UNVERIFIED: "muted", VERIFICATION_ERROR: "bad" };
-export function statusPill(status) { return pill(VERIFICATION_LABEL[status] ?? status, VERIFICATION_TONE[status] ?? "muted"); }
+// Text with $...$ (LaTeX) parts, rendered by the bundled KaTeX. Without KaTeX the plain text stays readable.
+export function mathText(value) {
+  const out = h("span", { class: "math" });
+  String(value ?? "").split(/(\$\$[^$]+\$\$|\$[^$]+\$)/).forEach((part, i) => {
+    if (!part) return;
+    if (i % 2 && globalThis.katex) {
+      const span = h("span");
+      try {
+        globalThis.katex.render(part.replace(/^\$+|\$+$/g, ""), span, { throwOnError: false, displayMode: false });
+        return out.append(span);
+      } catch { /* show the source */ }
+    }
+    out.append(document.createTextNode(part));
+  });
+  return out;
+}
 
 export const DIFFICULTY_NAMES = ["Very Easy", "Easy", "Basic", "Moderate", "Intermediate", "Upper Intermediate", "Hard", "Very Hard", "Expert", "Extreme"];
 

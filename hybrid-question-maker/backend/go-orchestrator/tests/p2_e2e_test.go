@@ -83,6 +83,7 @@ func newRealEnv(t *testing.T, b p2Backend, gem *fakeGemini) *env {
 	sched := scheduler.New(m, 2, discard())
 	cat := curriculum.NewService(b.c, b.refs)
 	gs := generation.New(cat, b.g, sched, reg, discard())
+	gs.Verify = true
 	srv := httptest.NewServer(api.New(api.Deps{Cfg: cfg, Log: discard(), Questions: questionbank.NewMemory(), Manager: m, Scheduler: sched, Contracts: reg, DBInit: "memory",
 		Curriculum: cat, Generation: gs, Sets: qsets.New(b.g, cat)}))
 	t.Cleanup(srv.Close)
@@ -126,7 +127,7 @@ func TestEndToEndWithRealEnginesThroughTheHTTPAPI(t *testing.T) {
 		}
 		// the categories: classes appear by themselves; the teacher adds the rest
 		classes := must(e.get("/api/v1/categories?kind=class", keyAlice), 200)["categories"].([]any)
-		if len(classes) != 12 {
+		if len(classes) != 13 {
 			t.Fatalf("%d classes", len(classes))
 		}
 		class5 := classes[4].(map[string]any)["id"].(string)

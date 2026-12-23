@@ -37,8 +37,8 @@ var levels = [...]Level{
 		[]string{"needs advanced reasoning and a deep grasp of the concept", "cannot be solved by routine procedure alone", "distractors reflect subtle misunderstandings"}},
 	{9, "Expert", "Expert-level questions within the selected curriculum.",
 		[]string{"is at the very top of what the selected curriculum expects", "needs insight, careful multi-step reasoning and precision", "is solvable only by a student who has mastered the chapter"}},
-	{10, "Extreme", "Extremely challenging; deep reasoning; interconnected concepts; exceptionally difficult for the class.",
-		[]string{"is exceptionally difficult for a student of the selected class", "needs deep conceptual reasoning and complex multi-step problem solving", "may connect several concepts that belong to the same class syllabus where that is natural", "is still fully solvable with the selected class syllabus and has exactly one correct option"}},
+	{10, "Extreme", "Extremely challenging; deep reasoning inside one chapter; exceptionally difficult for the class.",
+		[]string{"is exceptionally difficult for a student of the selected class", "needs deep conceptual reasoning and complex multi-step problem solving", "may combine several ideas of the selected chapter; never bring in another chapter's method", "is still fully solvable with the selected class syllabus and has exactly one correct option"}},
 }
 
 // Valid reports whether n is one of the ten levels.

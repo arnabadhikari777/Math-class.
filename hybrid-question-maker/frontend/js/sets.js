@@ -1,6 +1,6 @@
 // Question Sets: list, open (teacher view with answer key and review), and test mode (preview / test-taking).
 
-import { h, select, statusPill, pill, DIFFICULTY_NAMES, providerLabel } from "./ui.js";
+import { h, select, pill, mathText, DIFFICULTY_NAMES, providerLabel } from "./ui.js";
 import { createPicker } from "./picker.js";
 import { formatIST } from "./time.js";
 
@@ -48,12 +48,11 @@ export function createSetsView(ctx) {
     let body;
     if (st.loading && !l) body = h("p", { class: "muted", "data-role": "loading" }, "Loading…");
     else if (!l || l.sets.length === 0) body = h("p", { class: "empty", "data-role": "empty" }, st.error ? "" : "No question sets match. Create questions on the “Create questions” page, or change the filters.");
-    else body = h("div", { class: "table-wrap" }, h("table", { "data-role": "set-table" }, h("thead", {}, h("tr", {}, ["Set", "Category", "Level", "Questions", "Status", "Created", ""].map((c) => h("th", { scope: "col" }, c)))),
+    else body = h("div", { class: "table-wrap" }, h("table", { "data-role": "set-table" }, h("thead", {}, h("tr", {}, ["Set", "Category", "Level", "Questions", "Created", ""].map((c) => h("th", { scope: "col" }, c)))),
       h("tbody", {}, l.sets.map((s) => h("tr", { "data-set": s.id },
         h("th", { scope: "row" }, s.saved ? "★ " : "", s.title),
         h("td", {}, s.category.path), h("td", {}, `${s.difficulty} · ${DIFFICULTY_NAMES[s.difficulty - 1]}`),
         h("td", {}, `${s.counts.total}${s.requested_count !== s.counts.total ? ` of ${s.requested_count}` : ""}`),
-        h("td", {}, h("span", { class: "sub block" }, `${s.counts.verified} verified`), s.counts.needs_review ? h("span", { class: "sub block" }, `${s.counts.needs_review} to review`) : null),
         h("td", {}, formatIST(s.created_at)), h("td", {}, h("button", { class: "btn small", type: "button", "data-role": "open", onclick: () => open(s.id) }, "Open")))))));
     const pager = l && l.total > PAGE ? h("div", { class: "row pager", "data-role": "pager" },
       h("button", { class: "btn small", type: "button", disabled: st.skip === 0, onclick: () => { st.skip = Math.max(0, st.skip - PAGE); loadList(); } }, "Previous"),
@@ -63,40 +62,26 @@ export function createSetsView(ctx) {
   }
 
   // ---- detail -------------------------------------------------------------------------------------------------
-  function verificationDetails(q) {
-    const v = q.verification_details || {};
-    const eng = (name, e) => e ? h("li", {}, h("strong", {}, `${name}: `), ({ confirmed: "confirmed the answer", contradicted: "found a problem", not_checkable: "could not check this kind of question", error: "was unavailable" })[e.verdict] ?? e.verdict,
-      e.matching_options?.length ? ` (matching option: ${e.matching_options.join(", ")})` : "", e.computed ? ` · computed ${e.computed}` : "",
-      (e.evidence || []).length ? h("div", { class: "sub" }, e.evidence.slice(0, 6).join(" · ")) : null, e.error ? h("div", { class: "sub" }, e.error) : null) : null;
-    return h("details", { class: "vdetails" }, h("summary", {}, "Verification details"),
-      h("p", {}, v.reason), h("ul", {}, eng("Verification engine 1", v.rust), eng("Verification engine 2", v.cpp)),
-      q.generation_provider || q.generation_model ? h("p", { class: "muted", "data-role": "written-by" }, `Written by ${q.generation_provider ? providerLabel(q.generation_provider) : "AI"}${q.generation_model ? ` · ${q.generation_model}` : ""}`) : null,
-      h("p", { class: "muted" }, `Answer proposed by the AI: ${q.proposed_correct_answer}${q.final_verified_answer ? ` · Final answer: ${q.final_verified_answer}` : " · No final answer established yet"} · Checked ${formatIST(v.checked_at)}`),
-      (q.answer_history || []).length ? h("ul", { class: "muted" }, q.answer_history.map((c) => h("li", {}, `${formatIST(c.at)} · ${c.by === "teacher" ? "Teacher" : "System"}: ${c.from || "none"} → ${c.to} (${c.reason})`))) : null);
-  }
-
   function questionCard(q) {
     const key = q.answer_key;
     return h("article", { class: `qcard${q.teacher_review_status === "rejected" ? " rejected" : ""}`, "data-question": q.id },
-      h("div", { class: "qhead" }, h("strong", { class: "qnum" }, `Q${q.number}.`), statusPill(q.verification_status),
+      h("div", { class: "qhead" }, h("strong", { class: "qnum" }, `Q${q.number}.`), 
         q.teacher_review_status !== "pending" ? pill(q.teacher_review_status === "approved" ? "Teacher approved" : "Left out of tests", q.teacher_review_status === "approved" ? "ok" : "muted") : null),
-      h("p", { class: "qtext" }, q.question_text),
-      h("ul", { class: "options" }, LETTERS.map((l) => h("li", { class: st.showKey && l === key ? "correct" : "", "data-option": l }, h("span", { class: "letter" }, `${l}.`), " ", q.options[l], st.showKey && l === key ? h("span", { class: "tick" }, " ✓ correct answer") : null))),
-      st.showKey && q.explanation ? h("p", { class: "muted" }, `Explanation: ${q.explanation}`) : null,
-      st.showKey ? verificationDetails(q) : null,
+      h("p", { class: "qtext" }, mathText(q.question_text)),
+      h("ul", { class: "options" }, LETTERS.map((l) => h("li", { class: st.showKey && l === key ? "correct" : "", "data-option": l }, h("span", { class: "letter" }, `${l}.`), " ", mathText(q.options[l]), st.showKey && l === key ? h("span", { class: "tick" }, " ✓ correct answer") : null))),
+      st.showKey && q.generation_model ? h("p", { class: "muted", "data-role": "written-by" }, `Written by ${q.generation_provider ? providerLabel(q.generation_provider) : "AI"} · ${q.generation_model}`) : null,
+      st.showKey && q.explanation ? h("p", { class: "muted" }, "Explanation: ", mathText(q.explanation)) : null,
       st.showKey ? h("div", { class: "row wrap review", "data-role": "review" },
         h("span", { class: "muted" }, "Answer key:"),
         LETTERS.map((l) => h("button", { class: `btn small${l === key ? " primary" : ""}`, type: "button", "data-role": `set-${l}`, disabled: st.busy, title: `Make ${l} the correct answer`, onclick: () => review(q, "set_answer", l) }, l)),
-        q.teacher_review_status !== "approved" ? h("button", { class: "btn small", type: "button", "data-role": "approve", disabled: st.busy, onclick: () => review(q, "approve") }, "Approve answer") : null,
         q.teacher_review_status !== "rejected" ? h("button", { class: "btn small", type: "button", "data-role": "reject", disabled: st.busy, onclick: () => review(q, "reject") }, "Leave out of tests") : h("button", { class: "btn small", type: "button", disabled: st.busy, onclick: () => review(q, "reset") }, "Put back")) : null);
   }
 
   const review = (q, action, answer) => act(async () => { await client.reviewQuestion(q.id, { action, answer }); st.detail = await client.qset(st.detail.id); });
 
   function keyTable() {
-    return h("div", { class: "table-wrap" }, h("table", { "data-role": "answer-key" }, h("thead", {}, h("tr", {}, ["No.", "Answer", "Based on", "Status"].map((c) => h("th", { scope: "col" }, c)))),
-      h("tbody", {}, st.detail.questions.map((q) => h("tr", {}, h("th", { scope: "row" }, String(q.number)), h("td", {}, q.answer_key),
-        h("td", {}, { verified: "Checked by both engines", teacher_confirmed: "Teacher decision", proposed_by_ai: "Proposed by the AI (not confirmed)" }[q.answer_key_basis]), h("td", {}, statusPill(q.verification_status), q.teacher_review_status === "rejected" ? " (left out of tests)" : ""))))));
+    return h("div", { class: "table-wrap" }, h("table", { "data-role": "answer-key" }, h("thead", {}, h("tr", {}, ["No.", "Answer"].map((c) => h("th", { scope: "col" }, c)))),
+      h("tbody", {}, st.detail.questions.map((q) => h("tr", {}, h("th", { scope: "row" }, String(q.number)), h("td", {}, q.answer_key))))));
   }
 
   function detailView() {
@@ -111,7 +96,7 @@ export function createSetsView(ctx) {
       st.editTitle ? titleForm(d) : h("h2", { "data-role": "set-title" }, d.title, " ", h("button", { class: "btn small", type: "button", "data-role": "rename", onclick: () => { st.editTitle = true; draw(); } }, "Rename")),
       h("p", { class: "muted" }, `${d.category.path} · Level ${d.difficulty} ${DIFFICULTY_NAMES[d.difficulty - 1]}`),
       h("p", { class: "muted", "data-role": "set-created" }, `Created ${formatIST(d.created_at)} · ${c.total} questions${d.status === "partial" ? ` (${d.requested_count} were requested)` : ""}`),
-      h("ul", { class: "chips" }, [["Verified", c.verified, "ok"], ["Needs review", c.needs_review, "warn"], ["Not verified", c.unverified, "muted"], ["Verification error", c.verification_error, "bad"], ["Left out of tests", c.rejected, "muted"]].filter(([, n]) => n).map(([l, n, t]) => h("li", { class: `pill ${t}` }, `${l}: ${n}`))),
+      h("ul", { class: "chips" }, [["Left out of tests", c.rejected, "muted"]].filter(([, n]) => n).map(([l, n, t]) => h("li", { class: `pill ${t}` }, `${l}: ${n}`))),
       h("div", { class: "actions" },
         h("button", { class: "btn primary", type: "button", "data-role": "start-test", disabled: st.busy, onclick: startTest }, "Take a test"),
         h("button", { class: `btn${st.tab === "questions" ? " on" : ""}`, type: "button", "data-role": "tab-questions", onclick: () => { st.tab = "questions"; draw(); } }, "Questions"),
@@ -148,8 +133,8 @@ export function createSetsView(ctx) {
     return [h("section", { class: "card", "data-role": "test" },
       h("div", { class: "row between" }, h("h2", {}, a.set_title), h("span", { class: "muted", "data-role": "test-progress" }, `${a.questions.length - unanswered.length} of ${a.questions.length} answered`)),
       h("div", { class: "navgrid", role: "navigation", "aria-label": "Questions" }, a.questions.map((x, i) => h("button", { class: `nav${i === st.current ? " cur" : ""}${answered(x) ? " done" : ""}`, type: "button", "data-nav": String(x.number), "aria-current": i === st.current ? "true" : null, "aria-label": `Question ${x.number}${answered(x) ? ", answered" : ", not answered"}`, onclick: () => { st.current = i; draw(); } }, String(x.number)))),
-      h("article", { class: "qcard", "data-role": "test-question" }, h("p", { class: "qtext" }, h("strong", {}, `Q${q.number}. `), q.question_text),
-        h("div", { class: "choices", role: "radiogroup", "aria-label": `Question ${q.number}` }, LETTERS.map((l) => h("button", { class: `choice${a.answers[q.id] === l ? " picked" : ""}`, type: "button", role: "radio", "aria-checked": String(a.answers[q.id] === l), "data-choice": l, disabled: st.busy, onclick: () => choose(q.id, l) }, h("span", { class: "letter" }, `${l}.`), " ", q.options[l])))),
+      h("article", { class: "qcard", "data-role": "test-question" }, h("p", { class: "qtext" }, h("strong", {}, `Q${q.number}. `), mathText(q.question_text)),
+        h("div", { class: "choices", role: "radiogroup", "aria-label": `Question ${q.number}` }, LETTERS.map((l) => h("button", { class: `choice${a.answers[q.id] === l ? " picked" : ""}`, type: "button", role: "radio", "aria-checked": String(a.answers[q.id] === l), "data-choice": l, disabled: st.busy, onclick: () => choose(q.id, l) }, h("span", { class: "letter" }, `${l}.`), " ", mathText(q.options[l]))))),
       h("div", { class: "row between" },
         h("button", { class: "btn", type: "button", "data-role": "prev", disabled: st.current === 0, onclick: () => { st.current--; draw(); } }, "Previous"),
         h("button", { class: "btn", type: "button", "data-role": "next", disabled: st.current === a.questions.length - 1, onclick: () => { st.current++; draw(); } }, "Next")),
@@ -166,9 +151,9 @@ export function createSetsView(ctx) {
       h("p", { class: "score", "data-role": "score" }, `${r.correct} / ${r.total}`, h("span", { class: "muted" }, `  (${r.percent}%)`)),
       h("p", { class: "muted" }, `Correct ${r.correct} · Wrong ${r.wrong} · Not answered ${r.unanswered} · Submitted ${formatIST(a.submitted_at)}`),
       h("div", { class: "stack" }, r.lines.map((l) => { const q = a.questions.find((x) => x.id === l.question_id); return h("article", { class: `qcard ${l.is_correct ? "right" : "wrong"}`, "data-line": String(l.number) },
-        h("p", { class: "qtext" }, h("strong", {}, `Q${l.number}. `), q?.question_text ?? ""),
+        h("p", { class: "qtext" }, h("strong", {}, `Q${l.number}. `), mathText(q?.question_text ?? "")),
         h("p", {}, l.is_correct ? pill("Correct", "ok") : pill(l.chosen ? "Wrong" : "Not answered", "bad"), ` Your answer: ${l.chosen || "-"} · Correct answer: ${l.correct}`),
-        l.explanation ? h("p", { class: "muted" }, l.explanation) : null); })),
+        l.explanation ? h("p", { class: "muted" }, mathText(l.explanation)) : null); })),
       h("div", { class: "actions" }, h("button", { class: "btn primary", type: "button", "data-role": "done", onclick: () => { st.mode = "detail"; st.attempt = null; open(st.detail.id); } }, "Back to the set")))];
   }
 

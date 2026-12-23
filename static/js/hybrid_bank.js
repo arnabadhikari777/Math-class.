@@ -136,13 +136,14 @@
     if (q.teacher_image) items.push(menuItem("Remove image", "", function () { api("DELETE", "/questions/" + q.id + "/image").then(function (n) { replace(n); }).catch(fail); }));
     items.push(menuItem("Delete", "danger", function () { if (window.confirm("Delete this question from the Hybrid Question Bank?")) api("DELETE", "/questions/" + q.id).then(function () { delete state.selected[q.id]; load(false); loadSets().then(setBar); }).catch(fail); }));
     btns.appendChild(el("details", { class: "hqb-menu" }, [el("summary", { class: "btn btn-sm btn-outline", "aria-label": "More actions", text: "More" }), el("div", { class: "hqb-menu-list", role: "menu" }, items)]));
-    return el("div", { class: "hqb-card" + (sel ? " sel" : ""), "data-id": q.id }, [head, opts, badges, ul, src, thumb, btns]);
+    return el("div", { class: "hqb-card math-render" + (sel ? " sel" : ""), "data-id": q.id }, [head, opts, badges, ul, src, thumb, btns]);
   }
   function render() {
     var list = $("hqb-list"); while (list.firstChild) list.removeChild(list.firstChild);
     state.items.forEach(function (q) { list.appendChild(card(q)); });
     $("hqb-more").hidden = state.items.length >= state.total;
     count();
+    if (window.renderMathIn) window.renderMathIn($("hqb").parentNode || document);
   }
   // bulk actions exist only while something is selected
   function count() {

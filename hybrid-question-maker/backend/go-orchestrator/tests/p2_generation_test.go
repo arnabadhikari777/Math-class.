@@ -116,6 +116,7 @@ func newGenEnv(t *testing.T, b p2Backend, svc *curriculum.Service) *genEnv {
 	tr := buildTree(t, svc)
 	run := &fakeRunner{gen: uniqueGen, ver: confirmAll}
 	gs := generation.New(svc, b.g, run, testRegistry(t), discard())
+	gs.Verify = true
 	gs.GenerateTimeout, gs.VerifyTimeout = 5*time.Second, 5*time.Second
 	return &genEnv{svc, gs, run, b, tr, generation.Request{ClassID: tr.Class5.ID, SubjectID: tr.Math5.ID, ChapterID: tr.Fractions.ID, TopicID: tr.Proper.ID, Difficulty: 7, Count: 3}}
 }

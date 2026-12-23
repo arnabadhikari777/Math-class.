@@ -1,3 +1,5 @@
+import { createPicker } from "../js/picker.js";
+import { mathText } from "../js/ui.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { browser, okBody, errBody, until } from "./helpers.mjs";
@@ -24,7 +26,7 @@ function api(handler) {
 }
 const mkClient = (f) => new ApiClient("https://api.test", { fetchFn: f, getToken: () => "t" });
 const cat = (id, kind, name, parent, extra = {}) => ({ id, kind, name, parent_id: parent, class_id: "c5", subject_id: "", chapter_id: "", status: "active", order: 1, description: "", question_count: 0, child_count: 0, version: 1, path: name, ...extra });
-const CLASSES = [4, 5, 6].map((n) => cat(`c${n}`, "class", `Class ${n}`, "", { class_number: n }));
+const CLASSES = [4, 5, 6].map((n) => cat(`c${n}`, "class", `Class ${n}`, "", { class_number: n + 5 }));
 const TREE = {
   subject: { c5: [cat("s-math", "subject", "Mathematics", "c5"), cat("s-geo", "subject", "Geography", "c5")] },
   chapter: { "s-math": [cat("ch-frac", "chapter", "Fractions", "s-math")], "s-geo": [cat("ch-riv", "chapter", "Rivers", "s-geo")] },
@@ -75,12 +77,12 @@ test("Create questions: selections only, validation first, then one request with
   assert.equal(b.root.querySelectorAll('[data-level]').length, 10, "ten difficulty levels");
   assert.ok(!/question type|mcq/i.test(b.root.textContent), "no question-type control");
   assert.equal(b.root.querySelectorAll("textarea, input[type=file]").length, 0, "no prompt box, no upload");
-  // the subject list stays empty until a class is chosen, and shows only that class's subjects
-  assert.equal(sel(b.root, '[data-field="subject"] select').disabled, true);
-  pick(b.root, "class", "c5"); await until(() => sel(b.root, '[data-field="subject"] option[value="s-math"]'));
-  assert.deepEqual([...b.root.querySelectorAll('[data-field="subject"] option')].map((o) => o.textContent), ["Choose a subject", "Mathematics", "Geography"]);
-  pick(b.root, "subject", "s-math"); await until(() => sel(b.root, '[data-field="chapter"] option[value="ch-frac"]'));
-  assert.deepEqual([...b.root.querySelectorAll('[data-field="chapter"] option')].map((o) => o.textContent), ["Choose a chapter", "Fractions"], "geography chapters never appear under mathematics");
+  // no subject control: the subject is always Mathematics; the chapter list is the class's book plus saved chapters
+  assert.equal(sel(b.root, '[data-field="subject"]'), null);
+  assert.equal(sel(b.root, '[data-field="chapter"] select').disabled, true);
+  pick(b.root, "class", "c5"); await until(() => sel(b.root, '[data-field="chapter"] option[value="ch-frac"]'));
+  const names = [...b.root.querySelectorAll('[data-field="chapter"] option')].map((o) => o.textContent);
+  assert.ok(names.includes("1. একচলবিশিষ্ট দ্বিঘাত সমীকরণ") && names.includes("Fractions") && !names.includes("Rivers"));
   pick(b.root, "chapter", "ch-frac"); await until(() => sel(b.root, '[data-field="topic"] option[value="t-prop"]'));
   sel(b.root, '[data-level="7"]').click();
   assert.match(sel(b.root, '[data-role="difficulty-info"]').textContent, /Level 7/);
@@ -156,11 +158,10 @@ test("Question sets: list, open (teacher answer key), IST creation time", async 
   assert.equal(cards.length, 2);
   assert.match(cards[0].textContent, /Q1\./); assert.match(cards[0].textContent, /✓ correct answer/);
   assert.equal(cards[0].querySelectorAll("[data-option]").length, 4);
-  assert.match(cards[1].textContent, /Needs review/);
+  assert.ok(!/verif|Needs review/i.test(cards[0].textContent + cards[1].textContent), "no verification wording");
   assert.match(sel(b.root, '[data-role="set-created"]').textContent, /Created 11 Dec 2026, 12:00 AM IST · 2 questions/);
   sel(b.root, '[data-role="tab-key"]').click();
   assert.equal(b.root.querySelectorAll('[data-role="answer-key"] tbody tr').length, 2);
-  assert.match(sel(b.root, '[data-role="answer-key"]').textContent, /Proposed by the AI \(not confirmed\)/);
 });
 
 test("Test mode: no answers shown before submission, navigation, unanswered list, score after submit", async () => {
@@ -204,16 +205,14 @@ test("Search: every filter is sent together and empty results are explained", as
   b.root.append(v.el);
   await until(() => sel(b.root, '[data-role="count"]'));
   assert.match(sel(b.root, '[data-role="count"]').textContent, /12 questions found/);
-  pick(b.root, "class", "c5"); await until(() => sel(b.root, '[data-field="subject"] option[value="s-math"]'));
-  pick(b.root, "subject", "s-math"); await until(() => sel(b.root, '[data-field="chapter"] option[value="ch-frac"]'));
+  pick(b.root, "class", "c5"); await until(() => sel(b.root, '[data-field="chapter"] option[value="ch-frac"]'));
   pick(b.root, "chapter", "ch-frac"); await until(() => sel(b.root, '[data-field="topic"] option[value="t-prop"]'));
   pick(b.root, "topic", "t-prop");
   const diff = sel(b.root, "#s-diff"); diff.value = "7"; diff.dispatchEvent(new window.Event("change"));
-  const status = sel(b.root, "#s-status"); status.value = "VERIFIED"; status.dispatchEvent(new window.Event("change"));
   const from = sel(b.root, "#s-from"); from.value = "2026-12-11"; from.dispatchEvent(new window.Event("change"));
   await new Promise((r) => setTimeout(r, 30));
   const last = f.calls.filter((c) => c.path === "/generated-questions").at(-1).params;
-  assert.deepEqual(last, { class_id: "c5", subject_id: "s-math", chapter_id: "ch-frac", topic_id: "t-prop", difficulty: "7", status: "VERIFIED", created_from: "2026-12-11", limit: "10" }, "all filters go together, and only the chosen ones");
+  assert.deepEqual(last, { class_id: "c5", subject_id: "s-math", chapter_id: "ch-frac", topic_id: "t-prop", difficulty: "7", created_from: "2026-12-11", limit: "10" }, "all filters go together, and only the chosen ones");
   sel(b.root, '[data-role="pager"] button:last-child').click();
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(f.calls.filter((c) => c.path === "/generated-questions").at(-1).params.skip, "10");
@@ -259,4 +258,23 @@ test("Categories: tree with counts, edit sends the new name, deleting a category
   sel(b.root, '[data-role="run-import"]').click();
   await until(() => sel(b.root, '[data-role="import-report"]'));
   assert.match(sel(b.root, '[data-role="import-report"]').textContent, /Added 1 subject\(s\), 2 chapter\(s\), 0 topic\(s\)\. 3 already existed/);
+});
+
+test("Choosing a book chapter that is not saved yet creates Mathematics and the chapter; maths is rendered", async () => {
+  const b = browser();
+  const made = [];
+  const f = api((c) => {
+    if (c.method === "POST" && c.path === "/categories") { const x = cat(`new-${c.body.kind}`, c.body.kind, c.body.name, c.body.parent_id); made.push(x); return { status: 201, body: okBody(x) }; }
+    if (c.method === "GET" && c.path === "/categories") return { body: okBody({ categories: c.params.kind === "class" ? CLASSES : made.filter((x) => x.kind === c.params.kind && x.parent_id === c.params.parent_id), total: 0 }) };
+  });
+  const picker = createPicker(mkClient(f), { allowAdd: true });
+  b.root.append(picker.el);
+  await picker.ready;
+  await picker.choose("class", "c5");
+  await picker.choose("chapter", "preset:1");
+  assert.deepEqual(made.map((x) => x.name), ["Mathematics", "সরল সুদকষা"]);
+  assert.deepEqual([picker.value.subject_id, picker.value.chapter_id], ["new-subject", "new-chapter"]);
+  globalThis.katex = { render: (tex, el) => { el.textContent = `[${tex}]`; } };
+  assert.equal(mathText("x = $\\frac{1}{2}$ হলে").textContent, "x = [\\frac{1}{2}] হলে");
+  delete globalThis.katex;
 });

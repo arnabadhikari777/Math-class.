@@ -48,7 +48,8 @@
     "AI_GROQ_REASONING_EFFORT",
     "AI_GROQ_BASE_URL",
     "HYBRID_ENV",
-    "AI_OUTPUT_LANGUAGE"
+    "AI_OUTPUT_LANGUAGE",
+    "AI_REVIEW"
   ],
   "startup_timeout_ms": 10000,
   "request_timeout_ms": 120000

@@ -37,7 +37,19 @@ func (e *InUseError) Is(t error) bool { return t == ErrInUse }
 
 // ---- classes ------------------------------------------------------------------------------------------------------
 
-// EnsureClasses creates the class records "Class 1" .. "Class 12" that do not exist yet. They are structural, not
+// classLabels are the class names Math Class uses (backend/utils/classes.py). Classes 1-5 stay as hidden records so
+// that old questions keep their category; 13 is Math Class's "OTHER".
+var classLabels = map[int]string{6: "SIX", 7: "SEVEN", 8: "EIGHT", 9: "NINE", 10: "TEN", 11: "11ᵗʰ", 12: "12ᵗʰ", 13: "OTHER"}
+
+// ClassLabel is the display name of a class number.
+func ClassLabel(n int) string {
+	if l, ok := classLabels[n]; ok {
+		return l
+	}
+	return fmt.Sprintf("Class %d", n)
+}
+
+// EnsureClasses creates the class records that do not exist yet and renames older "Class N" records. They are structural, not
 // curriculum content. Safe to call on every request (a unique index makes it idempotent even when two requests race).
 func (s *Service) EnsureClasses(ctx context.Context, owner string) error {
 	existing, err := s.Store.List(ctx, owner, Filter{Kind: KindClass, IncludeArchived: true})
@@ -49,12 +61,22 @@ func (s *Service) EnsureClasses(ctx context.Context, owner string) error {
 		have[c.ClassNumber] = true
 	}
 	now := s.Now()
-	for n := MinClass; n <= MaxClass; n++ {
+	for _, c := range existing {
+		want := ClassLabel(c.ClassNumber)
+		if c.Source != SourceAuto || c.ClassNumber < MinClass || c.Name == want {
+			continue
+		}
+		c.Name, c.NameKey, c.Version, c.UpdatedAt = want, NameKey(want), c.Version+1, now
+		if err := s.Store.Update(ctx, c); err != nil && !errors.Is(err, ErrConflict) {
+			return err
+		}
+	}
+	for n := MinClass; n <= OtherClass; n++ {
 		if have[n] {
 			continue
 		}
 		id := newID()
-		name := fmt.Sprintf("Class %d", n)
+		name := ClassLabel(n)
 		c := Category{ID: id, Owner: owner, Kind: KindClass, ClassID: id, Name: name, NameKey: NameKey(name), ClassNumber: n, Order: n,
 			Status: StatusActive, Source: SourceAuto, Version: 1, CreatedAt: now, UpdatedAt: now}
 		if err := s.Store.Insert(ctx, c); err != nil && !errors.Is(err, ErrDuplicate) {

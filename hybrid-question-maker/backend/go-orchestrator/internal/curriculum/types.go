@@ -44,6 +44,8 @@ const (
 
 	MinClass = 1
 	MaxClass = 12
+	// OtherClass is Math Class's "OTHER".
+	OtherClass = 13
 
 	MaxNameLen = 120
 	MaxDescLen = 1000

@@ -26,7 +26,7 @@ export function createCategoriesView(ctx) {
   const el = h("main", { class: "page", "data-role": "categories" });
 
   async function loadClasses() {
-    try { st.classes = (await client.categories({ kind: "class", counts: "true" })).categories; if (!st.classId && st.classes.length) st.classId = (st.classes.find((c) => c.class_number === 5) ?? st.classes[0]).id; } catch (e) { st.error = e.message; }
+    try { st.classes = (await client.categories({ kind: "class", counts: "true" })).categories.filter((c) => !c.class_number || c.class_number >= 6); if (!st.classId && st.classes.length) st.classId = (st.classes.find((c) => c.class_number === 10) ?? st.classes[0]).id; } catch (e) { st.error = e.message; }
     await loadItems();
   }
 
@@ -46,7 +46,7 @@ export function createCategoriesView(ctx) {
     }
     st.busy = false; draw();
   }
-  async function refreshCounts() { try { st.classes = (await client.categories({ kind: "class", counts: "true" })).categories; } catch { /* the list is still usable */ } }
+  async function refreshCounts() { try { st.classes = (await client.categories({ kind: "class", counts: "true" })).categories.filter((c) => !c.class_number || c.class_number >= 6); } catch { /* the list is still usable */ } }
 
   const cls = () => st.classes.find((c) => c.id === st.classId);
 

@@ -27,7 +27,7 @@ _THINK = re.compile(r"<think(?:ing)?>.*?</think(?:ing)?>", re.S | re.I)
 _MAX_TEXT = 200_000
 
 
-_MATH_KEEP = set("+-*/^=<>%\u221a\u2220\u00b0")
+_MATH_KEEP = set("{}+-*/^=<>%\u221a\u2220\u00b0")
 
 
 def _norm(s: str) -> str:
@@ -148,8 +148,15 @@ def normalize_question_object(obj: Any) -> Any:
     return obj
 
 
+# A model sometimes writes "\frac" with ONE backslash inside JSON. "\f", "\t", "\r", "\b" are valid JSON escapes, so the
+# text would silently turn into control characters; double the backslash in front of known LaTeX commands.
+_LATEX = re.compile(r"(?<!\\)((?:\\\\)*)\\(?=(?:frac|dfrac|sqrt|times|div|theta|tan|text|triangle|to|therefore|angle|alpha|approx|beta|because|"
+                    r"bar|begin|binom|circ|cdot|cos|cot|cosec|cup|cap|right|rho|left|le|leq|ge|geq|neq|pi|pm|parallel|perp|phi|"
+                    r"gamma|sin|sec|sum|int|lim|log|ln|infty|in|Delta|end|equiv|overline|vec|hat|mathrm|subset|notin)(?![a-z]))")
+
+
 def parse_model_text(text: str) -> Dict[str, Any]:
-    t = clean_text(text)
+    t = _LATEX.sub(r"\1\\\\", clean_text(text))
     try:
         obj = json.loads(t)
     except ValueError:

@@ -26,8 +26,11 @@ def ascii_digits(s: str) -> str:
     return unicodedata.normalize("NFC", s).translate(_DIGITS)
 
 
+_MATH = re.compile(r"\$[^$]*\$")
+
+
 def _english_words(s: str) -> list:
-    return [w for w in _ENGLISH_WORD.findall(s) if w.lower() not in _MATH_WORDS]
+    return [w for w in _ENGLISH_WORD.findall(_MATH.sub(" ", s)) if w.lower() not in _MATH_WORDS]
 
 
 _IMPLICIT = (

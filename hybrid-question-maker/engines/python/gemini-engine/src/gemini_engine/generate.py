@@ -15,6 +15,7 @@ long-standing public API and are kept as they were.
 """
 from __future__ import annotations
 
+import json
 import os
 import time
 from typing import Any, Callable, Dict, Mapping, Optional
@@ -49,3 +50,38 @@ def generate(params: dict, deadline_ms: Optional[int] = None, env: Mapping[str, 
     params = check_params(params)
     rt = runtime(os.environ if env is None else env)
     return rt.generate(params, deadline_ms, sleep, post)
+
+
+_REVIEW = """
+
+REVIEW TASK. A draft question for this selection is below. Solve it yourself from scratch and check:
+1. it belongs to the selected class AND chapter (not another chapter, not a higher class);
+2. the data is consistent and the question is unambiguous;
+3. exactly one option is correct and "correct_option" names it.
+If every check passes, return the draft with the right "correct_option". If any check fails, return a corrected or completely new
+question that passes. Answer with the same JSON format only.
+
+DRAFT (its answer is deliberately hidden):
+"""
+
+
+def generate_reviewed(params: dict, deadline_ms: Optional[int] = None, env: Mapping[str, str] | None = None,
+                      sleep: Callable[[float], None] = time.sleep, post=gc.post_json) -> Dict[str, Any]:
+    """``generate`` plus a second AI pass that solves the draft independently. ``AI_REVIEW=0`` switches it off.
+    A review that cannot run (quota, timeout) keeps the draft, so generation never stops because of it."""
+    env = os.environ if env is None else env
+    started = time.monotonic()
+    draft = generate(params, deadline_ms, env, sleep, post)
+    if (env.get("AI_REVIEW") or "1").strip() == "0":
+        return draft
+    left = None if deadline_ms is None else int(deadline_ms - (time.monotonic() - started) * 1000)
+    if left is not None and left < 8000:
+        return draft
+    q = draft["question"]
+    ins = params["instruction"]
+    shown = json.dumps({"question_text": q["question_text"], "options": q["options"]}, ensure_ascii=False)
+    review = {**params, "instruction": {**ins, "user": ins["user"] + _REVIEW + shown}}
+    try:
+        return generate(review, left, env, sleep, post)
+    except GenError:
+        return draft

@@ -322,7 +322,7 @@ func TextKey(text string) string {
 		// letters, digits, Bengali vowel signs (marks) and the characters that carry meaning in mathematics are kept, so that
 		// "-3" and "3", "1/2" and "12" or "x^2-4" and "x^2+4" are different texts.
 		switch {
-		case unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) || strings.ContainsRune("+-*/^=<>%\u221a\u2220\u00b0", r):
+		case unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) || strings.ContainsRune("{}+-*/^=<>%\u221a\u2220\u00b0", r):
 			b.WriteRune(r)
 		case r == '.' && i > 0 && i < len(rs)-1 && unicode.IsDigit(rs[i-1]) && unicode.IsDigit(rs[i+1]):
 			b.WriteRune(r)
