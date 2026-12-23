@@ -13,7 +13,7 @@
     <p class="lead">This changes only the copy inside <strong>{{ test.title }}</strong>. The saved question in My Questions stays as it is.</p>
 
     <label for="qeText">Question text <span class="hint">Optional if an image is attached.</span></label>
-    <textarea id="qeText" name="question_text" rows="4" class="sq-bn">{{ q.question_text }}</textarea>
+    <textarea data-math-live id="qeText" name="question_text" rows="4" class="sq-bn">{{ q.question_text }}</textarea>
 
     <label>Question image <span class="hint">Optional. One image per question.</span></label>
     <div class="sq-img">
@@ -28,7 +28,7 @@
     <div class="tq-grid2">
       {% for k in ['a','b','c','d'] %}
       <div><label for="qeOpt{{ k }}">Option {{ k|upper }}</label>
-        <input id="qeOpt{{ k }}" type="text" name="option_{{ k }}" value="{{ q['option_' ~ k] }}" class="sq-bn"></div>
+        <input data-math-live id="qeOpt{{ k }}" type="text" name="option_{{ k }}" value="{{ q['option_' ~ k] }}" class="sq-bn"></div>
       {% endfor %}
       <div><label for="qeCorrect">Correct option</label>
         <select id="qeCorrect" name="correct_option">{% for k in ['A','B','C','D'] %}<option {{ 'selected' if q.correct_option == k }}>{{ k }}</option>{% endfor %}</select></div>

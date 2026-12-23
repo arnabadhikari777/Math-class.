@@ -4,7 +4,7 @@
 (function () {
     "use strict";
     var BASE = "https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/";
-    var SELECTOR = ".q-card, .item-box, .math-render";
+    var SELECTOR = ".q-card, .item-box, .math-render, .tq-qtext, .tq-opts";
     var HAS_MATH = /\$\$|\\\(|\\\[|\$[^$\n]+\$/;
     var loading = null;
 

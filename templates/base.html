@@ -26,7 +26,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=14">
 {% if session.get('is_teacher') and not session.get('student_id') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/teacher.css') }}?v=3">{% endif %}
-{% if session.get('student_id') or session.get('is_teacher') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/mathpad.css') }}?v=1">{% endif %}
+{% if session.get('student_id') or session.get('is_teacher') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/mathpad.css') }}?v=2">{% endif %}
 {% block extra_head %}{% endblock %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ds.css') }}?v=13">
 {% if not session.get('is_teacher') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}?v=4">{% endif %}
@@ -224,9 +224,10 @@
 <script src="{{ url_for('static', filename='js/chat-store.js') }}?v=1" defer></script>
 <script src="{{ url_for('static', filename='js/chat.js') }}?v=12" defer></script>{% endif %}
 <script src="{{ url_for('static', filename='js/app.js') }}?v=3" defer></script>
-<script src="{{ url_for('static', filename='js/math.js') }}?v=1" defer></script>
+<script src="{{ url_for('static', filename='js/math.js') }}?v=2" defer></script>
 {% if is_student or is_teacher %}<script src="{{ url_for('static', filename='js/mathlib.js') }}?v=1" defer></script>
-<script src="{{ url_for('static', filename='js/mathpad.js') }}?v=1" defer></script>{% endif %}
+<script src="{{ url_for('static', filename='js/mathpad.js') }}?v=1" defer></script>
+<script src="{{ url_for('static', filename='js/math-preview.js') }}?v=1" defer></script>{% endif %}
 <script nonce="{{ csp_nonce() }}">
   // ── PWA service worker ──
   if ('serviceWorker' in navigator) {

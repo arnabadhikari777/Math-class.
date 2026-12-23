@@ -17,7 +17,7 @@
     <p class="lead">Text and image are separate &mdash; either one is enough, or provide both. Each question can have at most one image. Saving here keeps the question in My Questions only; it joins a test when you import it.</p>
 
     <label for="qText">Question Text <span class="hint">Optional if you attach an image.</span></label>
-    <textarea id="qText" name="question_text" rows="4" class="sq-bn">{{ item.question_text or '' }}</textarea>
+    <textarea data-math-live id="qText" name="question_text" rows="4" class="sq-bn">{{ item.question_text or '' }}</textarea>
 
     <label>Image (optional)</label>
     <div class="sq-img">
@@ -33,7 +33,7 @@
     <div class="tq-grid2">
       {% for k in ['a','b','c','d'] %}
       <div><label for="opt{{ k }}">Option {{ k|upper }}</label>
-        <input id="opt{{ k }}" type="text" name="option_{{ k }}" required value="{{ item['option_' ~ k] or '' }}" class="sq-bn"></div>
+        <input data-math-live id="opt{{ k }}" type="text" name="option_{{ k }}" required value="{{ item['option_' ~ k] or '' }}" class="sq-bn"></div>
       {% endfor %}
       <div><label for="qCorrect">Correct Answer</label>
         <select id="qCorrect" name="correct_option" required>

@@ -37,3 +37,7 @@
 .amc-mp-primary { background: var(--primary, #4f46e5); color: #fff; border-color: transparent; }
 .amc-mp-primary:disabled { opacity: .45; cursor: not-allowed; }
 .amc-mp-open { margin-top: .4rem; min-height: 2.5rem; padding: .3rem .9rem; border-radius: 999px; border: 1px solid var(--border, #cbd5e1); background: var(--bg-soft, #f8fafc); color: inherit; cursor: pointer; font-weight: 600; }
+
+/* Live preview under question / option boxes */
+.math-live { margin-top: .35rem; padding: .45rem .65rem; border: 1px dashed var(--border, #cbd5e1); border-radius: 9px; white-space: pre-wrap; overflow-x: auto; overflow-wrap: anywhere; }
+.math-live[hidden] { display: none; }
