@@ -419,3 +419,30 @@ body.student-shell:not(.exam-page) .container > .card:first-child { border-top: 
 body.student-shell:not(.exam-page) .stats .stat,
 body.student-shell:not(.exam-page) .stat { background: var(--surface-sunk); border: 0; border-radius: 14px; box-shadow: none; }
 body.student-shell:not(.exam-page) .set-card { margin-bottom: 0; }
+
+/* ───────────── 11. Exam experience polish (visual only) ───────────── */
+body.exam-page #timer-bar { border-radius: 16px; box-shadow: 0 6px 20px rgba(15, 23, 42, .10); }
+body.exam-page #timer { font-variant-numeric: tabular-nums; white-space: nowrap; }
+body.exam-page .ex-q.on .q-text { padding: 1rem 1.05rem; background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--primary); border-radius: 16px; overflow-wrap: anywhere; line-height: 1.75; }
+body.exam-page .option-label { border-radius: 16px; align-items: center; transition: border-color .15s, background-color .15s, transform .1s; }
+body.exam-page .option-label:active { transform: scale(.99); }
+body.exam-page .option-label > span { min-width: 0; overflow-wrap: anywhere; }
+body.exam-page .pal button { font-weight: 800; }
+body.exam-page .ex-note { padding-bottom: 4.5rem; }
+@media (max-width: 960px) {
+    body.exam-page .pal { display: flex; overflow-x: auto; padding: 6px 4px; scroll-snap-type: x proximity; }
+    body.exam-page .pal button { flex: 0 0 44px; scroll-snap-align: center; }
+}
+@media (max-width: 480px) {
+    body.exam-page .ex-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .45rem; }
+    body.exam-page .ex-nav .btn { min-width: 0; padding-inline: .4rem; justify-content: center; font-size: var(--fs-sm); }
+    body.exam-page .ex-nav #submitBtn { grid-column: 1 / -1; }
+}
+body.student-shell .exq > .card { border-radius: 20px; box-shadow: 0 8px 28px rgba(15, 23, 42, .08); }
+body.student-shell .exq ul { list-style: none; margin-left: 0 !important; padding: 0; }
+body.student-shell .exq ul li { margin-bottom: .45rem; padding: .55rem .8rem; border-left: 3px solid var(--primary); border-radius: 10px; background: var(--primary-soft); line-height: 1.55; }
+body.student-shell .exq .btn { min-height: 46px; }
+@media (max-width: 480px) {
+    body.student-shell .exq form.flex > .btn { flex: 1 1 100%; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { body.exam-page .option-label { transition: none; } }

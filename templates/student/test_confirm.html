@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Confirm · {{ test.title }}{% endblock %}
 {% block content %}
+<div class="exq">
 <div class="card" style="max-width:520px;margin-inline:auto;text-align:center">
   <h2>Are you ready to start this examination?</h2>
   <p style="margin:.6rem 0"><strong>{{ test.title }}</strong></p>
@@ -14,5 +15,6 @@
       <button type="submit" class="btn btn-primary">Confirm &amp; Start Test</button>
     </form>
   </div>
+</div>
 </div>
 {% endblock %}

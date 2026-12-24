@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ test.title }} · Instructions{% endblock %}
 {% block content %}
+<div class="exq">
 <div class="card" style="max-width:640px;margin-inline:auto">
   <h2>{{ test.title }}</h2>
   <div class="stats" style="margin-top:.8rem">
@@ -35,5 +36,6 @@
     <button type="submit" class="btn btn-primary">Continue to Confirmation</button>
     <a href="{{ url_for('student_dashboard') }}" class="btn btn-outline">Back to Dashboard</a>
   </form>
+</div>
 </div>
 {% endblock %}

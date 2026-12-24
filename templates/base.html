@@ -29,7 +29,7 @@
 {% if session.get('student_id') or session.get('is_teacher') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/mathpad.css') }}?v=2">{% endif %}
 {% block extra_head %}{% endblock %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/ds.css') }}?v=13">
-{% if not session.get('is_teacher') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}?v=4">{% endif %}
+{% if not session.get('is_teacher') %}<link rel="stylesheet" href="{{ url_for('static', filename='css/student.css') }}?v=5">{% endif %}
 </head>
 {% set ep = request.endpoint or '' %}
 {% set is_student = session.get('student_id') and not session.get('is_teacher') %}

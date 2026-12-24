@@ -12,6 +12,7 @@ from datetime import datetime
 from flask import Blueprint, request, session
 
 from backend.ai import context, provider
+from backend.ai import exam_guard
 from backend.db import get_db
 from backend.services import settings_service
 from backend.db.connection import escape_like
@@ -264,7 +265,11 @@ def chat():
             history, digest = context.conversation_history(conn, cid)
             if digest:
                 system += "\n\n" + digest
-    turns = history + [{"role": "user", "text": text}]
+        if locked:  # open test: practice examples only, no history/records/doubts, numbers hidden
+            system, history = "\n\n".join([context.BASE_RULES, context.MATH_RULES, "Student: «%s», class %s." % (
+                context._clean_name(student["name"]), student["class_name"]), exam_guard.RULES]), []
+        test_question = bool(locked) and exam_guard.is_test_question(conn, locked["id"], text)
+    turns = history + [{"role": "user", "text": exam_guard.hide_numbers(text) if locked else text}]
 
     try:
         student_name = context._clean_name(student["name"])
@@ -278,6 +283,8 @@ def chat():
 
         answer, used = provider.ask(prompt_for, sent, prefer=prefer)
         answer = names.restore(answer, student_name, provider.alias_of(used)[1] or "")
+        if test_question:
+            answer = exam_guard.NOTICE + "\n\n" + answer
     except provider.AIError as exc:
         return fail(exc.code, exc.message, exc.status)
 
