@@ -150,7 +150,7 @@
     var testBar = el(
         "div",
         "aiw-test",
-        "A test is open: I can explain concepts but I won\u2019t solve its questions."
+        "Test running: I will teach the method with a similar example, but I won\u2019t solve or confirm your test questions."
     );
     var doubtBar = el("div", "aiw-doubt");
     var doubtLbl = el("span", "aiw-doubt-l", "");

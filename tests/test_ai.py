@@ -359,6 +359,90 @@ class AITests(unittest.TestCase):
         _, router = self.chat(self.student_client(self.sb), {"message": "late"})
         self.assertNotIn("TEST MODE", router.system_text())
 
+    # ------------------------------------------------- test-mode: the reply is checked too
+    def _guard_student(self):
+        """A student with a running attempt of a test whose real question and options are known."""
+        now = datetime.now()
+        with self.dbc() as conn:
+            n = conn.execute("SELECT COUNT(*) FROM students").fetchone()[0] + 100
+            sid = conn.execute(
+                "INSERT INTO students (name,class_name,roll,email,mobile,password_hash,is_verified,registered_at,"
+                "is_blocked,session_version) VALUES ('Dan','10',?,?,'9000000000','x',1,?,0,0)",
+                (str(n), "dan%d@test.local" % n, now.isoformat())).lastrowid
+            tid = conn.execute(
+                "INSERT INTO tests (title,subject,class_name,duration_minutes,is_active,created_at) "
+                "VALUES ('GuardTest','Algebra','10',30,1,?)", (now.isoformat(),)).lastrowid
+            vid = conn.execute("INSERT INTO exam_versions (test_id,version_no,content_hash,is_frozen,created_at) "
+                               "VALUES (?,1,'g',1,?)", (tid, now.isoformat())).lastrowid
+            aid = conn.execute(
+                "INSERT INTO exam_attempts (test_id,student_id,version_id,attempt_no,status,started_at,deadline_at,"
+                "duration_seconds) VALUES (?,?,?,1,'in_progress',?,?,1800)",
+                (tid, sid, vid, now.isoformat(), (now + timedelta(minutes=30)).isoformat())).lastrowid
+            conn.execute(
+                "INSERT INTO attempt_questions (attempt_id,position,version_id,question_text,option_a,option_b,option_c,"
+                "option_d,correct_option,marks,negative_marks,created_at) VALUES (?,1,?,?,?,?,?,?,?,1,0,?)",
+                (aid, vid, "A train 120 m long crosses a pole in 6 s. Find its speed in km/h.",
+                 "36 km/h", "72 km/h", "54 km/h", "90 km/h", "B", now.isoformat()))
+            conn.commit()
+        return sid
+
+    def test_42_test_mode_hides_numbers_and_uses_the_test_prompt(self):
+        c = self.student_client(self._guard_student())
+        r, router = self.chat(c, {"message": "A train 120 m long crosses a pole in 6 s. speed?"},
+                              Router(gemini=gemini_ok("Practice: a car of 90 m passes in 5 s ...")))
+        self.assertEqual(r.status_code, 200)
+        sent = router.calls[0]["json"]["contents"][-1]["parts"][0]["text"]
+        self.assertNotIn("120", sent)
+        self.assertNotIn("6 s", sent)
+        prompt = router.system_text(0)
+        self.assertIn("TEST MODE", prompt)
+        self.assertNotIn("ADAPTIVE LENGTH", prompt)      # the tutor rules that ask for a final **Answer:** are off
+        self.assertTrue(r.get_json()["data"]["message"]["content"].startswith("📝"))   # matched question -> notice
+
+    def test_43_leaking_reply_is_retried_then_replaced_by_the_safe_message(self):
+        from backend.ai import exam_guard
+        c = self.student_client(self._guard_student())
+        leak = "Speed = 72 km/h, so the correct answer is option B."
+        r, router = self.chat(c, {"message": "train 120 m pole 6 s speed kmh?"}, Router(gemini=gemini_ok(leak)))
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(len(router.calls), 2)                       # one retry with the strict rule
+        self.assertIn("STRICT RETRY", router.system_text(1))
+        content = r.get_json()["data"]["message"]["content"]
+        self.assertEqual(content, exam_guard.SAFE_REPLY)
+        with self.dbc() as conn:                                     # the leaked text is never stored either
+            n = conn.execute("SELECT COUNT(*) FROM ai_messages WHERE content LIKE '%72 km/h%' "
+                             "AND role='assistant'").fetchone()[0]
+        self.assertEqual(n, 0)
+
+    def test_44_retry_that_is_clean_is_shown(self):
+        c = self.student_client(self._guard_student())
+
+        class Seq(Router):
+            def __init__(self):
+                super().__init__()
+                self.answers = [gemini_ok("The correct answer is (B)."),
+                                gemini_ok("Practice: a bus 80 m long ... use speed = distance / time.")]
+
+            def __call__(self, url, headers=None, json=None, timeout=None):
+                self.calls.append({"url": url, "headers": headers, "json": json, "timeout": timeout})
+                return self.answers.pop(0)
+
+        r, router = self.chat(c, {"message": "which option is right?"}, Seq())
+        self.assertEqual(r.status_code, 200)
+        content = r.get_json()["data"]["message"]["content"]
+        self.assertIn("Practice:", content)
+        self.assertNotIn("correct answer", content)
+
+    def test_45_exam_guard_reply_check_unit(self):
+        from backend.ai import exam_guard as g
+        qs = [{"text": "q", "options": {"A": "36 km/h", "B": "72 km/h", "C": "5", "D": "x^2+1"}, "correct": "B"}]
+        self.assertTrue(g.reply_leaks("so the speed is 72 km/h", qs))
+        self.assertTrue(g.reply_leaks("Correct option: C", qs))
+        self.assertTrue(g.reply_leaks("সঠিক উত্তর হলো (খ) ... Answer: B", qs))
+        self.assertFalse(g.reply_leaks("Use speed = distance / time. Example: 90 m in 5 s gives 18 m/s.", qs))
+        self.assertFalse(g.reply_leaks("This is a general method, not a number a option.", qs))
+        self.assertEqual(g.hide_numbers("x^2 + 12x = 3.5 and ১২ and ½"), "x^2 + Nx = N and N and N")
+
     # -------------------------------------------------- impersonation
     def test_50_teacher_viewing_as_student_cannot_chat_or_monitor(self):
         c = self.impersonating_client(self.sa)
@@ -639,14 +723,14 @@ class AITests(unittest.TestCase):
         self.assert_no_real_names(js)
 
     def test_96_prompt_has_adaptive_maths_rules_and_keeps_name_rules(self):
-        c = self.student_client(self.sa)
+        c = self.student_client(self.sc)      # a student with no open test (test mode uses its own prompt)
         r, router = self.chat(c, {"message": "ax^2+bx+c=0 er root koto?"})
         self.assertEqual(r.status_code, 200)
         prompt = router.system_text(0)
         for needle in ("ADAPTIVE LENGTH", "LANGUAGE POLICY", "Quadratic Equation", "`graph`", "NO picture",
                        "Reply in Bengali", "«[[STUDENT_NAME]]»", "Never translate, transliterate"):
             self.assertIn(needle, prompt)
-        self.assertNotIn("«Alice»", prompt)    # real name is only put back after the answer
+        self.assertNotIn("«Carol»", prompt)    # real name is only put back after the answer
 
     def test_97_math_answers_are_stored_unchanged_and_shown_unchanged_to_teacher(self):
         answer = ("Alice, এবার Quadratic Equation solve করি।\n\n$$x=\\frac{5\\pm\\sqrt{25-24}}{2}$$\n\n"

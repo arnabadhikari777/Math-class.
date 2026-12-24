@@ -265,10 +265,12 @@ def chat():
             history, digest = context.conversation_history(conn, cid)
             if digest:
                 system += "\n\n" + digest
+        open_qs, test_question = [], False
         if locked:  # open test: practice examples only, no history/records/doubts, numbers hidden
-            system, history = "\n\n".join([context.BASE_RULES, context.MATH_RULES, "Student: «%s», class %s." % (
-                context._clean_name(student["name"]), student["class_name"]), exam_guard.RULES]), []
-        test_question = bool(locked) and exam_guard.is_test_question(conn, locked["id"], text)
+            system = exam_guard.build_prompt(context._clean_name(student["name"]), student["class_name"], prefs)
+            history = []
+            open_qs = exam_guard.open_questions(conn, locked["id"], locked.get("attempt_id"))
+            test_question = any(exam_guard.matches_question(text, q) for q in open_qs)
     turns = history + [{"role": "user", "text": exam_guard.hide_numbers(text) if locked else text}]
 
     try:
@@ -283,8 +285,19 @@ def chat():
 
         answer, used = provider.ask(prompt_for, sent, prefer=prefer)
         answer = names.restore(answer, student_name, provider.alias_of(used)[1] or "")
-        if test_question:
-            answer = exam_guard.NOTICE + "\n\n" + answer
+        if locked:
+            # last line of defence: the reply is checked against the real questions of the running test
+            if exam_guard.reply_leaks(answer, open_qs):
+                try:
+                    answer, used = provider.ask(
+                        lambda pn: prompt_for(pn) + "\n\n" + exam_guard.RETRY_RULE, sent, prefer=prefer)
+                    answer = names.restore(answer, student_name, provider.alias_of(used)[1] or "")
+                except provider.AIError:
+                    answer = exam_guard.SAFE_REPLY
+                if exam_guard.reply_leaks(answer, open_qs):
+                    answer = exam_guard.SAFE_REPLY
+            elif test_question:
+                answer = exam_guard.NOTICE + "\n\n" + answer
     except provider.AIError as exc:
         return fail(exc.code, exc.message, exc.status)
 

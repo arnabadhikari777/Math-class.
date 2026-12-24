@@ -54,7 +54,7 @@ def active_test(conn, sid):
     (deadline + the grace stored on the attempt) and still switched on. None if no such test.
     Decided only from server tables (exam_attempts, tests)."""
     rows = conn.execute(
-        """SELECT t.id, t.title, a.deadline_at, a.grace_seconds
+        """SELECT t.id, t.title, a.id AS attempt_id, a.deadline_at, a.grace_seconds
            FROM exam_attempts a JOIN tests t ON t.id = a.test_id
            WHERE a.student_id=? AND a.status='in_progress' AND t.is_active=1
            ORDER BY a.started_at DESC""", (sid,)).fetchall()
@@ -66,7 +66,7 @@ def active_test(conn, sid):
         except (TypeError, ValueError):
             continue
         if now <= end:
-            return {"id": row["id"], "title": row["title"]}
+            return {"id": row["id"], "title": row["title"], "attempt_id": row["attempt_id"]}
     return None
 
 
