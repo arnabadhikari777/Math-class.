@@ -14,7 +14,7 @@
      · Negative deducted <strong style="color:var(--danger)">{{ '−' ~ (bd.negative|marks) if bd.negative else '0' }}</strong></p>
   {% endif %}
   <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:10px;">
-    <a class="btn" href="{{ url_for('download_student_result_pdf', test_id=test.id, result_id=result.id) }}"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Download PDF</a>
+    <a class="btn" data-pdf-download href="{{ url_for('download_student_result_pdf', test_id=test.id, result_id=result.id) }}"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Download PDF</a>
     <a class="btn btn-secondary" href="{{ url_for('test_results_view', test_id=test.id) }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Back to Results</a>
   </div>
 </div>
@@ -61,3 +61,4 @@
 <div class="empty-state">No answer details found.</div>
 {% endif %}
 {% endblock %}
+{% block extra_js %}<script src="{{ url_for('static', filename='js/pdf-download.js') }}?v=1" defer></script>{% endblock %}

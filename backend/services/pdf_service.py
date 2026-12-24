@@ -95,6 +95,7 @@ def has_bengali(text):
 MAX_IMAGE_BYTES = 4 * 1024 * 1024
 IMAGE_TIMEOUT = (4, 8)           # connect, read seconds
 MAX_IMAGES_PER_PDF = 60
+IMAGE_TOTAL_SECONDS = 20         # all pictures of one PDF together; late ones are skipped
 ALLOWED_IMAGE_HOSTS = ("res.cloudinary.com",)
 
 
@@ -148,7 +149,7 @@ def fetch_question_image(url):
 
 def prefetch_images(urls, fetch=fetch_question_image):
     """{url: bytes|None} for the distinct image urls (a few downloads at once, bounded)."""
-    from concurrent.futures import ThreadPoolExecutor
+    from concurrent.futures import ThreadPoolExecutor, wait
     uniq = []
     for u in urls:
         if u and u not in uniq:
@@ -156,8 +157,11 @@ def prefetch_images(urls, fetch=fetch_question_image):
     uniq = uniq[:MAX_IMAGES_PER_PDF]
     if not uniq:
         return {}
-    with ThreadPoolExecutor(max_workers=4) as ex:
-        return dict(zip(uniq, ex.map(lambda u: fetch(u), uniq)))
+    ex = ThreadPoolExecutor(max_workers=8)
+    jobs = {u: ex.submit(fetch, u) for u in uniq}
+    done, _ = wait(jobs.values(), timeout=IMAGE_TOTAL_SECONDS)
+    ex.shutdown(wait=False, cancel_futures=True)
+    return {u: (job.result() if job in done and not job.exception() else None) for u, job in jobs.items()}
 
 
 def _m(v):
@@ -231,9 +235,9 @@ def build_student_result_pdf(test, student, result, answers, image_fetcher=fetch
                 "fonts-freefont-ttf, or put a Bengali .ttf in static/fonts/ (or set PDF_FONT_PATH in .env), "
                 "then reload the web app.")
         font = font_bold = "Helvetica"
-    images = prefetch_images([_row_image(a) for a in answers], image_fetcher)
     photo_url = _row_value(student, "profile_image_url")
-    photo = image_fetcher(photo_url) if photo_url else None
+    images = prefetch_images([photo_url] + [_row_image(a) for a in answers], image_fetcher)
+    photo = images.get(photo_url)
 
     buf = io.BytesIO()
     c = pdf_canvas.Canvas(buf, pagesize=A4)

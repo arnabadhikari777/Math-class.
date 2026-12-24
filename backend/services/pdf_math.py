@@ -4,15 +4,12 @@
 KaTeX is a browser library, so the PDF draws the formulas with matplotlib's mathtext (no LaTeX install needed)
 as vector paths. A formula it cannot draw stays as its plain LaTeX text; it never breaks the PDF."""
 
+import functools
+import importlib.util
 import re
 
-try:
-    from matplotlib.font_manager import FontProperties
-    from matplotlib.path import Path
-    from matplotlib.textpath import TextPath
-    MATH_OK = True
-except ImportError:
-    MATH_OK = False
+# matplotlib is only looked up here and imported when the first formula is drawn, so the web app starts fast.
+MATH_OK = importlib.util.find_spec("matplotlib") is not None
 
 _SPLIT = re.compile(r"(\$\$.+?\$\$|\\\[.+?\\\]|\\\(.+?\\\)|\$[^$\n]+\$)", re.S)
 _ENV = re.compile(r"(?:\\left\s*(\\\{|\\\||[(\[|.])\s*)?\\begin\{(matrix|pmatrix|bmatrix|Bmatrix|vmatrix|Vmatrix|"
@@ -59,37 +56,55 @@ def _space(w):
     return Box(w, 0, 0, lambda c, x, y: None)
 
 
-def _path_box(tex, size):
+@functools.lru_cache(maxsize=2048)
+def _outline(tex, size):
+    """(PDF drawing operators, width, ascent, descent) of one formula. Cached: the same formula is built once."""
+    from matplotlib.font_manager import FontProperties
+    from matplotlib.textpath import TextPath
     path = TextPath((0, 0), "$%s$" % tex, prop=FontProperties(size=size, math_fontfamily="cm"))
-    ext = path.get_extents()
+    verts, codes = path.vertices.tolist(), path.codes.tolist()
+    ops, xs, ys = [], [0], [0]
+    i, last = 0, (0, 0)
+    while i < len(codes):
+        code, (x, y) = codes[i], verts[i]
+        if code == 79:                                      # CLOSEPOLY
+            ops.append("h")
+            i += 1
+            continue
+        if code == 1:                                       # MOVETO
+            ops.append("%.2f %.2f m" % (x, y))
+        elif code == 2:                                     # LINETO
+            ops.append("%.2f %.2f l" % (x, y))
+        elif code == 3:                                     # quadratic -> cubic
+            qx, qy, (x, y) = x, y, verts[i + 1]
+            lx, ly = last
+            ops.append("%.2f %.2f %.2f %.2f %.2f %.2f c" % (lx + 2 * (qx - lx) / 3, ly + 2 * (qy - ly) / 3,
+                                                           x + 2 * (qx - x) / 3, y + 2 * (qy - y) / 3, x, y))
+            xs.append(qx)
+            ys.append(qy)
+            i += 1
+        elif code == 4:                                     # cubic
+            (bx, by), (x, y) = verts[i + 1], verts[i + 2]
+            ops.append("%.2f %.2f %.2f %.2f %.2f %.2f c" % (verts[i][0], verts[i][1], bx, by, x, y))
+            i += 2
+        last = (x, y)
+        xs.append(x)
+        ys.append(y)
+        i += 1
+    ops.append("f")                                         # non-zero winding fill, like font outlines
+    return "\n".join(ops), max(xs) + size * 0.08, max(ys), max(-min(ys), 0)
+
+
+def _path_box(tex, size):
+    ops, w, asc, desc = _outline(tex, size)
 
     def draw(c, x, y):
-        p = c.beginPath()
-        last = start = (0, 0)
-        for v, code in path.iter_segments(simplify=False, curves=True):
-            pts = [(x + v[i], y + v[i + 1]) for i in range(0, len(v), 2)]
-            if code == Path.MOVETO:
-                p.moveTo(*pts[0])
-                start = pts[0]
-            elif code == Path.LINETO:
-                p.lineTo(*pts[0])
-            elif code == Path.CURVE3:                       # quadratic -> cubic
-                (qx, qy), (ex, ey) = pts
-                lx, ly = last
-                p.curveTo(lx + 2 * (qx - lx) / 3, ly + 2 * (qy - ly) / 3,
-                          ex + 2 * (qx - ex) / 3, ey + 2 * (qy - ey) / 3, ex, ey)
-            elif code == Path.CURVE4:
-                p.curveTo(*pts[0], *pts[1], *pts[2])
-            elif code == Path.CLOSEPOLY:
-                p.close()
-                last = start
-                continue
-            else:
-                continue
-            last = pts[-1]
-        c.drawPath(p, stroke=0, fill=1, fillMode=1)         # non-zero winding, like font outlines
+        c.saveState()
+        c.translate(x, y)
+        c.addLiteral(ops)
+        c.restoreState()
 
-    return Box(max(ext.x1, 0) + size * 0.08, max(ext.y1, 0), max(-ext.y0, 0), draw)
+    return Box(w, asc, desc, draw)
 
 
 def _row(boxes):

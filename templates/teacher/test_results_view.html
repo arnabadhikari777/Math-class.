@@ -67,7 +67,7 @@
           <td data-label="Submitted">{{ r.submitted_at|ist }}</td>
           <td class="tq-acts" style="white-space:nowrap;">
             <a class="btn btn-sm" href="{{ url_for('teacher_student_result', test_id=test.id, result_id=r.id) }}"><i class="fa-solid fa-eye" aria-hidden="true"></i> Answers</a>
-            <a class="btn btn-sm btn-secondary" href="{{ url_for('download_student_result_pdf', test_id=test.id, result_id=r.id) }}"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> PDF</a>
+            <a class="btn btn-sm btn-secondary" data-pdf-download href="{{ url_for('download_student_result_pdf', test_id=test.id, result_id=r.id) }}"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> PDF</a>
           </td>
         </tr>
       {% endfor %}
@@ -80,3 +80,4 @@
 </div>
 <a class="btn btn-secondary no-print" href="{{ url_for('manage_tests') }}">Back to All Tests</a>
 {% endblock %}
+{% block extra_js %}<script src="{{ url_for('static', filename='js/pdf-download.js') }}?v=1" defer></script>{% endblock %}
