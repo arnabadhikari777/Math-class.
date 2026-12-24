@@ -102,7 +102,7 @@ class PwaFiles(AppCase):
         self.assertEqual(r.headers["Service-Worker-Allowed"], "/")
         self.assertIn("javascript", r.headers["Content-Type"])
         js = r.get_data(as_text=True)
-        self.assertIn("unpredictable-class-v17", js)
+        self.assertIn("unpredictable-class-v18", js)
         self.assertNotIn("Arnab Math Class", js)
         self.assertNotIn("Math Class", js)
         self.assertIn("filter((k) => k !== CACHE_NAME)", js)                     # old caches are deleted on activate

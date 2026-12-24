@@ -72,7 +72,7 @@
         svg.setAttribute("stroke-linejoin", "round");
         svg.setAttribute("aria-hidden", "true");
         svg.setAttribute("focusable", "false");
-        svg.setAttribute("class", "aiw-svg");
+        svg.setAttribute("class", "aiw-icon");
         paths.forEach(function (d) {
             var path = document.createElementNS(SVG_NS, "path");
             path.setAttribute("d", d);

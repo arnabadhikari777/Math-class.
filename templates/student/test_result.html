@@ -24,11 +24,31 @@
   </div>
   <p class="text-muted">Pass mark {{ pass_pct }}% · Submitted {{ result.submitted_at|ist }}</p>
   <div class="flex gap-1 flex-wrap mt-2" style="justify-content:center">
-    <a href="{{ url_for('test_leaderboard', test_id=test.id) }}" class="btn btn-primary"><i class="fa-solid fa-ranking-star" aria-hidden="true"></i> Leaderboard</a>
+    <a href="{{ url_for('test_result_pdf', test_id=test.id, download=1) }}" class="btn btn-primary" id="rpSave"><i class="fa-solid fa-download" aria-hidden="true"></i> Download PDF</a>
+    <a href="{{ url_for('test_leaderboard', test_id=test.id) }}" class="btn btn-outline"><i class="fa-solid fa-ranking-star" aria-hidden="true"></i> Leaderboard</a>
     <a href="{{ url_for('student_dashboard') }}" class="btn btn-outline">Back to Dashboard</a>
   </div>
 </div>
 
+<section class="rp" id="rp" aria-label="Result PDF"
+         data-src="{{ url_for('test_result_pdf', test_id=test.id) }}"
+         data-lib="{{ url_for('static', filename='vendor/pdfjs/pdf.min.js') }}"
+         data-worker="{{ url_for('static', filename='vendor/pdfjs/pdf.worker.min.js') }}"
+         data-fonts="{{ url_for('static', filename='vendor/pdfjs/standard_fonts/') }}">
+  <div class="rp-bar">
+    <h2>Your result sheet</h2>
+    <span class="rp-zoom">
+      <button type="button" data-zoom="-1" aria-label="Zoom out" disabled>&minus;</button>
+      <button type="button" data-zoom="1" aria-label="Zoom in" disabled>+</button>
+    </span>
+  </div>
+  <p class="rp-state" role="status">Preparing your PDF&hellip;</p>
+  <div class="rp-pages"></div>
+  <noscript><a href="{{ url_for('test_result_pdf', test_id=test.id) }}">Open the PDF</a></noscript>
+</section>
+
+<details class="rp-more" id="rpMore">
+<summary>Score analysis and screen view</summary>
 <div class="card">
   <h3 style="margin-top:0">Marks breakdown</h3>
   <table style="width:100%">
@@ -94,10 +114,15 @@
   {% endfor %}
 </div>
 {% endif %}
+</details>
 {% endif %}
 {% endblock %}
 
 {% block extra_js %}
+{% if not pending %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/result-pdf.css') }}?v=1">
+<script src="{{ url_for('static', filename='js/result-pdf.js') }}?v=1" defer></script>
+{% endif %}
 {% if not pending and pct >= 80 %}
 <script nonce="{{ csp_nonce() }}">window.addEventListener('load', () => setTimeout(fireConfetti, 300));</script>
 {% endif %}

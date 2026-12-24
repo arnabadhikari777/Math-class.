@@ -6,7 +6,7 @@ import os
 from datetime import datetime
 from werkzeug.utils import secure_filename
 
-from flask import abort, flash, jsonify, redirect, render_template, request, send_from_directory, session, url_for
+from flask import Response, abort, flash, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 
 from backend.config import PASS_PERCENTAGE, UPLOAD_FOLDER
 from backend.core import app
@@ -14,6 +14,7 @@ from backend.db.connection import get_db
 from backend.middleware.auth import student_login_required
 from backend.services import exam_service, student_service
 from backend.services.insights_service import build_result_insights
+from backend.services.pdf_service import PdfFontError, build_student_result_pdf
 from backend.utils.helpers import percentage
 from backend.utils.usernames import assign_username
 from backend.utils.timeutil import now_ist, now_ist_iso
@@ -365,6 +366,36 @@ def test_result(test_id):
         "student/test_result.html", test=test, result=result, answers=answers, pending=False,
         pct=pct, passed=passed, pass_pct=PASS_PERCENTAGE, insights=insights, bd=bd,
     )
+
+
+@app.route("/test/<int:test_id>/result/pdf")
+@student_login_required
+def test_result_pdf(test_id):
+    """The student's OWN answer sheet as PDF: shown inside the result page, ?download=1 saves it.
+    Same rules as the result page - nothing before the teacher releases the marks."""
+    sid = session["student_id"]
+    back = redirect(url_for("test_result", test_id=test_id))
+    with get_db() as conn:
+        test = conn.execute("SELECT * FROM tests WHERE id=?", (test_id,)).fetchone()
+        result = conn.execute("SELECT * FROM results WHERE test_id=? AND student_id=?", (test_id, sid)).fetchone()
+        if result is None or test is None:
+            abort(404)
+        if not exam_service.results_visible(test):
+            return back
+        student = conn.execute("SELECT * FROM students WHERE id=?", (sid,)).fetchone()
+        answers = exam_service.result_answers(conn, result["id"])
+    try:
+        pdf_bytes = build_student_result_pdf(test, student, result, answers)
+    except PdfFontError as exc:
+        app.logger.error("answer-sheet PDF: %s", exc)
+        pdf_bytes = None
+    if not pdf_bytes:
+        flash("The PDF could not be made right now. Please tell your teacher.", "error")
+        return back
+    name = secure_filename(f"{student['name']}_{test['title']}_result.pdf") or "result.pdf"
+    kind = "attachment" if request.args.get("download") == "1" else "inline"
+    return Response(pdf_bytes, mimetype="application/pdf",
+                    headers={"Content-Disposition": f'{kind}; filename="{name}"'})
 
 
 @app.route("/test/<int:test_id>/leaderboard")

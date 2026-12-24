@@ -763,10 +763,10 @@ body.aiw-open { padding-bottom: var(--aiw-pad, 0); }
     .aiw-panel.open { animation: none; }
 }
 
-.aiw-svg { display: block; flex: none; }
-.aiw-avatar .aiw-svg { width: 20px; height: 20px; }
-.aiw-rowbtn .aiw-svg { width: 17px; height: 17px; }
-.aiw-fab .aiw-svg { width: 26px; height: 26px; }
+.aiw-icon { display: block; flex: none; }
+.aiw-avatar .aiw-icon { width: 20px; height: 20px; }
+.aiw-rowbtn .aiw-icon { width: 17px; height: 17px; }
+.aiw-fab .aiw-icon { width: 26px; height: 26px; }
 .aiw-form textarea::placeholder { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- full-screen page (/ai/fullscreen): the very same panel, filling the screen ---------- */
@@ -801,4 +801,45 @@ html.aiw-fs-on .bottom-nav, html.aiw-fs-on .topbar { display: none; }
     .aiw-id { gap: 0.4rem; }
     .aiw-avatar { width: 32px; height: 32px; }
     .aiw-title { font-size: 0.94rem; }
+}
+
+/* ---------- buttons (v4): small, even icons on soft tiles ----------
+   Icons use .aiw-icon. (.aiw-svg belongs to the graphs in ai-render.css and is 100% wide.) */
+.aiw-ib .aiw-icon { width: 18px; height: 18px; }
+.aiw-form .aiw-icon { width: 19px; height: 19px; }
+.aiw-actions { gap: 4px; }
+.aiw-actions .aiw-ib {
+    width: 34px; height: 34px; padding: 0; border-radius: 11px;
+    background: var(--aiw-soft); border: 1px solid var(--aiw-line); color: var(--aiw-muted);
+}
+.aiw-actions .aiw-ib:hover {
+    color: var(--aiw-accent); border-color: var(--aiw-accent);
+    background: color-mix(in srgb, var(--aiw-accent) 10%, var(--aiw-surface));
+}
+.aiw-actions .aiw-ib:active { transform: scale(0.92); }
+.aiw-actions .aiw-ib:last-child:hover {
+    color: var(--danger, #dc2626); border-color: var(--danger, #dc2626);
+    background: color-mix(in srgb, var(--danger, #dc2626) 10%, var(--aiw-surface));
+}
+.aiw-form { align-items: center; }
+.aiw-form button { width: 42px; height: 42px; }
+.aiw-form .aiw-mathbtn { border-radius: 14px; color: var(--aiw-accent); }
+.aiw-form .aiw-send { border-radius: 14px; box-shadow: 0 4px 12px color-mix(in srgb, var(--aiw-accent) 35%, transparent); }
+.aiw-form .aiw-send:disabled { box-shadow: none; }
+.aiw-send .aiw-icon { transform: translate(-1px, 1px); }
+
+/* phones: five header buttons (32px touch size) must leave room for the assistant's name */
+@media (max-width: 420px) {
+    .aiw-head { padding-left: 0.5rem; padding-right: 0.35rem; gap: 0.2rem; }
+    .aiw-id { gap: 0.4rem; }
+    .aiw-avatar { width: 30px; height: 30px; }
+    .aiw-avatar .aiw-icon { width: 17px; height: 17px; }
+    .aiw-title { font-size: 0.9rem; }
+    .aiw-actions { gap: 2px; }
+    .aiw-actions .aiw-ib { width: 32px; height: 34px; border-radius: 10px; }
+    .aiw-actions .aiw-ib .aiw-icon { width: 16px; height: 16px; }
+}
+@media (max-width: 340px) {
+    .aiw-avatar { display: none; }
+    .aiw-actions { gap: 1px; }
 }

@@ -62,7 +62,7 @@ class Branding(AppCase):
         self.assertEqual((data["name"], data["short_name"]), ("Unpredictable Class", "Unpredictable Class"))
         self.assertNotRegex(json.dumps(data), OLD_NAMES)
         js = open(os.path.join(ROOT, "static", "sw.js"), encoding="utf-8").read()
-        self.assertIn("unpredictable-class-v17", js)           # new cache name: installed apps drop the old cache on activate
+        self.assertIn("unpredictable-class-v18", js)           # new cache name: installed apps drop the old cache on activate
         self.assertIn("title: 'Unpredictable Class'", js)       # fallback title of a push notification
         self.assertNotRegex(js, OLD_NAMES)
 
