@@ -12,9 +12,9 @@ from backend.utils.helpers import percentage
 try:
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.units import mm
-    from reportlab.pdfgen import canvas as pdf_canvas
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
+    from backend.services import pdf_design as design
     REPORTLAB_OK = True
 except ImportError:
     REPORTLAB_OK = False
@@ -184,33 +184,6 @@ def _row_image(a):
     return _row_value(a, "image_url")
 
 
-def _draw_photo(c, data, right, top, size):
-    """Student's profile picture, centre-cropped to a circle. Returns its bottom y, or None if unreadable."""
-    try:
-        from reportlab.lib.utils import ImageReader
-        ir = ImageReader(io.BytesIO(data))
-        iw, ih = ir.getSize()
-        scale = size / min(iw, ih)
-        x, y = right - size, top - size
-        c.saveState()
-        try:
-            clip = c.beginPath()
-            clip.circle(x + size / 2, y + size / 2, size / 2)
-            c.clipPath(clip, stroke=0, fill=0)
-            c.drawImage(ir, x - (iw * scale - size) / 2, y - (ih * scale - size) / 2,
-                        width=iw * scale, height=ih * scale, mask="auto")
-        finally:
-            c.restoreState()
-        c.saveState()
-        c.setStrokeColorRGB(0.12, 0.23, 0.54)
-        c.setLineWidth(1)
-        c.circle(x + size / 2, y + size / 2, size / 2, stroke=1, fill=0)
-        c.restoreState()
-        return y
-    except Exception:
-        return None
-
-
 def _breakdown_line(answers):
     ok = sum(1 for a in answers if a["is_correct"])
     none = sum(1 for a in answers if not a["selected_option"])
@@ -240,7 +213,8 @@ def build_student_result_pdf(test, student, result, answers, image_fetcher=fetch
     photo = images.get(photo_url)
 
     buf = io.BytesIO()
-    c = pdf_canvas.Canvas(buf, pagesize=A4)
+    c = design.DecoratedCanvas(buf, pagesize=A4, font=font, owner=str(student["name"] or ""))
+    c.setTitle("Unpredictable Class — Student Answer Sheet")
     width, height = A4
     left = 18 * mm
     right = width - 18 * mm
@@ -258,14 +232,15 @@ def build_student_result_pdf(test, student, result, answers, image_fetcher=fetch
             return True
         return False
 
-    def draw_wrapped(text, x, fontsize=10, bold=False, color=(0, 0, 0)):
+    def draw_wrapped(text, x, fontsize=10, bold=False, color=(0, 0, 0), marker=None):
         nonlocal y
+        width_left = right - x
         f = font_bold if bold else font
         prev_color[0] = color
         c.setFont(f, fontsize)
         c.setFillColorRGB(*color)
         if pdf_math.has_math(text):
-            draw_math(text, x, f, fontsize)
+            draw_math(text, x, f, fontsize, marker)
             return
         words = (text or "").split()
         if not words:
@@ -274,18 +249,23 @@ def build_student_result_pdf(test, student, result, answers, image_fetcher=fetch
         cur = words[0]
         for w in words[1:]:
             trial = cur + " " + w
-            if c.stringWidth(trial, f, fontsize) <= max_w:
+            if c.stringWidth(trial, f, fontsize) <= width_left:
                 cur = trial
             else:
                 lines.append(cur)
                 cur = w
         lines.append(cur)
         for ln in lines:
-            new_page_if_needed(12 * mm)
+            new_page_if_needed(16 * mm)
+            if marker:
+                marker(y)
+                marker = None
+            c.setFont(f, fontsize)          # a new page resets font and colour
+            c.setFillColorRGB(*color)
             c.drawString(x, y, ln)
             y -= line_h * 0.85
 
-    def draw_math(text, x, f, fontsize):
+    def draw_math(text, x, f, fontsize, marker=None):
         """Like draw_wrapped, for text that contains LaTeX."""
         nonlocal y
 
@@ -296,14 +276,19 @@ def build_student_result_pdf(test, student, result, answers, image_fetcher=fetch
             return pdf_math.Box(c.stringWidth(word, f, fontsize), fontsize * 0.8, fontsize * 0.25, draw)
 
         prev_desc = None
-        for line in pdf_math.tokens(text, fontsize, max_w, text_box):
+        for line in pdf_math.tokens(text, fontsize, right - x, text_box):
             asc = max(b.asc for b in line)
             desc = max(b.desc for b in line)
             # tall formulas (fractions, matrices) get extra room above the baseline
             y -= max(0, asc - fontsize * 0.8)
-            if y - desc < 12 * mm:
+            if y - desc < 16 * mm:
                 c.showPage()
                 y = height - 18 * mm - max(0, asc - fontsize * 0.8)
+                c.setFillColorRGB(*prev_color[0])
+            if marker:
+                marker(y)
+                marker = None
+                c.setFont(f, fontsize)
                 c.setFillColorRGB(*prev_color[0])
             bx = x
             for b in line:
@@ -337,70 +322,49 @@ def build_student_result_pdf(test, student, result, answers, image_fetcher=fetch
         except Exception:
             draw_wrapped("  [Question image could not be drawn]", left, fontsize=8, color=(0.6, 0.3, 0.0))
 
-    c.setFont(font_bold, 14)
-    c.setFillColorRGB(0.12, 0.23, 0.54)
-    c.drawString(left, y, "Unpredictable Class — Student Answer Sheet")
-    y -= line_h * 1.2
-    c.setStrokeColorRGB(0.12, 0.23, 0.54)
-    c.setLineWidth(1.5)
-    c.line(left, y, right, y)
-    y -= line_h * 1.1
-
     pct = percentage(result["score"], result["total_marks"])
-    meta = [
-        f"Test: {test['title']}",
-        f"Student: {student['name']}  |  Class: {student['class_name']}  |  Roll: {student['roll'] or '-'}",
-        f"Score: {_m(result['score'])} / {_m(result['total_marks'])}  ({pct}%)",
-        _breakdown_line(answers),
-        f"Submitted: {str(result['submitted_at'])[:16].replace('T', ' ')}",
-    ]
-    photo_bottom = _draw_photo(c, photo, right, y + 3 * mm, 26 * mm) if photo else None
-    if photo_bottom is not None:
-        max_w = right - left - 30 * mm          # keep the details clear of the picture
-    for m in meta:
-        draw_wrapped(m, left, fontsize=10, bold=True)
-        y -= 1 * mm
-    max_w = right - left
-    if photo_bottom is not None:
-        y = min(y, photo_bottom + 1 * mm)
-
-    y -= 3 * mm
-    c.setStrokeColorRGB(0.85, 0.85, 0.85)
-    c.line(left, y, right, y)
-    y -= line_h
+    ok = sum(1 for a in answers if a["is_correct"])
+    skipped = sum(1 for a in answers if not a["selected_option"])
+    info = {"name": str(student["name"] or "-"), "class_name": student["class_name"] or "-",
+            "roll": student["roll"] or "-", "test": str(test["title"] or "-"),
+            "submitted": str(result["submitted_at"])[:16].replace("T", " ")}
+    tiles = [("Score", f"{_m(result['score'])} / {_m(result['total_marks'])}", design.NAVY),
+             ("Percentage", f"{pct}%", design.BLUE),
+             ("Correct", str(ok), design.GREEN),
+             ("Incorrect", str(len(answers) - ok - skipped), design.RED),
+             ("Unanswered", str(skipped), design.GREY)]
+    y = design.draw_first_page_top(c, font, font_bold, photo, info, tiles, _breakdown_line(answers))
 
     for i, a in enumerate(answers, 1):
-        new_page_if_needed(40 * mm)
+        new_page_if_needed(45 * mm)
         got = float(a["marks_awarded"] or 0)
         status = ("Correct +" + _m(got)) if a["is_correct"] else (
             ("Incorrect -" + _m(abs(got))) if a["selected_option"] else "Not answered 0")
-        color = (0.02, 0.59, 0.41) if a["is_correct"] else ((0.86, 0.15, 0.15) if a["selected_option"] else (0.45, 0.45, 0.45))
-        draw_wrapped(
-            f"Q{i}. {a['question_text']}  [{a['marks']} mark(s)]  {status}",
-            left, fontsize=10, bold=True, color=color
-        )
-        y -= 1 * mm
+        color = design.GREEN if a["is_correct"] else (design.RED if a["selected_option"] else design.GREY)
+        y = design.question_bar(c, font, font_bold, y, left, right, i, a["marks"], status, color)
+        draw_wrapped(a["question_text"], left + 2 * mm, fontsize=10.5, bold=True, color=design.INK)
+        y -= 1.5 * mm
         draw_question_image(a, images)
         for letter, key in [("A", "option_a"), ("B", "option_b"), ("C", "option_c"), ("D", "option_d")]:
             prefix = ""
-            col = (0.1, 0.1, 0.1)
+            col, mark_col, filled = design.INK, design.GREY, False
             if letter == a["correct_option"]:
-                prefix = " [Correct]"
-                col = (0.02, 0.5, 0.35)
+                prefix = "  [Correct]"
+                col, mark_col, filled = design.GREEN, design.GREEN, True
             if letter == a["selected_option"]:
-                prefix += " <- Student chose"
+                prefix += "  <- Student chose"
                 if not a["is_correct"]:
-                    col = (0.75, 0.1, 0.1)
-            draw_wrapped(f"  {letter}) {a[key]}{prefix}", left, fontsize=9, color=col)
-        if not a["selected_option"]:
-            draw_wrapped("  (No answer selected)", left, fontsize=9, color=(0.7, 0.1, 0.1))
-        y -= 3 * mm
+                    col, mark_col, filled = design.RED, design.RED, True
 
-    y -= 4 * mm
-    new_page_if_needed(15 * mm)
-    c.setFont(font, 8)
-    c.setFillColorRGB(0.4, 0.4, 0.4)
-    c.drawString(left, y, "Generated by Unpredictable Class")
+            def marker(at, letter=letter, mark_col=mark_col, filled=filled):
+                design.option_marker(c, font_bold, left + 2 * mm, at, letter, mark_col, filled)
+
+            draw_wrapped(f"{a[key]}{prefix}", left + 10 * mm, fontsize=9.5, color=col, marker=marker)
+            y -= 0.6 * mm
+        if not a["selected_option"]:
+            draw_wrapped("(No answer selected)", left + 10 * mm, fontsize=9, color=design.RED)
+        y -= 6 * mm
+
     c.save()
     buf.seek(0)
     return buf.read()
