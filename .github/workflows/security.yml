@@ -18,7 +18,7 @@ jobs:
         run: python scripts/scan_secrets.py
       - name: Dependency vulnerabilities
         run: |
-          IGN=$(grep -v '^#' SECURITY_ACCEPTED_VULNS.txt | grep . | cut -d'|' -f1 | sed 's/ //g; s/^/--ignore-vuln /' | tr '\n' ' ')
+          IGN=$(grep -v '^#' docs/ SECURITY_ACCEPTED_VULNS.txt | grep . | cut -d'|' -f1 | sed 's/ //g; s/^/--ignore-vuln /' | tr '\n' ' ')
           pip-audit -r requirements.txt $IGN
       - name: Tests (existing suite + security suite)
         run: python -m pytest tests -q --ignore=tests/browser
