@@ -57,6 +57,13 @@ def contact():
         if not name or not message:
             flash("Name and message are required.", "error")
             return redirect(url_for("contact"))
+        from backend.config import EMAIL_RE
+        if len(name) > 100 or len(subject) > 200 or len(message) > 5000 or len(email) > 254:
+            flash("Some fields are too long (name 100, subject 200, message 5000 characters).", "error")
+            return redirect(url_for("contact"))
+        if email and not EMAIL_RE.match(email):
+            flash("Please enter a valid email address or leave it empty.", "error")
+            return redirect(url_for("contact"))
         sid = session.get("student_id")
         with get_db() as conn:
             conn.execute(

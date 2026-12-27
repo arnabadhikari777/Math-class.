@@ -23,6 +23,11 @@ import backend.middleware.auth          # noqa: E402,F401
 import backend.middleware.errors        # noqa: E402,F401
 import backend.middleware.context       # noqa: E402,F401
 
+# 1b) Central security hooks: malformed-request guard, host allow-list, temporary IP block, Origin check,
+#     session age/binding guard, abuse monitor (see backend/security/hardening.py)
+from backend.security import hardening as _security_hardening  # noqa: E402
+_security_hardening.install(app)
+
 # 2) Website pages (HTML)
 import backend.routes.web.public        # noqa: E402,F401
 import backend.routes.web.auth          # noqa: E402,F401
@@ -45,6 +50,7 @@ import backend.routes.teacher.cleanup        # noqa: E402,F401
 import backend.routes.teacher.communication  # noqa: E402,F401
 import backend.routes.teacher.chat_recovery  # noqa: E402,F401
 import backend.routes.teacher.chat           # noqa: E402,F401  (must follow web.chat)
+import backend.routes.teacher.security_center  # noqa: E402,F401
 
 from backend.middleware import guards                                       # noqa: E402
 from backend.routes.api import ai_admin, ai_api, public_api, student_api, teacher_api  # noqa: E402
@@ -54,6 +60,9 @@ from backend.routes.teacher import hybrid, question_bank, question_studio       
 init_db()
 if not all(_teacher_creds()):
     log.warning("TEACHER_USERNAME / TEACHER_PASSWORD are not set in .env - teacher login is disabled until they are.")
+
+from backend.security import startup as _security_startup  # noqa: E402
+_security_startup.run(app)    # refuses unsafe settings (debug on a hosted server), warns about weak secrets, tightens file permissions
 
 from backend.config import PUSH_ENABLED  # noqa: E402
 if not PUSH_ENABLED:

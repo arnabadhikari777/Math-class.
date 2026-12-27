@@ -13,6 +13,7 @@ import sqlite3
 from flask import abort, flash, jsonify, redirect, render_template, request, session, url_for
 
 from backend.core import app
+from backend.db import escape_like
 from backend.db.connection import get_db
 from backend.middleware.auth import student_login_required, teacher_login_required
 from backend.middleware.rate_limit import rate_limit
@@ -178,7 +179,7 @@ def _done(doubt_id, created):
     return redirect(url)
 
 
-@app.route("/doubts/<int:doubt_id>")
+@app.route("/doubts/<sid(\"doubt\"):doubt_id>")
 @student_login_required
 def doubt_view(doubt_id):
     sid = session["student_id"]
@@ -191,7 +192,7 @@ def doubt_view(doubt_id):
     return render_template("student/doubt_detail.html", d=d, status=ds.card(d)["status"], msgs=msgs)
 
 
-@app.route("/doubts/<int:doubt_id>/delete", methods=["POST"])
+@app.route("/doubts/<sid(\"doubt\"):doubt_id>/delete", methods=["POST"])
 @student_login_required
 def doubt_delete(doubt_id):
     sid = session["student_id"]
@@ -402,8 +403,9 @@ def teacher_login_activity():
     per = 30
     where, args = ["1=1"], []
     if q:
-        where.append("(s.name LIKE ? OR s.username LIKE ?)")
-        args += ["%" + q + "%", "%" + q + "%"]
+        where.append("(s.name LIKE ? ESCAPE '\\' OR s.username LIKE ? ESCAPE '\\')")
+        like = "%" + escape_like(q) + "%"
+        args += [like, like]
     if class_name:
         where.append("s.class_name=?")
         args.append(class_name)

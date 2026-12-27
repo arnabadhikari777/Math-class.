@@ -7,7 +7,12 @@ import sqlite3  # noqa: E402
 import unittest  # noqa: E402
 from unittest import mock  # noqa: E402
 
-from werkzeug.security import check_password_hash  # noqa: E402
+from werkzeug.security import check_password_hash as _werkzeug_check  # noqa: E402
+
+
+def check_password_hash(stored, password):   # SECURITY UPGRADE: new hashes are Argon2id; old Werkzeug hashes still verify here too
+    from backend.security.passwords import verify_password
+    return verify_password(stored, password)
 
 from appcase import AppCase, CSRF  # noqa: E402
 

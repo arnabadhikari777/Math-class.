@@ -12,6 +12,9 @@ database.db
 *.sqlite
 *.sqlite3
 backups/
+logs/
+*.log
+*.enc
 uploads/notes/*
 !uploads/notes/.gitkeep
 uploads/chat/*

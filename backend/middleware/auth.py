@@ -43,6 +43,11 @@ def start_session(remember=True):
     session.clear()
     session.permanent = bool(remember)
     session["jti"] = secrets.token_urlsafe(16)
+    # Binding data used by backend/security/hardening.py (session age limit + browser family).
+    import time as _time
+    from backend.security.hardening import ua_family
+    session["iat"] = int(_time.time())
+    session["ua"] = ua_family()
 
 
 def revoke_current_session():

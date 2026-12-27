@@ -47,7 +47,7 @@ def build_csp(nonce):
         "base-uri 'self'",
         "form-action 'self' %s" % EMAIL_SENDER_ORIGIN,
         "frame-ancestors 'self'",
-    ])
+    ] + (["upgrade-insecure-requests"] if (FORCE_HTTPS and not DEBUG_MODE) else []))
 
 
 def csp_nonce():
@@ -93,10 +93,24 @@ def csrf_protect():
     expected = session.get("_csrf_token") or ""
     if expected and sent and hmac.compare_digest(sent, expected):
         return None
+    from backend.security import events, throttle
+    events.log_event("csrf_failed", "notice", "missing or wrong CSRF token on %s %s" % (request.method, request.endpoint))
+    throttle.add_strike(events.client_ip())
     if request.path.startswith("/api/") or request.is_json:
         return jsonify({"ok": False, "error": "CSRF token missing or invalid."}), 400
     flash("Your session expired or the form was invalid. Please try again.", "error")
     return redirect(safe_back("index"))
+
+
+def _hsts_value():
+    """HSTS lifetime (seconds) from HSTS_MAX_AGE (default one year). HSTS_INCLUDE_SUBDOMAINS=1 adds includeSubDomains."""
+    import os
+    try:
+        age = max(0, int(os.environ.get("HSTS_MAX_AGE", "31536000") or 31536000))
+    except ValueError:
+        age = 31536000
+    sub = os.environ.get("HSTS_INCLUDE_SUBDOMAINS", "0").strip().lower() in ("1", "true", "yes", "on")
+    return "max-age=%d%s" % (age, "; includeSubDomains" if sub else "")
 
 
 @app.after_request
@@ -104,9 +118,13 @@ def add_security_headers(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    resp.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    resp.headers.setdefault("Permissions-Policy",
+                            "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), interest-cohort=()")
+    resp.headers.setdefault("X-Permitted-Cross-Domain-Policies", "none")
     if FORCE_HTTPS and request.is_secure:
-        resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+        resp.headers.setdefault("Strict-Transport-Security", _hsts_value())
     resp.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    if not request.path.startswith("/static/") and request.path not in ("/manifest.json", "/sw.js"):
+        resp.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")   # private pages / API / media are never embeddable elsewhere
     resp.headers.setdefault("Content-Security-Policy", build_csp(csp_nonce()))
     return resp

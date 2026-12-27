@@ -18,6 +18,13 @@ class PdfError(ValueError):
     """Message is safe to show to the teacher."""
 
 
+def looks_like_pdf(data):
+    """A real PDF begins with %PDF- (a byte-order mark / blank space before it is tolerated). The old check accepted
+    '%PDF-' ANYWHERE in the first 1 KB, which let an HTML/script file with a PDF marker pasted inside pass as a PDF."""
+    head = (data or b"")[:1024].lstrip(b"\xef\xbb\xbf\x00\t\n\r\x0c ")
+    return head.startswith(b"%PDF-")
+
+
 def validate_pdf(original_name, data):
     """Extension, size and real PDF signature (%PDF- within the first 1 KB)."""
     name = secure_filename(original_name or "") or ""
@@ -27,7 +34,7 @@ def validate_pdf(original_name, data):
         raise PdfError("The file is empty.")
     if len(data) > MAX_PDF_BYTES:
         raise PdfError("PDF file size must not exceed 15 MB.")
-    if b"%PDF-" not in data[:1024]:
+    if not looks_like_pdf(data):
         raise PdfError("This file is not a real PDF (missing PDF signature).")
     return name
 

@@ -117,7 +117,7 @@ class SecuritySweep(AppCase):
             for row in c.execute("SELECT * FROM %s" % table):
                 self.assertNotIn("PlainCheck2026", " ".join(str(v) for v in row), table)
         h = c.execute("SELECT password_hash FROM students WHERE id=?", (self.stu,)).fetchone()[0]
-        self.assertRegex(h, r"^(scrypt|pbkdf2):")
+        self.assertRegex(h, r"^(\$argon2id\$|scrypt:|pbkdf2:)")   # SECURITY UPGRADE: Argon2id added; old formats stay valid
         c.execute("UPDATE students SET session_version=0 WHERE id=?", (self.stu,)); c.commit(); c.close()
         # pages never echo a hash or the reset password
         for url in ("/profile", "/settings"):

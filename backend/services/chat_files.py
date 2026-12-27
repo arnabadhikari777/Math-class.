@@ -57,7 +57,8 @@ def validate(filename, data):
     mime, check = TYPES[ext]
     ok = False
     if check == "pdf":
-        ok = b"%PDF-" in data[:1024]
+        from backend.services.note_storage import looks_like_pdf
+        ok = looks_like_pdf(data)
     elif check == "ole":
         ok = data[:8] == OLE
     elif check == "text":
@@ -157,7 +158,7 @@ def save(data, ext, folder=None):
 
 def path_of(stored, folder=None):
     folder = os.path.abspath(folder or CHAT_FOLDER)
-    if not stored or os.path.basename(stored) != stored:
+    if not stored or os.path.basename(stored) != stored or "\\" in stored or "\x00" in stored or stored in (".", ".."):
         raise ValueError("not a plain file name")
     return os.path.join(folder, stored)
 

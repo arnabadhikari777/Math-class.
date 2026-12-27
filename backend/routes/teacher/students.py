@@ -4,7 +4,7 @@
 import csv
 import io
 from datetime import datetime
-from werkzeug.security import generate_password_hash
+from backend.security.passwords import hash_password
 
 from flask import Response, abort, flash, redirect, render_template, request, session, url_for
 
@@ -92,7 +92,7 @@ def admit_student():
                     is_verified, registered_at, admitted_by_teacher)
                    VALUES (?,?,?,?,?,?,1,?,1)""",
                 (name, class_name, roll, email, mobile,
-                 generate_password_hash(password), now_ist_iso())
+                 hash_password(password), now_ist_iso())
             )
             assign_username(conn, cur.lastrowid, name)
             conn.commit()
@@ -218,7 +218,7 @@ def teacher_reset_student_password(student_id):
             abort(404)
         conn.execute(
             "UPDATE students SET password_hash=?, session_version=COALESCE(session_version,0)+1 WHERE id=?",
-            (generate_password_hash(new_pw), student_id))
+            (hash_password(new_pw), student_id))
         _audit_teacher(conn, "student_password_reset", student_id, "reset by teacher, no OTP; sessions invalidated")
         conn.commit()
     log_activity("teacher", "reset_student_password", f"id={student_id}")
@@ -397,12 +397,15 @@ def login_as_student(student_id):
     if student["is_blocked"]:
         flash("Cannot login as a blocked student.", "error")
         return redirect(url_for("students_list"))
-    ip_addr = request.headers.get("X-Forwarded-For", request.remote_addr)
+    from backend.security import events
+    ip_addr = events.client_ip()          # after ProxyFix; never the raw (spoofable) X-Forwarded-For header
     log_id = impersonation_service.start(student["id"], ip_addr)
     # Brand-new session (no fixation): it is a STUDENT session that merely remembers it is a teacher view.
     # is_teacher is deliberately NOT set, so teacher pages / APIs reject it.
-    session.clear()
-    session.permanent = True
+    # start_session gives it its own revocable id (jti) and age/browser stamps; it ends with the browser (no remember).
+    from backend.middleware.auth import start_session
+    start_session(remember=False)
+    events.log_event("impersonation_started", "notice", "teacher opened a read-only view as student id=%s" % student["id"], actor_name="teacher")
     session["student_id"] = student["id"]
     session["student_name"] = student["name"]
     session["student_class"] = student["class_name"]

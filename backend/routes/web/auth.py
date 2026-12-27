@@ -4,7 +4,6 @@
 import hashlib
 import sqlite3
 from datetime import datetime
-from werkzeug.security import check_password_hash, generate_password_hash
 
 from flask import flash, redirect, render_template, request, session, url_for
 
@@ -13,14 +12,41 @@ from backend.core import app
 from backend.db.connection import get_db
 from backend.middleware.auth import revoke_current_session, start_session
 from backend.middleware.rate_limit import _bucket_ok, rate_limit
+from backend.security import events, throttle
+from backend.security.passwords import dummy_verify, hash_password, needs_rehash, verify_password
 from backend.services.activity_service import log_activity
 from backend.services.email_service import _send_email_async
 from backend.services.otp_service import create_and_send_otp, verify_otp_code
-from backend.services.teacher_auth_service import check_teacher_credentials
+from backend.services.teacher_auth_service import check_teacher_credentials, credential_fingerprint
 from backend.utils.validators import normalize_mobile, validate_password_strength
 from backend.utils.timeutil import now_ist_iso
 from backend.utils.usernames import assign_username, check_custom
 from backend.utils.timeutil import now_ist_iso
+
+
+REGISTRATION_HOLD_MINUTES = 30      # how long a half-finished registration is protected from being overwritten by another browser
+
+
+def _minutes_since(iso_value):
+    """Minutes between a stored timestamp and now. Works for zone-aware (IST) and legacy zone-less values; None if unreadable."""
+    from backend.utils.timeutil import now_ist
+    try:
+        then = datetime.fromisoformat(str(iso_value))
+    except (TypeError, ValueError):
+        return None
+    now = now_ist()
+    if then.tzinfo is None:
+        now = now.replace(tzinfo=None)
+    return (now - then).total_seconds() / 60.0
+
+
+def _pending_hold_minutes_left(registered_at):
+    """Minutes (rounded up) still left in the protection window of a half-finished registration, 0 when it has ended."""
+    minutes = _minutes_since(registered_at)
+    if minutes is None or minutes < 0:
+        return 0
+    left = int(REGISTRATION_HOLD_MINUTES - minutes) + 1
+    return left if 0 < left <= REGISTRATION_HOLD_MINUTES else 0
 
 
 @app.route("/register", methods=["GET", "POST"])
@@ -70,13 +96,22 @@ def register():
             if existing and existing["is_verified"] == 1:
                 flash("An account with this email already exists. Please log in.", "error")
                 return redirect(url_for("login"))
-            password_hash = generate_password_hash(password)
+            if existing and existing["is_verified"] == 0 and session.get("pending_email") != email:
+                # Somebody ELSE is half-way through registering this address. Letting a stranger overwrite the pending
+                # password / name would let them take the account once the real owner types the e-mailed OTP.
+                held = _pending_hold_minutes_left(existing["registered_at"])
+                if held:
+                    events.log_event("registration_overwrite_blocked", "notice", "pending registration for %s" % email)
+                    flash("A registration for this email is already waiting for verification. Please verify it with the OTP "
+                          "that was e-mailed, use 'Log in' to get a new OTP, or try again in about %d minute(s)." % held, "error")
+                    return redirect(url_for("register"))
+            password_hash = hash_password(password)
             try:
                 if existing and existing["is_verified"] == 0:
                     conn.execute(
-                        """UPDATE students SET name=?, class_name=?, roll=?, mobile=?, password_hash=?
+                        """UPDATE students SET name=?, class_name=?, roll=?, mobile=?, password_hash=?, registered_at=?
                            WHERE email=?""",
-                        (name, class_name, roll, mobile, password_hash, email)
+                        (name, class_name, roll, mobile, password_hash, now_ist_iso(), email)
                     )
                 else:
                     cur = conn.execute(
@@ -156,6 +191,7 @@ def _request_password_reset(email):
         student = conn.execute(
             "SELECT is_verified, is_blocked FROM students WHERE email=?", (email,)
         ).fetchone()
+    events.log_event("password_reset_requested", "info", "reset OTP requested for %s" % email)
     if student and student["is_verified"] == 1 and not student["is_blocked"]:
         create_and_send_otp(email, purpose="password_reset", background=True, cooldown=False)
     return True, RESET_GENERIC_MSG
@@ -212,6 +248,8 @@ def reset_password():
 
         ok, msg = verify_otp_code(email, otp, purpose="password_reset", generic=True)
         if not ok:
+            events.log_event("password_reset_otp_failed", "notice", "wrong or expired reset OTP")
+            throttle.hit("sec_strike:%s" % events.client_ip())
             flash(msg, "error")
             return redirect(url_for("reset_password"))
 
@@ -227,7 +265,7 @@ def reset_password():
                 """UPDATE students SET password_hash=?,
                        session_version=COALESCE(session_version,0)+1
                    WHERE id=?""",
-                (generate_password_hash(new_pw), student["id"])
+                (hash_password(new_pw), student["id"])
             )
             conn.execute(
                 "UPDATE otp_codes SET is_used=1 WHERE email=? AND purpose='password_reset'",
@@ -235,6 +273,12 @@ def reset_password():
             )
             conn.commit()
         session.pop("reset_email", None)
+        throttle.clear_account_failures("student", email)           # a successful reset is also the safe way out of a lockout
+        with get_db() as conn:
+            uname = conn.execute("SELECT username FROM students WHERE id=?", (student["id"],)).fetchone()
+        if uname and uname[0]:
+            throttle.clear_account_failures("student", uname[0])
+        events.log_event("password_reset_completed", "notice", "student id=%s reset the password with an e-mail OTP" % student["id"])
         log_activity("student", "password_reset", f"{student['name']} (id={student['id']})")
         _send_email_async(
             email, f"Your password was changed - {SITE_NAME}",
@@ -255,8 +299,16 @@ def login():
     if session.get("student_id") and not session.get("is_teacher"):
         return redirect(url_for("student_dashboard"))
     if request.method == "POST":
-        ident = (request.form.get("identifier") or request.form.get("email") or "").strip()
-        password = request.form.get("password", "")
+        ident = (request.form.get("identifier") or request.form.get("email") or "").strip()[:254]
+        password = request.form.get("password", "")[:1024]
+        ip_addr = events.client_ip()
+        acct_key = ident.lstrip("@").strip().lower()
+        locked, wait, why = throttle.lockout_status("student", acct_key, ip_addr)
+        if locked:
+            events.log_event("login_locked", "warning", "login refused while locked (%s), identifier=%s" % (why, ident[:60]))
+            flash("Too many failed login attempts. Please wait about %d minute(s), or use 'Forgot password' to reset it."
+                  % max(1, (wait + 59) // 60), "error")
+            return redirect(url_for("login"))
         with get_db() as conn:
             if "@" in ident.lstrip("@"):     # an email address (usernames never contain "@")
                 student = conn.execute("SELECT * FROM students WHERE email=?", (ident.lower(),)).fetchone()
@@ -264,9 +316,20 @@ def login():
                 uname = ident.lstrip("@").strip()
                 student = (conn.execute("SELECT * FROM students WHERE username=? COLLATE NOCASE", (uname,)).fetchone()
                            if uname else None)
-        if student is None or not check_password_hash(student["password_hash"], password):
+        if student is None:
+            dummy_verify(password)           # same work as a real check: response time never reveals whether the account exists
+            good = False
+        else:
+            good = verify_password(student["password_hash"], password)
+        if not good:
+            throttle.record_login_failure("student", acct_key, ip_addr)
+            left = throttle.cfg()["login_fail_account"] - throttle.failures_for_account("student", acct_key)
+            events.log_event("login_failed", "notice", "wrong credentials, identifier=%s" % ident[:60])
+            if left <= 0:
+                events.log_event("account_locked", "warning", "temporary lockout after repeated failures, identifier=%s" % ident[:60])
             flash("Incorrect email, username or password.", "error")
             return redirect(url_for("login"))
+        throttle.clear_account_failures("student", acct_key)
         email = student["email"]
         if student["is_blocked"]:
             flash("Your account has been blocked. Contact Sir.", "error")
@@ -295,8 +358,10 @@ def login():
         except (AttributeError, IndexError):
             pass
         session["sv"] = student["session_version"] or 0
-        ip_addr = request.headers.get("X-Forwarded-For", request.remote_addr)
         with get_db() as conn:
+            _check_suspicious_login(conn, student["id"], ip_addr)
+            if needs_rehash(student["password_hash"]):        # old scrypt hash -> Argon2id, only after a CORRECT password
+                conn.execute("UPDATE students SET password_hash=? WHERE id=?", (hash_password(password), student["id"]))
             conn.execute(
                 "INSERT INTO login_history (student_id, login_time, ip_address, via_teacher) VALUES (?,?,?,0)",
                 (student["id"], now_ist_iso(), ip_addr)
@@ -305,6 +370,29 @@ def login():
         flash(f"Welcome back, {student['name']}!", "success")
         return redirect(url_for("student_dashboard"))
     return render_template("auth/login.html")
+
+
+def _check_suspicious_login(conn, student_id, ip_addr):
+    """Flags a login that looks like a stolen password: an address this student never used before while the account
+    already has history, or three different addresses within ten minutes. Only records an event; never blocks."""
+    try:
+        rows = conn.execute("SELECT ip_address, login_time FROM login_history WHERE student_id=? AND via_teacher=0 "
+                            "ORDER BY id DESC LIMIT 30", (student_id,)).fetchall()
+        known = {r["ip_address"] for r in rows}
+        if rows and ip_addr not in known:
+            events.log_event("login_new_ip", "notice", "student id=%s signed in from an address not seen in the last %d logins"
+                             % (student_id, len(rows)))
+        recent = set()
+        for r in rows[:6]:
+            age = _minutes_since(r["login_time"])
+            if age is not None and 0 <= age <= 10:
+                recent.add(r["ip_address"])
+        recent.add(ip_addr)
+        if len(recent) >= 3:
+            events.log_event("suspicious_login", "warning", "student id=%s signed in from %d different addresses within 10 minutes"
+                             % (student_id, len(recent)))
+    except Exception:
+        pass
 
 
 def _remember():
@@ -331,9 +419,10 @@ def end_impersonation_response():
     """Teacher leaves 'view as student': audit row closed, session rebuilt from scratch as teacher."""
     from backend.services import impersonation_service
     impersonation_service.end(session.get("impersonation_log_id"), "exit")
-    session.clear()
-    session.permanent = True
+    revoke_current_session()                      # the read-only student view can never be replayed
+    start_session(remember=True)
     session["is_teacher"] = True
+    session["tsv"] = credential_fingerprint()
     flash("Returned to teacher session.", "success")
     return redirect(url_for("teacher_dashboard"))
 
@@ -344,17 +433,46 @@ def teacher_login():
     if session.get("is_teacher") and not session.get("student_id"):
         return redirect(url_for("teacher_dashboard"))
     if request.method == "POST":
-        username = request.form.get("username", "")
-        password = request.form.get("password", "")
+        username = request.form.get("username", "")[:120]
+        password = request.form.get("password", "")[:1024]
+        ip_addr = events.client_ip()
+        acct = "%s|%s" % (username.strip().lower(), (credential_fingerprint() or "")[:8])   # new credentials = fresh counter
+        locked, wait, why = throttle.lockout_status("teacher", acct, ip_addr)
+        if locked:
+            events.log_event("teacher_login_locked", "warning", "teacher login refused while locked (%s)" % why)
+            flash("Too many failed attempts. Please wait about %d minute(s) and try again." % max(1, (wait + 59) // 60), "error")
+            return redirect(url_for("teacher_login"))
         if check_teacher_credentials(username, password):
+            before = throttle.failures_for_account("teacher", acct)
+            throttle.clear_account_failures("teacher", acct)
+            known = _known_teacher_ips()
             start_session(remember=_remember())
             session["is_teacher"] = True
+            session["tsv"] = credential_fingerprint()
+            if before >= max(3, throttle.cfg()["teacher_fail"] - 2):
+                events.log_event("teacher_login_after_failures", "critical",
+                                 "teacher signed in after %d failed attempts (possible brute force that succeeded)" % before)
+            elif known and ip_addr not in known:
+                events.log_event("teacher_login_new_ip", "warning", "teacher signed in from an address not used before")
+            else:
+                events.log_event("teacher_login", "info", "teacher signed in")
             log_activity("teacher", "login", "Teacher logged in")
             flash("Welcome, Sir!", "success")
             return redirect(url_for("teacher_dashboard"))
+        throttle.record_login_failure("teacher", acct, ip_addr)
+        events.log_event("teacher_login_failed", "warning", "wrong teacher credentials")
         flash("Invalid credentials.", "error")
         return redirect(url_for("teacher_login"))
     return render_template("auth/teacher_login.html")
+
+
+def _known_teacher_ips():
+    try:
+        with get_db() as conn:
+            return {r[0] for r in conn.execute("SELECT DISTINCT ip FROM security_events WHERE kind IN "
+                                               "('teacher_login','teacher_login_new_ip') LIMIT 50").fetchall()}
+    except Exception:
+        return set()
 
 
 @app.route("/teacher/logout", methods=["GET", "POST"])

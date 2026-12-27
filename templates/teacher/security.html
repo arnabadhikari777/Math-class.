@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Security{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Security</h1>
+  <p>Recent security events: failed and locked logins, blocked requests, suspicious sign-ins. Passwords, tokens and messages are never recorded here. Entries older than {{ retention_days }} days are removed automatically.</p></div></div>
+<div class="card" style="margin-bottom:1rem">
+  <strong>Show:</strong>
+  <a href="{{ url_for('teacher_security') }}">all</a> ·
+  <a href="{{ url_for('teacher_security', level='notice') }}">notice+</a> ·
+  <a href="{{ url_for('teacher_security', level='warning') }}">warning+</a> ·
+  <a href="{{ url_for('teacher_security', level='critical') }}">critical</a>
+  <span class="text-muted"> &nbsp; (last 500 events: {{ counts.get('critical',0) }} critical, {{ counts.get('warning',0) }} warning, {{ counts.get('notice',0) }} notice, {{ counts.get('info',0) }} info)</span>
+</div>
+<div class="card" style="overflow-x:auto">
+  {% if rows %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>When</th><th>Level</th><th>Event</th><th>Who</th><th>IP</th><th>Details</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.created_at|ist }}</td>
+        <td>{{ r.severity }}</td>
+        <td>{{ r.kind }}</td>
+        <td>{{ r.actor }}</td>
+        <td>{{ r.ip }}</td>
+        <td>{{ r.detail }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p>Nothing recorded yet.</p>{% endif %}
+</div>
+{% endblock %}

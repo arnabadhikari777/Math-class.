@@ -1,5 +1,7 @@
 # Unpredictable Class
 
+> **Security upgrade (Dec 2026)**: audit, 10-layer hardening, tests, deploy/rollback guide in [docs/security/](docs/security/) - start with `05_DEPLOYMENT_AND_ROLLBACK_GUIDE.md`.
+
 > **Chat Phase 2** (Delivered acknowledgement, video, Clear Chat, Chat Recovery): setup, deployment ও rollback দেখো [CHAT_PHASE2_BN.md](CHAT_PHASE2_BN.md)।
 
 Online notes, timed MCQ tests, student analytics and a teacher admin panel, built mobile-first for JEE-minded students.

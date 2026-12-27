@@ -96,6 +96,8 @@ def download_note(note_id):
         note = conn.execute("SELECT * FROM notes WHERE id=?", (note_id,)).fetchone()
     if note is None:
         abort(404)
+    if os.path.basename(note["filename"] or "") != note["filename"]:      # a stored name is always a plain uuid file name
+        abort(404)
     return send_from_directory(
         UPLOAD_FOLDER, note["filename"], as_attachment=True,
         download_name=secure_filename(note["title"]) + ".pdf"

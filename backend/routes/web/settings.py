@@ -3,7 +3,8 @@
 security, profile-editing status, storage. Every write is validated on the server (backend/services/settings_service)
 and is refused while a teacher is "viewing as" the student."""
 from flask import abort, flash, redirect, render_template, request, session, url_for
-from werkzeug.security import check_password_hash, generate_password_hash
+from backend.security import events, throttle
+from backend.security.passwords import hash_password, verify_password
 
 from backend.ai import provider
 from backend.core import app
@@ -113,12 +114,19 @@ def student_change_password():
         return _go("security")
     with get_db() as conn:
         row = conn.execute("SELECT password_hash, session_version FROM students WHERE id=?", (sid,)).fetchone()
-        if not row or not check_password_hash(row["password_hash"], current):
+        locked, wait, _why = throttle.lockout_status("pwchange", str(sid), events.client_ip())
+        if locked:
+            events.log_event("password_change_locked", "warning", "too many wrong current-password attempts")
+            flash("Too many wrong attempts. Please wait about %d minute(s) and try again." % max(1, wait // 60), "error")
+            return _go("security")
+        if not row or not verify_password(row["password_hash"], current):
+            throttle.record_login_failure("pwchange", str(sid), events.client_ip())
+            events.log_event("password_change_failed", "notice", "wrong current password")
             flash("Your current password is not correct.", "error")
             return _go("security")
         version = (row["session_version"] or 0) + 1
         conn.execute("UPDATE students SET password_hash=?, session_version=? WHERE id=?",
-                     (generate_password_hash(new), version, sid))
+                     (hash_password(new), version, sid))
         profile_service.audit(conn, "student", session.get("student_name") or "", "student_password_changed", sid,
                               "changed by the student; other devices logged out", (request.remote_addr or "")[:64])
         conn.commit()

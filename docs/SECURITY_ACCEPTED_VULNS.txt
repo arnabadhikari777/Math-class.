@@ -1,0 +1,3 @@
+# Known dependency advisories that were reviewed and deliberately NOT blocking. One per line:  ID | reason | review date
+# Everything else reported by pip-audit makes scripts/security_preflight.py --audit and the CI job fail.
+CVE-2026-137940 | Pillow ImageMath INT32_MIN/-1 crash on a crafted TIFF. Pillow is only a dependency of matplotlib (PDF formulas) and reportlab; the app never calls ImageMath and never opens user-supplied images with Pillow (pictures go to Cloudinary). No fixed version existed on 2026-12-25. | 2026-12-25

@@ -8,8 +8,8 @@ browser-এ যায় না; শুধু এই ফাইলে signature �
 
   (ক) আলাদা আলাদা:
       CLOUDINARY_CLOUD_NAME=k1hfcl8v          <- Dashboard-এর "Cloud name" (key-র নাম নয়!)
-      CLOUDINARY_API_KEY=123456789012345
-      CLOUDINARY_API_SECRET=xxxxxxxxxxxx
+      CLOUDINARY_API_KEY=<your_api_key>
+      CLOUDINARY_API_SECRET=<your_api_secret>
 
   (খ) একটি লাইনে (Cloudinary Dashboard যেভাবে দেয়):
       CLOUDINARY_URL=cloudinary://<api_key>:<api_secret>@<cloud_name>

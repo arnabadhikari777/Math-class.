@@ -185,7 +185,7 @@ class ProfileStage1(AppCase):
 
     # ---------------------------------------------------------------- password reset
     def test_50_teacher_resets_password_without_otp(self):
-        from werkzeug.security import check_password_hash
+        from backend.security.passwords import verify_password as check_password_hash   # SECURITY UPGRADE: hashes are Argon2id now
         before = self.row()
         r = self.post(self.teacher(), "/teacher/students/%d/reset-password" % self.stu,
                       {"new_password": "BrandNew2026", "confirm_password": "BrandNew2026"})
