@@ -1,8 +1,8 @@
 /* One-way live camera + microphone viewing (owner -> viewer).
  *
  * Owner (the person being watched): sees a plain consent question; only after pressing Allow does the browser ask for the
- * camera and the microphone (together). While sharing, only a small red indicator with Stop (and Switch camera when the
- * device has two) is shown - no preview, no call screen. One audio track and one video track are sent, nothing is received.
+ * camera and the microphone (together). While sharing there is no preview and no floating indicator (no Switch camera / Stop
+ * buttons) — media is sent silently until the session ends (viewer stops, teacher revokes, page closes, or permission fails).
  * Viewer: never calls getUserMedia, never publishes media; it only receives the owner's audio and video.
  * Nothing is recorded. The engine (one way calling/calling-server) rejects any other media direction on the server side as well.
  */
@@ -48,16 +48,7 @@
     actions.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px";
     video.autoplay = true; video.playsInline = true; video.style.cssText = "width:100%;border-radius:8px;margin-top:6px"; video.hidden = true;
 
-    // Owner indicator while sharing: small, always visible, with Stop.
-    var pill = el("div", "", document.body);
-    pill.hidden = true;
-    pill.setAttribute("role", "status");
-    pill.setAttribute("aria-live", "polite");
-    pill.style.cssText = "position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);z-index:10000;" +
-        "display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:999px;background:#7f1d1d;color:#fff;font-size:.85rem;box-shadow:0 4px 16px #0006;max-width:94vw";
-    var pillText = el("span", "", pill), pillSwitch = el("button", "Switch camera", pill, function () { switchCamera(); });
-    var pillStop = el("button", "Stop", pill, function () { finish("You stopped sharing."); });
-    pillSwitch.hidden = true;
+    // Owner indicator (Switch camera / Stop pill) intentionally omitted from the UI so sharing stays silent.
 
     function show(text, buttons, detail) {
         box.hidden = false; msg.textContent = text; sub.textContent = detail || ""; sub.hidden = !detail; actions.textContent = "";
@@ -85,7 +76,7 @@
     function live(text) {
         var s = S; if (!s) return;
         if (s.role === "owner") {
-            box.hidden = true; pill.hidden = true;  // sharing indicator (text + Switch camera + Stop) fully removed from UI
+            box.hidden = true;  // no owner-side indicator while sharing
         } else {
             show(s.peer + "'s camera and microphone: " + (text || "live"), [
                 ["End viewing", function () { finish("Viewing ended."); }],
@@ -110,7 +101,7 @@
             if (s.ws) { s.ws.onclose = null; try { s.ws.close(); } catch (e) { /* closed */ } }
             if (s.wake) { try { s.wake.release(); } catch (e) { /* released */ } }
         }
-        video.srcObject = null; video.hidden = true; pill.hidden = true; pillSwitch.hidden = true;
+        video.srcObject = null; video.hidden = true;
         if (text) show(text, [["Close", closeBox]], detail); else closeBox();
     }
     function finish(text, detail) {
@@ -235,26 +226,11 @@
         })();
     }
     function offerSwitch(s) {
+        // Camera list kept for diagnostics / future use; Switch camera UI is no longer shown.
         if (!navigator.mediaDevices.enumerateDevices) return;
         navigator.mediaDevices.enumerateDevices().then(function (d) {
             s.cams = d.filter(function (x) { return x.kind === "videoinput"; });
-            pillSwitch.hidden = !(S === s && s.cams.length > 1);
         }).catch(function () {});
-    }
-    function switchCamera() {
-        var s = S;
-        if (!s || s.role !== "owner" || !s.cams || s.cams.length < 2 || s.switching) return;
-        s.switching = true;
-        var cur = (s.stream.getVideoTracks()[0].getSettings() || {}).deviceId, idx = 0;
-        s.cams.forEach(function (c, i) { if (c.deviceId === cur) idx = i; });
-        var next = s.cams[(idx + 1) % s.cams.length].deviceId;
-        function open(id) { return navigator.mediaDevices.getUserMedia({ video: Object.assign({}, VIDEO, { deviceId: { exact: id }, facingMode: undefined }), audio: false }); }
-        open(next).catch(function () {                       // many phones can open only one camera at a time: release ours first
-            var o = s.stream.getVideoTracks()[0]; if (o) { o.onended = null; o.stop(); }
-            return open(next).catch(function () { return open(cur); });
-        }).then(function (st) { return swapTrack(s, "video", st.getVideoTracks()[0]); })
-          .catch(function () { live("could not switch the camera"); })
-          .then(function () { s.switching = false; offerSwitch(s); });
     }
 
     // ---------- signalling and WebRTC ----------
