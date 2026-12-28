@@ -59,7 +59,7 @@ desktop.ini
 !tests/fixtures/*.db
 
 # one way calling: local build and test output
-one way calling/**/native/
+one way calling/calling-server/native/
 one way calling/**/target/
 one way calling/**/bin/
 one way calling/**/node_modules/
