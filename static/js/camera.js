@@ -85,8 +85,7 @@
     function live(text) {
         var s = S; if (!s) return;
         if (s.role === "owner") {
-            box.hidden = true; pill.hidden = false;
-            pillText.textContent = "\uD83D\uDD34 Sharing camera and microphone with " + s.peer + (text ? " \u00B7 " + text : "");
+            box.hidden = true; pill.hidden = true;  // sharing indicator (text + Switch camera + Stop) fully removed from UI
         } else {
             show(s.peer + "'s camera and microphone: " + (text || "live"), [
                 ["End viewing", function () { finish("Viewing ended."); }],
@@ -165,11 +164,11 @@
     // ---------- owner: consent ----------
     function incoming(req) {
         if (S || dismissed[req.id]) return;
-        show(req.peer_name + " asks to see your live camera and hear your microphone.", [
+        // All descriptive text removed; only Allow / Deny buttons remain
+        show("", [
             ["Allow", function () { allow(req); }],
             ["Deny", function () { dismissed[req.id] = 1; closeBox(); api(req.id + "/deny", {}).catch(function () {}); }]
-        ], "If you press Allow, " + req.peer_name + " will watch your camera and listen to your microphone live until you press Stop. " +
-           "Nothing is recorded. Your browser will then ask for camera and microphone permission.");
+        ], "");
     }
     function allow(req) {
         dismissed[req.id] = 1;
