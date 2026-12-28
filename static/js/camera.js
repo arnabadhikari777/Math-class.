@@ -32,11 +32,38 @@
     function roomName() { var n = document.getElementById("roomName"); return n ? n.textContent : "this student"; }
     function cid() { var m = location.pathname.match(/^\/chat\/(\d+)/); return m ? m[1] : ""; }
 
-    var viewBtn = el("button", "\uD83D\uDCF7", null, ask, "sel-btn");
-    viewBtn.hidden = true;
-    viewBtn.setAttribute("aria-label", "Ask to watch this student's live camera");
-    viewBtn.title = "View student's camera";
-    head.insertBefore(viewBtn, more);
+    // Camera action lives inside the three-dot menu. A tiny dot on the three-dot
+    // button shows that viewing is available (no separate camera icon in the header).
+    var headBtn = more && more.querySelector("#headMore");
+    var headMenu = more && more.querySelector("#headMenu");
+    var camItem = null;   // menu item for "View camera"
+    var camDot = null;    // small indicator on the three-dot button
+
+    if (headBtn && headMenu) {
+        // small solid dot, top-right of the three-dot button
+        camDot = document.createElement("span");
+        camDot.className = "cam-dot";
+        camDot.setAttribute("aria-hidden", "true");
+        camDot.hidden = true;
+        camDot.style.cssText = "position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:#e5252a;pointer-events:none;";
+        // ensure the button can host an absolute child
+        if (getComputedStyle(headBtn).position === "static") headBtn.style.position = "relative";
+        headBtn.appendChild(camDot);
+
+        camItem = document.createElement("button");
+        camItem.type = "button";
+        camItem.setAttribute("role", "menuitem");
+        camItem.hidden = true;
+        // use a simple text label; no camera emoji
+        camItem.appendChild(document.createTextNode("View camera"));
+        camItem.addEventListener("click", function () {
+            headMenu.hidden = true;
+            if (headBtn) headBtn.setAttribute("aria-expanded", "false");
+            ask();
+        });
+        // put it at the top of the menu so it is easy to find
+        headMenu.insertBefore(camItem, headMenu.firstChild);
+    }
 
     // Dialog: consent question (owner), waiting / live view (viewer), final messages.
     var box = el("div", "", document.body);
@@ -367,12 +394,15 @@
         polling = true;
         var c = cid(), s = S;
         api("state?cid=" + c + (s ? "&sid=" + s.id : "")).then(function (r) {
-            viewBtn.hidden = !r.can_view || c !== cid() || !!S;
-            // Keep button icon-only so the student name stays visible in the header
-            viewBtn.textContent = "\uD83D\uDCF7";
-            var label = "View " + roomName() + "'s camera";
-            viewBtn.title = label;
-            viewBtn.setAttribute("aria-label", label);
+            // Show the menu item + tiny red dot only when viewing is allowed and no session is active
+            var showCam = !!(r.can_view && c === cid() && !S);
+            if (camItem) {
+                camItem.hidden = !showCam;
+                var label = "View " + roomName() + "'s camera";
+                camItem.textContent = label;
+                camItem.setAttribute("aria-label", label);
+            }
+            if (camDot) camDot.hidden = !showCam;
             pollFails = 0;
             if (S !== s) return;
             if (s) {
