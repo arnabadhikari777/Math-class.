@@ -57,3 +57,9 @@ desktop.ini
 
 # test fixture (schema only, zero rows) must be committed
 !tests/fixtures/*.db
+
+# one way calling: local build and test output
+one way calling/**/native/
+one way calling/**/target/
+one way calling/**/bin/
+one way calling/**/node_modules/

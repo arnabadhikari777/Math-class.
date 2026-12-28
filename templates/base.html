@@ -155,6 +155,7 @@
     <a class="side-link" href="{{ url_for('hybrid.launch') }}"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Hybrid Question Maker</a>
     <div class="side-title">Communication</div>
     <a class="side-link {{ 'active' if ep in ('teacher_chat_home', 'teacher_chat_room') }}" href="{{ url_for('teacher_chat_home') }}" data-chat-link><i class="fa-solid fa-comments" aria-hidden="true"></i> Messages</a>
+    <a class="side-link {{ 'active' if ep == 'teacher_camera' }}" href="{{ url_for('teacher_camera') }}"><i class="fa-solid fa-video" aria-hidden="true"></i> Camera access</a>
     <a class="side-link {{ 'active' if ep == 'manage_announcements' }}" href="{{ url_for('manage_announcements') }}"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Notices</a>
     <a class="side-link {{ 'active' if ep.startswith('teacher_doubt') }}" href="{{ url_for('teacher_doubts') }}"><i class="fa-solid fa-circle-question" aria-hidden="true"></i> Doubts{% if teacher_unread %} <span class="notif-badge side-badge">{{ teacher_unread }}</span>{% endif %}</a>
     <a class="side-link {{ 'active' if ep == 'teacher_login_activity' }}" href="{{ url_for('teacher_login_activity') }}"><i class="fa-regular fa-clock" aria-hidden="true"></i> Login Activity</a>

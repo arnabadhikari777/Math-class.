@@ -1,0 +1,3 @@
+{ "name": "camera-e2e", "private": true, "type": "module",
+  "description": "End-to-end test: real Go engine + real Flask app + real WebRTC (wrtc) + the real static/js/camera.js running in jsdom",
+  "dependencies": { "@roamhq/wrtc": "^0.10.0", "jsdom": "^31.3.0" } }

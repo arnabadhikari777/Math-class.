@@ -21,7 +21,7 @@ TEACHER_PREFIXES = ("/teacher/", "/api/teacher-chat", "/api/v1/teacher")
 STUDENT_PREFIXES = ("/dashboard", "/chat", "/api/chat/", "/notes", "/doubts", "/profile", "/settings", "/test/", "/api/v1/me",
                     "/api/v1/results", "/api/v1/tests", "/api/v1/notes", "/api/v1/progress", "/api/v1/announcements",
                     "/api/v1/attendance", "/api/v1/ai", "/ai/fullscreen", "/api/notifications", "/api/push/subscribe",
-                    "/api/push/unsubscribe", "/api/push/status", "/api/student/settings", "/student/chat")
+                    "/api/push/unsubscribe", "/api/push/status", "/api/camera/", "/api/student/settings", "/student/chat")
 
 
 class AuthzIdor(AppCase):

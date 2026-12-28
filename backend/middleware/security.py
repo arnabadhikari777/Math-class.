@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """HTTPS redirect, CSRF protection and security headers."""
 
+import os
 import hmac
 import secrets
 
@@ -27,8 +28,11 @@ EMAIL_SENDER_ORIGIN = "https://email-sender-wy5o.onrender.com"
 def _connect_src():
     # The Hybrid Question Bank page (teacher only) calls the Hybrid API straight from the browser, so that ONE origin is allowed.
     # The Chat Status Engine (Vercel) is called straight from the chat page, so that ONE origin is allowed - and only when enabled.
-    return "'self' https://res.cloudinary.com %s%s%s" % (EMAIL_SENDER_ORIGIN, (" " + HYBRID_API_URL) if HYBRID_ENABLED else "",
-                             (" " + CHAT_STATUS_API_URL) if CHAT_STATUS_ENABLED else "")
+    from backend.services.camera_service import engine_url     # one place decides what CAMERA_ENGINE_URL means
+    cam = engine_url()
+    cam = " %s %s" % (cam, cam.replace("http", "ws", 1)) if cam else ""
+    return "'self' https://res.cloudinary.com %s%s%s%s" % (EMAIL_SENDER_ORIGIN, (" " + HYBRID_API_URL) if HYBRID_ENABLED else "",
+                             (" " + CHAT_STATUS_API_URL) if CHAT_STATUS_ENABLED else "", cam)
 
 
 def build_csp(nonce):
@@ -118,8 +122,10 @@ def add_security_headers(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    # Camera and microphone are allowed for this origin on the chat pages only (the one-way live camera feature); every other page, and every frame, gets none.
+    media = "(self)" if request.path == "/chat" or request.path.startswith("/chat/") else "()"
     resp.headers.setdefault("Permissions-Policy",
-                            "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), interest-cohort=()")
+                            "camera=%s, microphone=%s, geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), interest-cohort=()" % (media, media))
     resp.headers.setdefault("X-Permitted-Cross-Domain-Policies", "none")
     if FORCE_HTTPS and request.is_secure:
         resp.headers.setdefault("Strict-Transport-Security", _hsts_value())

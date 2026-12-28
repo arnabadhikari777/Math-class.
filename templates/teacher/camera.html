@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Camera &amp; microphone permissions</h1>
+<p>One-way and live only: the <strong>viewer</strong> can watch and listen to the <strong>camera owner</strong>, and only after the owner presses Allow on their own device. Nothing is recorded. Revoking a permission ends a running session at once.</p>
+{% if not ready %}<p>Set CAMERA_ENGINE_URL and CAMERA_HMAC_SECRET to turn this feature on.</p>{% endif %}
+<form method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% for field, label in [('viewer', 'Viewer (can watch)'), ('owner', 'Camera owner (is watched)')] %}
+  <label>{{ label }}<select name="{{ field }}" required><option value="">Choose a student</option>
+    {% for s in students %}<option value="{{ s.id }}">{{ s.name }} ({{ s.class_name }} {{ s.roll or '' }})</option>{% endfor %}</select></label>
+  {% endfor %}
+  <label>Minutes<input type="number" name="minutes" min="1" max="1440" value="30" required></label>
+  <button class="btn">Grant</button>
+</form>
+<h2>Active permissions</h2>
+{% for g in grants %}
+<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <span>{{ g.viewer }} may view and hear {{ g.owner }} ({{ ((g.expires_at - now) // 60) | int }} min left){% if g.live == 'approved' %} <strong>● live now</strong>{% elif g.live == 'requested' %} (request waiting for the owner){% endif %}</span>
+  <button class="btn btn-outline btn-sm" name="revoke" value="{{ g.id }}">Revoke</button></form>
+{% else %}<p>No active permissions.</p>{% endfor %}
+{% endblock %}

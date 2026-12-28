@@ -239,7 +239,7 @@ def _down_question_bank(conn):
     conn.execute("DROP TABLE IF EXISTS bank_categories")
 
 
-from backend.db import m008_exam_system, m010_support_tables, m011_publish_marking, m012_autosave, m013_sessions, m014_workspace, m015_chat, m016_username, m017_notification_dismissals, m018_doubts, m019_doubts_schema_check, m020_profile_permissions, m021_ai_chat_management, m022_student_settings, m023_chat_features, m024_push_outbox, m025_chat_clear, m026_contact_names, m028_teacher_identity, m029_security_events  # noqa: E402
+from backend.db import m008_exam_system, m010_support_tables, m011_publish_marking, m012_autosave, m013_sessions, m014_workspace, m015_chat, m016_username, m017_notification_dismissals, m018_doubts, m019_doubts_schema_check, m020_profile_permissions, m021_ai_chat_management, m022_student_settings, m023_chat_features, m024_push_outbox, m025_chat_clear, m026_contact_names, m028_teacher_identity, m029_security_events, m030_camera  # noqa: E402
 
 
 def _up_drop_legacy_attempts(conn):
@@ -324,6 +324,8 @@ MIGRATIONS = [
      m028_teacher_identity.up, m028_teacher_identity.down),
     ("029_security_events", "Security event log table for monitoring and attack detection (additive, new table only)",
      m029_security_events.up, m029_security_events.down),
+    ("030_camera_access", "One-way camera permissions and sessions (new tables only)",
+     m030_camera.up, m030_camera.down),
 ]
 
 

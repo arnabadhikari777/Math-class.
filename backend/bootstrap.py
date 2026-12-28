@@ -36,6 +36,7 @@ import backend.routes.web.notifications # noqa: E402,F401
 import backend.routes.web.chat          # noqa: E402,F401
 import backend.routes.web.nicknames     # noqa: E402,F401
 import backend.routes.web.doubts        # noqa: E402,F401
+import backend.routes.web.camera        # noqa: E402,F401
 import backend.routes.web.settings      # noqa: E402,F401
 import backend.routes.web.pwa           # noqa: E402,F401
 

@@ -1,0 +1,30 @@
+# Render Blueprint for the Camera Calling Service (separate Render project; Docker, build context = this folder).
+# Reference copy: Render reads a Blueprint only from the repository root (which already holds the HQM one),
+# so create this service by hand: New > Web Service > Docker > Root Directory "one way calling/calling-server".
+services:
+  - type: web
+    name: mathclass-camera
+    runtime: docker
+    rootDir: "one way calling/calling-server"
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free                 # free instances sleep after ~15 min idle (first connection is slow); "starter" is always on
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - {key: CAMERA_HMAC_SECRET, sync: false}      # NEW secret, identical to CAMERA_HMAC_SECRET in Unpredictable Class
+      - {key: ALLOWED_ORIGINS, sync: false}         # https://YOURNAME.pythonanywhere.com
+      # ---- copy these values from the Chat Web calling service (same names) ----
+      - {key: STUN_URLS, value: "stun:stun.l.google.com:19302"}
+      - {key: TURN_URLS, sync: false}
+      - {key: TURN_SHARED_SECRET, sync: false}
+      - {key: TURN_STATIC_USERNAME, sync: false}
+      - {key: TURN_STATIC_PASSWORD, sync: false}
+      - {key: TURN_CREDENTIAL_TTL_SECONDS, value: "3600"}
+      - {key: TURNIX_API_TOKEN, sync: false}
+      - {key: ACTIVE_TURN_PROVIDER, value: metered}
+      - {key: TURN_CONFIG_PATH, value: /tmp/goppo-turn-config.json}
+      - {key: ADMIN_PASSWORD, sync: false}
+      # ---- camera service settings ----
+      - {key: TURN_REQUIRED, value: "false"}
+      - {key: REQUIRE_NATIVE, value: "true"}
