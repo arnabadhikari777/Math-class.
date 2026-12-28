@@ -32,9 +32,10 @@
     function roomName() { var n = document.getElementById("roomName"); return n ? n.textContent : "this student"; }
     function cid() { var m = location.pathname.match(/^\/chat\/(\d+)/); return m ? m[1] : ""; }
 
-    var viewBtn = el("button", "\uD83D\uDCF7", null, ask);
+    var viewBtn = el("button", "\uD83D\uDCF7", null, ask, "sel-btn");
     viewBtn.hidden = true;
     viewBtn.setAttribute("aria-label", "Ask to watch this student's live camera");
+    viewBtn.title = "View student's camera";
     head.insertBefore(viewBtn, more);
 
     // Dialog: consent question (owner), waiting / live view (viewer), final messages.
@@ -367,7 +368,11 @@
         var c = cid(), s = S;
         api("state?cid=" + c + (s ? "&sid=" + s.id : "")).then(function (r) {
             viewBtn.hidden = !r.can_view || c !== cid() || !!S;
-            viewBtn.textContent = "\uD83D\uDCF7 View " + roomName() + "'s camera";
+            // Keep button icon-only so the student name stays visible in the header
+            viewBtn.textContent = "\uD83D\uDCF7";
+            var label = "View " + roomName() + "'s camera";
+            viewBtn.title = label;
+            viewBtn.setAttribute("aria-label", label);
             pollFails = 0;
             if (S !== s) return;
             if (s) {
