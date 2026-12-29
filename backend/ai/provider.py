@@ -658,6 +658,63 @@ def ask(system, turns, prefer=None):
     raise AIError("ai_unavailable", "The AI is busy or not responding. Please try again in a moment.", 503)
 
 
+# ------------------------------------------------------------------ embeddings (AI memory)
+_EMBED = {
+    "gemini": ("GEMINI_API_KEY", "gemini-embedding-001"),
+    "openai": ("OPENAI_API_KEY", "text-embedding-3-small"),
+}
+
+
+def embedding_config():
+    """(provider, model, dimensions). One fixed model: vectors of different models can never be compared, so there
+    is deliberately NO cross-provider fallback here (only key rotation)."""
+    name = _env("AI_EMBEDDING_PROVIDER", "openai").lower()
+    name = name if name in _EMBED else "openai"
+    try:
+        dim = max(64, min(3072, int(_env("AI_EMBEDDING_DIM", "768"))))
+    except ValueError:
+        dim = 768
+    return name, _env("AI_EMBEDDING_MODEL") or _EMBED[name][1], dim
+
+
+def embed(texts, query=False):
+    """List of vectors for ``texts`` (max 100), using the same keys and cooldowns as chat. Raises AIError."""
+    name, model, dim = embedding_config()
+    keys = _keys_for(_EMBED[name][0])
+    for key in keys:
+        slot = "embed-" + name
+        if _cooling(slot, key):
+            continue
+        try:
+            if name == "gemini":
+                r = requests.post(
+                    "https://generativelanguage.googleapis.com/v1beta/models/%s:batchEmbedContents" % model,
+                    headers={"x-goog-api-key": key}, timeout=_timeout(),
+                    json={"requests": [{"model": "models/" + model, "content": {"parts": [{"text": t}]},
+                                        "taskType": "RETRIEVAL_QUERY" if query else "RETRIEVAL_DOCUMENT",
+                                        "outputDimensionality": dim} for t in texts]})
+            else:
+                r = requests.post("https://api.openai.com/v1/embeddings", timeout=_timeout(),
+                                  headers={"Authorization": "Bearer " + key},
+                                  json={"model": model, "input": list(texts), "dimensions": dim})
+            if r.status_code != 200:
+                if r.status_code in (401, 403):
+                    _start_cooldown(slot, key, "invalid")
+                elif r.status_code == 429:
+                    _start_cooldown(slot, key, "rate")
+                log.warning("embedding request failed: HTTP %s", r.status_code)
+                continue
+            data = r.json()
+            vectors = [e["values"] for e in data["embeddings"]] if name == "gemini" \
+                else [e["embedding"] for e in data["data"]]
+            if len(vectors) == len(texts) and all(len(v) == dim for v in vectors):
+                return vectors
+            log.warning("embedding response had an unexpected shape")
+        except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
+            log.warning("embedding request failed: %s", type(exc).__name__)
+    raise AIError("embedding_unavailable", "Memory search is not available right now.", 503)
+
+
 # ------------------------------------------------------------------ teacher diagnostics
 def _endpoint_host(name):
     r = _resolve(name)

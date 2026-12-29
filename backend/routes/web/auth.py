@@ -17,6 +17,7 @@ from backend.security.passwords import dummy_verify, hash_password, needs_rehash
 from backend.services.activity_service import log_activity
 from backend.services.email_service import _send_email_async
 from backend.services.otp_service import create_and_send_otp, verify_otp_code
+from backend.services import consent
 from backend.services.teacher_auth_service import check_teacher_credentials, credential_fingerprint
 from backend.utils.validators import normalize_mobile, validate_password_strength
 from backend.utils.timeutil import now_ist_iso
@@ -62,6 +63,9 @@ def register():
         confirm_password = request.form.get("confirm_password", "")
         if not name or not class_name_raw or not email or not password:
             flash("Please fill all required fields.", "error")
+            return redirect(url_for("register"))
+        if request.form.get("accept_terms") != "1":
+            flash("Please accept the Terms and Conditions to register.", "error")
             return redirect(url_for("register"))
         from backend.services import teacher_identity
         name_err = teacher_identity.student_name_error(name)
@@ -127,6 +131,7 @@ def register():
                     conn.execute("UPDATE students SET username=? WHERE id=?", (username, student_id))
                 else:
                     assign_username(conn, student_id, name)    # no-op when it already has one
+                consent.record(conn, student_id, "terms", True)    # version + time of acceptance
                 conn.commit()
             except sqlite3.IntegrityError as exc:
                 conn.rollback()

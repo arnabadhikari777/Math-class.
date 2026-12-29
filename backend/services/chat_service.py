@@ -354,7 +354,17 @@ def _serialize_many(conn, rows, me):
                               % marks, ids + [me]):
             prev[p["id"]] = p
     api = "/api/teacher-chat" if me == teacher_row_id(conn) else "/api/chat"
-    return [_serialize(r, me, prev.get(r["reply_to_id"]), api) for r in rows]
+    out = [_serialize(r, me, prev.get(r["reply_to_id"]), api) for r in rows]
+    if out:       # both participants must be able to see which messages an AI wrote
+        marks = ",".join("?" * len(out))
+        try:
+            auto = {a[0] for a in conn.execute("SELECT message_id FROM ai_auto_messages WHERE message_id IN (%s)"
+                                               % marks, [m["id"] for m in out])}
+        except sqlite3.OperationalError:          # migration 031 not applied yet
+            auto = set()
+        for m in out:
+            m["ai"] = m["id"] in auto
+    return out
 
 
 def _peer_state(conn, peer_id, cid):
@@ -473,10 +483,10 @@ def _clean_body(body, required):
     return body
 
 
-def _send(me, cid, client_uuid, body, reply_to_id=None, att=None):
+def _send(me, cid, client_uuid, body, reply_to_id=None, att=None, auto_source=None):
     """Insert one message (text or attachment). Returns (serialized, created). A repeated client_uuid returns the
     first message instead of a duplicate."""
-    if not _UUID_RE.match(client_uuid or ""):
+    if not _UUID_RE.match(client_uuid or "") or (auto_source is None and client_uuid.startswith("air-")):
         raise ChatError("bad_request", "Invalid message id.")
     stamp = now()
     with get_db() as conn:
@@ -503,7 +513,11 @@ def _send(me, cid, client_uuid, body, reply_to_id=None, att=None):
             (cid, me, body, client_uuid, stamp, stamp, a.get("kind", "text"), reply_row["id"] if reply_row else None,
              a.get("url"), a.get("public_id"), a.get("file"), a.get("name"), a.get("size"), a.get("mime")))
         conn.execute("UPDATE chat_conversations SET last_message_at=? WHERE id=?", (stamp, cid))
-        _upsert(conn, me, typing_conv_id=None, typing_at=None, last_seen_at=stamp)
+        if auto_source is None:
+            _upsert(conn, me, typing_conv_id=None, typing_at=None, last_seen_at=stamp)
+        else:       # an automatic reply must not make the student look online; same transaction as the message
+            conn.execute("INSERT INTO ai_auto_messages (message_id, student_id, conversation_id, source_message_id, "
+                         "created_at) VALUES (?,?,?,?,?)", (cur.lastrowid, me, cid, auto_source, stamp))
         row = conn.execute("SELECT * FROM chat_messages WHERE id=?", (cur.lastrowid,)).fetchone()
         unread = conn.execute("SELECT COUNT(*) FROM chat_messages WHERE conversation_id=? AND sender_id=? "
                               "AND status!='seen' AND deleted_for_all=0", (cid, me)).fetchone()[0]
@@ -524,10 +538,12 @@ def _send(me, cid, client_uuid, body, reply_to_id=None, att=None):
     else:
         msg = "Sent you a message." if unread <= 1 else "Sent you %d new messages." % unread
     title = ("%s replied to your message" if replied_to_peer else "New message from %s") % sender_name
+    if auto_source is not None:
+        title = "Automatic AI reply for %s" % sender_name
     suppress = looking and config.CHAT_PUSH_SUPPRESS_WHEN_CHAT_ACTIVE
     # Chat push has ONE active sender. Default: the Python sender (this file's notify_student). Only when the operator sets
     # CHAT_PUSH_SENDER=rust is the phone push left to the Vercel engine - never both, so nobody gets two notifications.
-    rust_push = chat_status_token.rust_sender_active()
+    rust_push = chat_status_token.rust_sender_active() and auto_source is None   # no browser to notify from
     t_push = time.monotonic()
     saved = not to_teacher and notify_student(
         peer_id, title, msg, "/chat/%d" % cid, push=(not suppress) and not rust_push, message_id=out["id"])
@@ -536,7 +552,7 @@ def _send(me, cid, client_uuid, body, reply_to_id=None, att=None):
     log.info("chat_push_trace stage=saved mid=%s cid=%s sender=%s python_push=%s suppressed=%s notify_ms=%d",
              out["id"], cid, "rust" if rust_push else "python", bool((not suppress) and not rust_push), bool(suppress),
              int((time.monotonic() - t_push) * 1000))
-    if chat_status_token.enabled():
+    if chat_status_token.enabled() and auto_source is None:
         engine = {"sent": chat_status_token.event_token(me, "sent", out["id"], cid, me, peer_id)}
         if rust_push and saved and not suppress and _wants_push(peer_id):
             engine["notify"] = chat_status_token.event_token(me, "notify", out["id"], cid, me, peer_id, title=title)
@@ -667,6 +683,12 @@ def edit_message(me, message_id, body):
             raise ChatError("forbidden", "You can only edit your own messages.", 403)
         if row["deleted_for_all"]:
             raise ChatError("gone", "This message was deleted.", 409)
+        try:
+            automatic = conn.execute("SELECT 1 FROM ai_auto_messages WHERE message_id=?", (message_id,)).fetchone()
+        except sqlite3.OperationalError:          # migration 031 not applied yet
+            automatic = None
+        if automatic:
+            raise ChatError("not_editable", "Automatic replies can't be edited. You can delete them.", 400)
         if row["kind"] != "text":
             raise ChatError("not_editable", "Only text messages can be edited.", 400)
         if body != row["body"]:

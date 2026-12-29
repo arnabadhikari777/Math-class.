@@ -11,7 +11,7 @@ from werkzeug.security import generate_password_hash  # noqa: E402
 from appcase import AppCase, CSRF  # noqa: E402
 
 REG = {"name": "Rahul Das", "class_name": "10", "roll": "5", "email": "rahul1@t.local", "mobile": "9876543210",
-       "password": "Str0ng!Passw0rd", "confirm_password": "Str0ng!Passw0rd"}
+       "password": "Str0ng!Passw0rd", "confirm_password": "Str0ng!Passw0rd", "accept_terms": "1"}
 
 
 class UsernameUnit(unittest.TestCase):

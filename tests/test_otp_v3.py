@@ -10,7 +10,7 @@ from unittest import mock  # noqa: E402
 
 from appcase import AppCase, CSRF  # noqa: E402
 
-REG = {"name": "Newbie", "class_name": "10", "roll": "5", "email": "new@t.local", "mobile": "9876543210",
+REG = {"accept_terms": "1", "name": "Newbie", "class_name": "10", "roll": "5", "email": "new@t.local", "mobile": "9876543210",
        "password": "Str0ng!Passw0rd", "confirm_password": "Str0ng!Passw0rd"}
 
 

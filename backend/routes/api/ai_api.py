@@ -256,7 +256,8 @@ def chat():
                 test_ref = t["id"]  # reference only; correctness data still comes from results
         locked = context.active_test(conn, sid)
         system = context.build_system_prompt(conn, student, locked, query=text, conversation_id=cid,
-                                            include_doubts=doubt is None, prefs=prefs)
+                                            include_doubts=doubt is None, prefs=prefs,
+                                             memory=not session.get("impersonating"))
         if doubt is not None:
             system += ds.prompt_block(doubt)
         history = []

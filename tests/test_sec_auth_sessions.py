@@ -195,7 +195,7 @@ class AuthSecurity(AppCase):
 
     # ---------------------------------------------------------- registration / reset
     def test_13_pending_registration_cannot_be_overwritten_by_another_browser(self):
-        data = {"name": "Pending Pat", "class_name": "10", "roll": "5", "email": "pending@t.local", "mobile": "9876543210",
+        data = {"accept_terms": "1", "name": "Pending Pat", "class_name": "10", "roll": "5", "email": "pending@t.local", "mobile": "9876543210",
                 "password": "Victim2026Strong", "confirm_password": "Victim2026Strong", "csrf_token": CSRF}
         a = self.anon()
         a.post("/register", data=data)
