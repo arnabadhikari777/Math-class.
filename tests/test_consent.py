@@ -43,3 +43,12 @@ class Pages(AppCase):
         from tests.appcase import CSRF
         r = self.teacher().post("/teacher/ai-status", data={"csrf_token": CSRF, "run": "1"})
         self.assertEqual(r.status_code, 302)
+
+    def test_check_button_does_not_crash(self):
+        from unittest import mock
+        from tests.appcase import CSRF
+        with mock.patch("requests.get", side_effect=OSError("offline")), \
+             mock.patch("requests.post", side_effect=OSError("offline")):
+            self.app.testing = True
+            r = self.teacher().post("/teacher/ai-status", data={"csrf_token": CSRF})
+        self.assertEqual(r.status_code, 200)

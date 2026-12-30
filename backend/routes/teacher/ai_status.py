@@ -19,7 +19,7 @@ def _qdrant_probe():
     try:
         r = requests.get(url + "/collections", headers={"api-key": os.environ.get("QDRANT_API_KEY", "").strip()},
                          timeout=10)
-    except requests.RequestException as exc:
+    except Exception as exc:
         return "সংযোগ হয়নি (%s) — সম্ভবত PythonAnywhere allowlist/proxy" % type(exc).__name__
     if r.status_code == 200:
         return ""
@@ -41,11 +41,10 @@ def _embed_probe():
         r = requests.post("https://api.openai.com/v1/embeddings", timeout=15,
                           headers={"Authorization": "Bearer " + keys[0]},
                           json={"model": "text-embedding-3-small", "input": ["hi"], "dimensions": 64})
-    except requests.RequestException as exc:
+    except Exception as exc:
         return "OpenAI-তে সংযোগ হয়নি (%s)" % type(exc).__name__, ""
     hint = {200: "", 401: "OpenAI key ভুল", 403: "OpenAI key/দেশ/allowlist আটকাচ্ছে", 429: "OpenAI credit শেষ বা rate limit"}
-    return ("" if r.status_code == 200 else hint.get(r.status_code, "OpenAI HTTP %s" % r.status_code)), \
-        ("" if r.status_code != 200 else "key ঠিক; তবে dimension মিলছে কি না দেখুন") if False else ""
+    return ("" if r.status_code == 200 else hint.get(r.status_code, "OpenAI HTTP %s" % r.status_code)), ""
 
 
 def _live_checks():
@@ -53,7 +52,7 @@ def _live_checks():
     out = [("Qdrant", not q and bool(qdrant_store.health().get("ok")), q or str(qdrant_store.health().get("detail", "")))]
     e, e2 = _embed_probe()
     out.append(("OpenAI Embedding", not (e or e2), e or e2))
-    for name, call in (("Language model", lambda: provider.ask("Reply OK", [{"role": "user", "text": "OK"}]))):
+    for name, call in (("Language model", lambda: provider.ask("Reply OK", [{"role": "user", "text": "OK"}])),):
         try:
             call()
             out.append((name, True, ""))
