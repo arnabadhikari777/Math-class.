@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}AI Status{% endblock %}
+{% block content %}
+<section class="card" lang="bn">
+  <h1>AI Status</h1>
+  <p>AI সুবিধা: <strong>{{ 'ON' if enabled else 'OFF (.env দেখুন)' }}</strong></p>
+  <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-primary">Qdrant ও AI পরীক্ষা করুন</button></form>
+  {% for name, ok, detail in checks %}<p>{{ '✅' if ok else '❌' }} {{ name }} {{ detail }}</p>{% endfor %}
+</section>
+<section class="card" lang="bn">
+  <h2>Student</h2>
+  {% for s in students %}
+  <p><strong>{{ s.name }}</strong><br>
+    Memory: {{ 'প্রস্তুত ✅' if not s.memory else 'বাকি: ' ~ s.memory|join(', ') }}<br>
+    Auto Reply: {{ 'প্রস্তুত ✅' if not (s.memory or s.reply) else 'বাকি: ' ~ (s.memory + s.reply)|join(', ') }}</p>
+  {% if s.guardian %}
+  <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label><input type="checkbox" name="confirm" value="1" style="width:auto"> guardian-এর লিখিত সম্মতি পেয়েছি</label>
+    <button class="btn" name="guardian" value="{{ s.id }}">Guardian সম্মতি রেকর্ড করুন</button></form>
+  {% endif %}{% endfor %}
+</section>
+<section class="card" lang="bn">
+  <h2>শেষ Auto Reply চেষ্টা</h2>
+  {% for j in jobs %}<p>{{ j.created_at[:19] }} UTC · {{ j.name }} · {{ j.status }} {{ j.reason or '' }}</p>
+  {% else %}<p>কোনো চেষ্টা তৈরি হয়নি।</p>{% endfor %}
+</section>
+{% endblock %}

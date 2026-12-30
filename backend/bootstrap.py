@@ -38,6 +38,7 @@ import backend.routes.web.nicknames     # noqa: E402,F401
 import backend.routes.web.doubts        # noqa: E402,F401
 import backend.routes.web.camera        # noqa: E402,F401
 import backend.routes.web.settings      # noqa: E402,F401
+import backend.routes.teacher.ai_status  # noqa: E402,F401
 import backend.services.auto_reply      # noqa: E402,F401  (registers the small after-request worker)
 import backend.routes.web.pwa           # noqa: E402,F401
 import backend.routes.web.consent_pages  # noqa: E402,F401

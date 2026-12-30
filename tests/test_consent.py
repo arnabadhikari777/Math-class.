@@ -33,3 +33,8 @@ class Pages(AppCase):
             flashes = str(s.get("_flashes"))
         self.assertIn("accept the Terms", flashes, "status %s" % r.status_code)
         self.assertEqual(self.q("SELECT * FROM students WHERE email=?", "nt@t.local"), [])
+
+    def test_teacher_ai_status_page(self):
+        client = self.app.test_client()
+        self.assertNotEqual(client.get("/teacher/ai-status").status_code, 200)
+        self.assertEqual(self.teacher().get("/teacher/ai-status").status_code, 200)
