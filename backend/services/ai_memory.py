@@ -28,10 +28,11 @@ def _int(name, default, low=0, high=10 ** 6):
 
 
 def min_score():
+    default = 0.35 if provider.embedding_config()[0] == "openai" else 0.62
     try:
-        return float(os.environ.get("AI_MEMORY_MIN_SCORE", "0.62"))
+        return float(os.environ.get("AI_MEMORY_MIN_SCORE") or default)
     except ValueError:
-        return 0.62
+        return default
 
 
 def globally_enabled():
