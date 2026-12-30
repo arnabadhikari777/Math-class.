@@ -38,3 +38,8 @@ class Pages(AppCase):
         client = self.app.test_client()
         self.assertNotEqual(client.get("/teacher/ai-status").status_code, 200)
         self.assertEqual(self.teacher().get("/teacher/ai-status").status_code, 200)
+
+    def test_teacher_can_run_pending_replies(self):
+        from tests.appcase import CSRF
+        r = self.teacher().post("/teacher/ai-status", data={"csrf_token": CSRF, "run": "1"})
+        self.assertEqual(r.status_code, 302)

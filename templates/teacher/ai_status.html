@@ -22,7 +22,9 @@
 </section>
 <section class="card" lang="bn">
   <h2>শেষ Auto Reply চেষ্টা</h2>
-  {% for j in jobs %}<p>{{ j.created_at[:19] }} UTC · {{ j.name }} · {{ j.status }} {{ j.reason or '' }}</p>
+  <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-primary" name="run" value="1">অপেক্ষমাণ reply এখনই চালান</button></form>
+  {% for j in jobs %}<p>{{ j.created_at[:19] }} UTC · {{ j.sender or "?" }} → {{ j.name }} · {{ j.status }} {{ j.reason or '' }}</p>
   {% else %}<p>কোনো চেষ্টা তৈরি হয়নি।</p>{% endfor %}
 </section>
 {% endblock %}

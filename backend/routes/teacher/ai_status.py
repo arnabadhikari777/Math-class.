@@ -49,14 +49,19 @@ def teacher_ai_status():
                              "VALUES (?,'guardian',1,?,datetime('now'))", consent_row)
                 conn.commit()
             return redirect(url_for("teacher_ai_status"))
+        if request.method == "POST" and request.form.get("run"):
+            done = auto_reply.process_due(limit=3)
+            flash("ফলাফল: " + (", ".join(done) if done else "এই মুহূর্তে পাঠানোর মতো কিছু নেই (৬০ সেকেন্ড অপেক্ষা করুন)"), "success")
+            return redirect(url_for("teacher_ai_status"))
         students = []
         for s in conn.execute("SELECT id,name,is_verified,is_blocked FROM students "
                               "WHERE COALESCE(is_archived,0)=0 ORDER BY name").fetchall():
             memory, reply = _missing(conn, s["id"], s)
             students.append({"id": s["id"], "name": s["name"], "memory": memory, "reply": reply,
                              "guardian": "Guardian সম্মতি" in memory})
-        jobs = conn.execute("SELECT j.status, j.reason, j.created_at, s.name FROM ai_reply_jobs j "
-                            "JOIN students s ON s.id=j.student_id ORDER BY j.created_at DESC LIMIT 10").fetchall()
+        jobs = conn.execute("SELECT j.status, j.reason, j.created_at, s.name, p.name AS sender FROM ai_reply_jobs j "
+                            "JOIN students s ON s.id=j.student_id "
+                            "LEFT JOIN chat_messages m ON m.id=j.message_id LEFT JOIN students p ON p.id=m.sender_id ORDER BY j.created_at DESC LIMIT 10").fetchall()
     if request.method == "POST":
         checks = _live_checks()
     return render_template("teacher/ai_status.html", students=students, jobs=jobs, checks=checks,
