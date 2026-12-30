@@ -329,7 +329,7 @@ class AutoReply(MemoryCase):
         self.ready()
         self.replies = ["A normal looking draft.", "UNSAFE"]
         with mock.patch.dict(_os.environ, {"AI_AUTO_REPLY_VERIFY": "1"}):
-            self.assertEqual(self.auto.process_due(), ["no_safe_reply"])
+            self.assertEqual(self.auto.process_due(), ["verifier_said_unsafe"])
 
     def test_no_help_during_exam(self):
         self.ready()

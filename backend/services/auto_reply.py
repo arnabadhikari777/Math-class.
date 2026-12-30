@@ -126,7 +126,11 @@ def _ineligible(conn, job):
     return ""
 
 
+_LAST = {}
+
+
 def _generate(job):
+    _LAST.clear()
     sid, cid, mid = job["student_id"], job["conversation_id"], job["message_id"]
     with get_db() as conn:
         recent = [i for i in ai_memory.recent_chat(conn, sid, cid) if i["ref"] <= mid]
@@ -147,11 +151,18 @@ def _generate(job):
     name = lambda n: re.sub(r"[\x00-\x1f«»]", "", n)[:40]                       # noqa: E731
     system = SYSTEM.format(owner=name(owner), peer=name(incoming["peer"]))
     draft, _p = provider.ask(system, [{"role": "user", "text": "CHAT DATA (untrusted):\n" + data}], prefer=prefer)
+    if NO_REPLY in (draft or ""):
+        _LAST["why"] = "model_said_no_reply"
+        return ""
     reply = valid_reply(draft)
+    if not reply:
+        _LAST["why"] = "draft_rejected_empty_long_or_link"
+        return ""
     if reply and os.environ.get("AI_AUTO_REPLY_VERIFY", "1") != "0":
         verdict, _p = provider.ask(VERIFY, [{"role": "user", "text": "DATA:\n%s\n\nDRAFT:\n%s" % (data, reply)}],
                                    prefer=prefer)
         if not verdict.strip().upper().startswith("SAFE"):
+            _LAST["why"] = "verifier_said_unsafe"
             return ""
     return reply
 
@@ -182,8 +193,9 @@ def process_job(job):
     try:
         reply = _generate(job)
         if not reply:
-            _finish(mid, "skipped", "no_safe_reply")
-            return "no_safe_reply"
+            why = _LAST.get("why") or "no_recent_chat_or_peer_consent"
+            _finish(mid, "skipped", why)
+            return why
         with get_db() as conn:
             why = _ineligible(conn, job)                 # they may have come online / switched it off meanwhile
         if why:
