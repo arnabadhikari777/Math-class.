@@ -28,7 +28,7 @@
 4. `.env`-এ:
    ```
    CAMERA_ENGINE_URL=https://আপনার-সার্ভিস.onrender.com
-   CAMERA_HMAC_SECRET=ধাপ-১-এর-মান
+   CAMERA_HMAC_SECRET=<ধাপ-১-এর-মান>
    ```
 5. Web tab > **Reload**।
 
