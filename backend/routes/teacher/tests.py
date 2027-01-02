@@ -39,6 +39,14 @@ def _workspace(test_id, anchor=""):
     return url_for("studio.test_questions", test_id=test_id) + (("#" + anchor) if anchor else "")
 
 
+def _after_action(test_id):
+    """Buttons in the Test Control bar send from=workspace and stay on that test; everything else goes to All Tests.
+    The target is built here from the test id, never taken from the request."""
+    if request.form.get("from") == "workspace":
+        return redirect(_workspace(test_id))
+    return redirect(url_for("manage_tests"))
+
+
 @app.route("/teacher/tests/<int:test_id>/settings", methods=["GET", "POST"])
 @teacher_login_required
 def test_settings(test_id):
@@ -166,7 +174,7 @@ def toggle_test(test_id):
         else:
             conn.execute("UPDATE tests SET is_active=? WHERE id=?", (0 if test["is_active"] == 1 else 1, test_id))
             conn.commit()
-    return redirect(url_for("manage_tests"))
+    return _after_action(test_id)
 
 
 @app.route("/teacher/tests/<int:test_id>/review")
@@ -199,13 +207,13 @@ def publish_test(test_id):
         return redirect(_workspace(test_id, "review"))
     if state == "already":
         flash("This test is already published.", "success")
-        return redirect(url_for("manage_tests"))
+        return _after_action(test_id)
     if notify:
         _notify_students(test)
     log_activity("teacher", "publish_test", f"id={test_id} notified={notify}")
     flash("Test published. Students have been notified." if notify else
           "Test published again. Students were not notified a second time.", "success")
-    return redirect(url_for("manage_tests"))
+    return _after_action(test_id)
 
 
 @app.route("/teacher/tests/<int:test_id>/unpublish", methods=["POST"])
@@ -219,7 +227,7 @@ def unpublish_test(test_id):
     log_activity("teacher", "unpublish_test", f"id={test_id}")
     flash("Test moved back to draft. Students can no longer see it; no one was notified." if changed else
           "This test is already a draft.", "success")
-    return redirect(_workspace(test_id, "review"))
+    return redirect(_workspace(test_id, "" if request.form.get("from") == "workspace" else "review"))
 
 
 @app.route("/teacher/tests/<int:test_id>/notify", methods=["POST"])
@@ -232,13 +240,13 @@ def renotify_test(test_id):
             abort(404)
         if test["status"] != "published" or not test["is_active"]:
             flash("Only a published, active test can be announced.", "error")
-            return redirect(url_for("manage_tests"))
+            return _after_action(test_id)
         publish_service.force_notification_stamp(conn, test_id)
         conn.commit()
     _notify_students(test)
     log_activity("teacher", "renotify_test", f"id={test_id}")
     flash("Students have been notified again.", "success")
-    return redirect(url_for("manage_tests"))
+    return _after_action(test_id)
 
 
 def _notify_students(test):
@@ -298,7 +306,7 @@ def restore_test(test_id):
         conn.commit()
     log_activity("teacher", "restore_test", f"id={test_id}")
     flash("Test restored (it is still inactive until you activate it).", "success")
-    return redirect(url_for("manage_tests"))
+    return _after_action(test_id)
 
 
 @app.route("/teacher/tests/<int:test_id>/delete", methods=["GET", "POST"])

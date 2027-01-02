@@ -81,6 +81,9 @@ def up(conn):
 
 
 def down(conn):
+    # 032's triggers write into ai_memory_dirty. Left behind after that table is dropped, every student update would fail.
+    from backend.db import m032_consent
+    m032_consent.down(conn)
     for name, _e, _w, _b in TRIGGERS:
         conn.execute("DROP TRIGGER IF EXISTS %s" % name)
     for t in ("ai_memory_dirty", "ai_memory_index", "ai_reply_jobs", "ai_auto_messages", "ai_guardian_consent"):

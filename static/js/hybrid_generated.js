@@ -134,6 +134,17 @@
     $("hqg-count").textContent = n + " selected";
     $("hqg-actions").hidden = state.items.length === 0;
   }
+  /* Tick / untick the cards that are already on screen. Rebuilding the list here would collapse the page for a moment and
+     throw the teacher back to the top, and would also reopen closed categories. */
+  function syncSelection() {
+    Array.prototype.forEach.call($("hqg-list").querySelectorAll(".hqb-card"), function (c) {
+      var cb = c.querySelector('input[type="checkbox"]');
+      if (cb.disabled) return;
+      cb.checked = !!state.selected[c.getAttribute("data-id")];
+      c.classList.toggle("sel", cb.checked);
+    });
+    count();
+  }
   function card(q) {
     var ok = importable(q), done = !!state.added[q.id];
     var cb = el("input", { type: "checkbox", "aria-label": "Select question" });
@@ -156,7 +167,7 @@
       var box = el("details", { class: "hqg-cat", open: "open" }, [el("summary", { class: "hqg-cat-title", text: cat.name + " (" + cat.count + ")" })]);
       cat.subs.forEach(function (sub) {
         var all = el("button", { class: "btn btn-sm btn-outline", type: "button", text: "Select all usable" });
-        all.addEventListener("click", function () { sub.items.forEach(function (q) { if (importable(q) && !state.added[q.id]) state.selected[q.id] = true; }); render(); });
+        all.addEventListener("click", function () { sub.items.forEach(function (q) { if (importable(q) && !state.added[q.id]) state.selected[q.id] = true; }); syncSelection(); });
         box.appendChild(el("div", { class: "hqg-sub" }, [el("div", { class: "hqg-sub-head" }, [el("strong", { text: sub.name + " (" + sub.items.length + ")" }), all])]));
         sub.items.forEach(function (q) { box.lastChild.appendChild(card(q)); });
       });
@@ -191,6 +202,6 @@
   var timer; $("hqg-q").addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(function () { load(false); }, 350); });
   $("hqg-more").addEventListener("click", function () { load(true); });
   $("hqg-add").addEventListener("click", addSelected);
-  $("hqg-clear").addEventListener("click", function () { state.selected = {}; render(); });
+  $("hqg-clear").addEventListener("click", function () { state.selected = {}; syncSelection(); });
   loadCategories().then(loadSets).then(function () { return load(false); }).catch(function (e) { say(e.message, "bad"); });
 })();

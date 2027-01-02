@@ -1,0 +1,43 @@
+{# Test Control of ONE test (Test Workspace). Needs: test, issues. Every button uses the existing route of that action;
+   only the actions that are valid for the current status are shown. "from=workspace" keeps the teacher on this test. #}
+{% set _pub = test.status == 'published' %}
+{% set _hidden = '<input type="hidden" name="csrf_token" value="%s"><input type="hidden" name="from" value="workspace">'|safe|format(csrf_token()) %}
+<section class="card" id="testControl" aria-label="Test control">
+  <h3 style="margin:0 0 .6rem">Test Control</h3>
+  {% if test.is_archived %}
+  <p class="helper-text">This test is deleted (students cannot see it). Restore it to manage it again.</p>
+  <div class="tq-actions">
+    <form method="POST" action="{{ url_for('restore_test', test_id=test.id) }}" class="tq-wide">{{ _hidden }}
+      <button type="submit" class="btn btn-sm btn-primary"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Restore</button></form>
+    <a class="btn btn-sm btn-outline" href="{{ url_for('test_results_view', test_id=test.id) }}"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> View Results</a>
+    <a class="btn btn-sm btn-outline" href="{{ url_for('delete_test', test_id=test.id) }}"><i class="fa-solid fa-trash" aria-hidden="true"></i> Delete forever</a>
+  </div>
+  {% else %}
+  <div class="tq-actions">
+    {% if not _pub %}
+    <form method="POST" action="{{ url_for('publish_test', test_id=test.id) }}" class="tq-wide" data-confirm="Publish this test? Students of class {{ test.class_name }} will be able to see it." data-confirm-ok="Publish" data-danger="0">{{ _hidden }}
+      <button type="submit" class="btn btn-sm btn-primary" {% if issues %}disabled title="Open Review to see what is missing"{% endif %}><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Publish</button></form>
+    {% else %}
+    <form method="POST" action="{{ url_for('unpublish_test', test_id=test.id) }}" data-confirm="Unpublish? Students will no longer see this test. Nobody is notified." data-confirm-ok="Unpublish">{{ _hidden }}
+      <button type="submit" class="btn btn-sm btn-outline"><i class="fa-solid fa-eye-slash" aria-hidden="true"></i> Unpublish</button></form>
+    <form method="POST" action="{{ url_for('toggle_test', test_id=test.id) }}">{{ _hidden }}
+      <button type="submit" class="btn btn-sm btn-outline"><i class="fa-solid {{ 'fa-pause' if test.is_active else 'fa-play' }}" aria-hidden="true"></i> {{ 'Pause' if test.is_active else 'Resume' }}</button></form>
+    {% if test.is_active %}
+    <form method="POST" action="{{ url_for('renotify_test', test_id=test.id) }}" data-confirm="Send the new-test notification to class {{ test.class_name }} again?" data-confirm-ok="Notify again" data-danger="0">{{ _hidden }}
+      <button type="submit" class="btn btn-sm btn-outline"><i class="fa-solid fa-bell" aria-hidden="true"></i> Notify Again</button></form>
+    {% endif %}
+    {% endif %}
+    <a class="btn btn-sm btn-outline" href="#questionList"><i class="fa-solid fa-list-check" aria-hidden="true"></i> Manage Questions</a>
+    <a class="btn btn-sm btn-outline" href="#review"><i class="fa-solid fa-clipboard-check" aria-hidden="true"></i> Review Questions</a>
+    {% if not _pub %}
+    <a class="btn btn-sm btn-outline" href="#settings"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Test Settings</a>
+    {% else %}
+    <button type="button" class="btn btn-sm btn-outline" disabled aria-describedby="tcLocked"><i class="fa-solid fa-lock" aria-hidden="true"></i> Test Settings</button>
+    {% endif %}
+    <a class="btn btn-sm btn-outline" href="{{ url_for('test_results_view', test_id=test.id) }}"><i class="fa-solid fa-chart-column" aria-hidden="true"></i> View Results</a>
+    <form method="POST" action="{{ url_for('archive_test', test_id=test.id) }}" data-confirm="Delete this test? Students will no longer see it. Questions, results and answers are kept, and you can restore it." data-confirm-ok="Delete Test">{{ _hidden }}
+      <button type="submit" class="btn btn-sm btn-outline"><i class="fa-solid fa-trash" aria-hidden="true"></i> Delete Test</button></form>
+  </div>
+  {% if _pub %}<p class="helper-text" id="tcLocked" style="margin:.5rem 0 0">Settings are locked while published. Unpublish to change them.</p>{% endif %}
+  {% endif %}
+</section>

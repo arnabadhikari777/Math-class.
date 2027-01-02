@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Test Workspace · {{ test.title }}{% endblock %}
 {% block content %}
-{% set ws_count = questions|length %}{% set ws_marks = total_marks %}{% set step = 2 %}{% set hide_review_btn = false %}
+{% set ws_count = questions|length %}{% set ws_marks = total_marks %}{% set step = 2 %}{% set hide_review_btn = true %}
 {% include "partials/_workspace_head.html" %}
+{% include "teacher/partials/test_control_bar.html" %}
 
 {% if problem %}
 <div class="tq-note bad"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><div class="tq-note-body"><strong>{{ problem }}</strong> Until image upload works, only previously uploaded images can be selected.</div></div>

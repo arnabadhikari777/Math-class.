@@ -346,3 +346,7 @@ body.tq-sheet-open { overflow: hidden; }
 /* "Messages" unread badge in Quick actions and the drawer */
 .td-group .quick-actions a[data-chat-link] .chat-nav-badge { top: 6px; right: 6px; }
 .side-link[data-chat-link] .chat-nav-badge { position: static; margin-left: auto; }
+
+/* Test Control bar: forms sit in the .tq-actions grid like plain buttons */
+.tq-actions form { margin: 0; }
+.tq-actions form .btn { height: 100%; }
