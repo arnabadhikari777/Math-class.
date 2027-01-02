@@ -145,8 +145,8 @@
 
   <dialog id="hqb-info" class="hqb-dialog"><h2 id="info-title"></h2><div id="info-body"></div><div class="hqb-btns"><button class="btn btn-outline" id="info-close" type="button">Close</button></div></dialog>
 </div>
-{% if lazy_scripts %}<template id="hybridScripts" data-gen="{{ url_for('static', filename='js/hybrid_generated.js') }}" data-bank="{{ url_for('static', filename='js/hybrid_bank.js') }}"></template>
-{% else %}<script src="{{ url_for('static', filename='js/hybrid_generated.js') }}" defer></script>
+{% if lazy_scripts %}<template id="hybridScripts" data-gen="{{ url_for('static', filename='js/hybrid_generated.js', v=2) }}" data-bank="{{ url_for('static', filename='js/hybrid_bank.js') }}"></template>
+{% else %}<script src="{{ url_for('static', filename='js/hybrid_generated.js', v=2) }}" defer></script>
 <script src="{{ url_for('static', filename='js/hybrid_bank.js') }}" defer></script>{% endif %}
 <script nonce="{{ csp_nonce() }}">
 (function () {

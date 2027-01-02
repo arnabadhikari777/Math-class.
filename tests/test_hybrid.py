@@ -285,14 +285,14 @@ class HybridTests(unittest.TestCase):
         for needle in ('id="hqg-q"', 'id="hqg-class"', 'id="hqg-subject"', 'id="hqg-chapter"', 'id="hqg-add"', 'id="hybridScripts"',
                        '<select id="hqg-test" aria-label="Test" hidden><option value="%d" selected>' % self.draft):
             self.assertIn(needle, html, needle)
-        self.assertNotIn('<script src="/static/js/hybrid_generated.js"', html)          # lazy: only loaded when the section is opened
+        self.assertNotIn('<script src="/static/js/hybrid_generated.js', html)           # lazy: only loaded when the section is opened
         self.assertIn('data-import-url="/teacher/hybrid/import/0"', html)
         # the draft test selector of the standalone bank page is not offered inside the workspace
         self.assertNotIn("Choose a draft test", html)
         # the standalone bank page keeps working and still lets the teacher pick the draft
         bank = t.get("/teacher/hybrid/bank").get_data(as_text=True)
         self.assertIn("Choose a draft test", bank)
-        self.assertIn('<script src="/static/js/hybrid_generated.js"', bank)
+        self.assertIn('<script src="/static/js/hybrid_generated.js?v=2"', bank)
 
     def test_91_published_workspace_has_no_import_sections_and_import_is_refused(self):
         t = self.teacher()
