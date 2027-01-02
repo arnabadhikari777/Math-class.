@@ -12,7 +12,7 @@ from backend.db.connection import get_db
 from backend.middleware.auth import revoke_current_session, student_login_required
 from backend.middleware.rate_limit import rate_limit
 from backend.services import chat_service as chat
-from backend.services import ai_memory, profile_service, qdrant_store, settings_service
+from backend.services import profile_service, settings_service
 from backend.utils.api_response import fail, ok, student_api
 from backend.utils.validators import validate_password_strength
 
@@ -39,8 +39,7 @@ def student_settings():
                                     "AND image_url<>''", (sid,)).fetchone()[0]
     return render_template("student/settings.html", student=student, prefs=prefs, can_edit_profile=can_edit,
                            chat_public=chat.get_privacy(sid), readonly=_readonly(),
-                           ai_choices=provider.student_choices(), doubt_images=doubt_images,
-                           chats_stored=ai_memory.index_all() and ai_memory.globally_enabled() and qdrant_store.enabled())
+                           ai_choices=provider.student_choices(), doubt_images=doubt_images)
 
 
 @app.route("/settings/save/<section>", methods=["POST"])
@@ -63,18 +62,10 @@ def student_settings_save(section):
         return _go(section)
     try:
         with get_db() as conn:
-            saved = settings_service.update(conn, session["student_id"], changes)
-            if section == "autoreply":
-                profile_service.audit(conn, "student", session.get("student_name") or "", "ai_memory_consent",
-                                      session["student_id"], "memory=%s auto_reply=%s" % (
-                                          saved["ai_chat_memory"], saved["chat_ai_auto_reply"]),
-                                      (request.remote_addr or "")[:64])
+            settings_service.update(conn, session["student_id"], changes)
             conn.commit()
     except settings_service.SettingsError as e:
         flash(str(e), "error")
-        return _go(section)
-    if section == "autoreply" and changes.get("chat_ai_auto_reply") and not changes.get("ai_chat_memory"):
-        flash("AI Auto Reply stays OFF: it needs permission to use your chats (first switch).", "error")
         return _go(section)
     flash("Settings saved.", "success")
     return _go(section)

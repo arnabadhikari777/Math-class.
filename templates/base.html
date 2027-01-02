@@ -154,7 +154,6 @@
     <a class="side-link {{ 'active' if ep == 'hybrid.bank' }}" href="{{ url_for('hybrid.bank') }}"><i class="fa-solid fa-database" aria-hidden="true"></i> Hybrid Question Bank</a>
     <a class="side-link" href="{{ url_for('hybrid.launch') }}"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Hybrid Question Maker</a>
     <div class="side-title">Communication</div>
-    <a class="side-link {{ 'active' if ep == 'teacher_ai_status' }}" href="{{ url_for('teacher_ai_status') }}"><i class="fa-solid fa-robot" aria-hidden="true"></i> AI Status</a>
     <a class="side-link {{ 'active' if ep in ('teacher_chat_home', 'teacher_chat_room') }}" href="{{ url_for('teacher_chat_home') }}" data-chat-link><i class="fa-solid fa-comments" aria-hidden="true"></i> Messages</a>
     <a class="side-link {{ 'active' if ep == 'teacher_camera' }}" href="{{ url_for('teacher_camera') }}"><i class="fa-solid fa-video" aria-hidden="true"></i> Camera access</a>
     <a class="side-link {{ 'active' if ep == 'manage_announcements' }}" href="{{ url_for('manage_announcements') }}"><i class="fa-solid fa-bullhorn" aria-hidden="true"></i> Notices</a>

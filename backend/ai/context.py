@@ -439,7 +439,7 @@ ENGLISH_RULE = ("LANGUAGE (the student's setting): the student chose English. Re
 
 
 def build_system_prompt(conn, student, locked_test, query="", conversation_id=None, budget=None, include_doubts=True,
-                        prefs=None, memory=True):
+                        prefs=None):
     prefs = prefs or {}
     name = _clean_name(student["name"])
     parts = [BASE_RULES, MATH_RULES]
@@ -460,11 +460,6 @@ def build_system_prompt(conn, student, locked_test, query="", conversation_id=No
                  + learning_summary(conn, student["id"], query=query, budget=budget, student=student,
                                     conversation_id=conversation_id, include_doubts=include_doubts,
                                     include_chats=prefs.get("ai_remember_chats", True)))
-    if memory and not locked_test and include_doubts:
-        from backend.services import ai_memory          # imported late: ai_memory builds on the chat services
-        section = ai_memory.assistant_section(student["id"], query)
-        if section:
-            parts.append(section)
     return "\n\n".join(parts)
 
 

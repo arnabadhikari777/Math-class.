@@ -14,7 +14,7 @@ from werkzeug.security import generate_password_hash  # noqa: E402
 from appcase import AppCase, CSRF  # noqa: E402
 
 NOW = datetime.now().isoformat()
-PUBLIC = {"/", "/login", "/register", "/terms", "/privacy", "/verify-otp", "/resend-otp", "/forgot-password", "/forgot-password/resend",
+PUBLIC = {"/", "/login", "/register", "/verify-otp", "/resend-otp", "/forgot-password", "/forgot-password/resend",
           "/reset-password", "/contact", "/download", "/logout", "/manifest.json", "/sw.js", "/api/v1/csrf",
           "/api/v1/health", "/api/v1/session", "/api/push/public-key", "/api/chat/push-ack", "/teacher/login", "/teacher/logout"}
 TEACHER_PREFIXES = ("/teacher/", "/api/teacher-chat", "/api/v1/teacher")

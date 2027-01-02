@@ -189,7 +189,7 @@ class Upgrade(AppCase):
         with cl.session_transaction() as s:
             s["_csrf_token"] = CSRF
         with mock.patch("backend.routes.web.auth.create_and_send_otp", return_value=(True, "sent", None)):
-            r = cl.post("/register", data={"accept_terms": "1", "csrf_token": CSRF, "name": name, "class_name": "TEN", "email": email,
+            r = cl.post("/register", data={"csrf_token": CSRF, "name": name, "class_name": "TEN", "email": email,
                                           "mobile": "9876543210", "password": "Passw0rd99",
                                           "confirm_password": "Passw0rd99", "username": username})
         row = self.q("SELECT username FROM students WHERE email=?", email)

@@ -26,14 +26,11 @@ SCHEMA = {
     "data_saver": (BOOL, None),
     "chat_show_last_seen": (BOOL, None),
     "chat_show_photo": (BOOL, None),
-    "ai_chat_memory": (BOOL, None),
-    "chat_ai_auto_reply": (BOOL, None),
 }
 DEFAULTS = {
     "theme": "system", "font_size": "normal", "ai_language": "bn", "ai_style": "normal", "ai_default_choice": "",
     "ai_remember_chats": True, "notif_chat": True, "notif_doubt": True, "notif_push": True, "data_saver": False,
     "chat_show_last_seen": True, "chat_show_photo": True,
-    "ai_chat_memory": False, "chat_ai_auto_reply": False,
 }
 # which keys each settings-page form owns (a checkbox that is not ticked simply is not sent, so the section
 # decides which keys it is allowed to set to False)
@@ -44,7 +41,6 @@ SECTIONS = {
     "appearance": ("theme", "font_size"),
     "storage": ("data_saver",),
     "privacy": ("chat_show_last_seen", "chat_show_photo"),
-    "autoreply": ("ai_chat_memory", "chat_ai_auto_reply"),
 }
 _ID = re.compile(r"^[A-Za-z0-9_-]*$")
 
@@ -101,8 +97,6 @@ def update(conn, sid, changes):
     changes = clean(changes)
     current = get(conn, sid)
     current.update(changes)
-    if not current["ai_chat_memory"]:        # withdrawing consent also switches automatic replies off
-        current["chat_ai_auto_reply"] = False
     conn.execute(
         "INSERT INTO student_settings (student_id, data, updated_at) VALUES (?,?,?) "
         "ON CONFLICT(student_id) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at",

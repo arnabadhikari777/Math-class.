@@ -1073,7 +1073,6 @@
             b.appendChild(body);
         }
         var meta = el("div", "meta");
-        if (m.ai && !m.deleted) meta.appendChild(el("span", "edited", "AI-generated"));
         if (m.edited && !m.deleted) meta.appendChild(el("span", "edited", "edited"));
         meta.appendChild(el("span", null, clock(m.created_at)));
         if (m.pending) {

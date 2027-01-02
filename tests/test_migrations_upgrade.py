@@ -18,8 +18,7 @@ os.environ.setdefault("FORCE_HTTPS", "0")
 from backend.db import migrations  # noqa: E402
 import legacy  # noqa: E402
 
-NEW_IDS = ("020_profile_permissions", "021_ai_chat_management", "022_student_settings", "023_chat_features",
-           "031_ai_memory", "032_consent")
+NEW_IDS = ("020_profile_permissions", "021_ai_chat_management", "022_student_settings", "023_chat_features")
 
 
 class UpgradeKeepsData(unittest.TestCase):
@@ -133,8 +132,7 @@ class UpgradeKeepsData(unittest.TestCase):
                 continue
             self.assertEqual(c.execute("SELECT %s FROM %s ORDER BY rowid" % (",".join('"%s"' % x for x in cols), table)).fetchall(), rows, table)
         c.close()
-        self.assertEqual([r[0] for r in migrations.run_pending(self.db, backup=False)],
-                         ["022_student_settings", "031_ai_memory", "032_consent"])   # both retried; 031 waits for 022
+        self.assertEqual([r[0] for r in migrations.run_pending(self.db, backup=False)], ["022_student_settings"])   # and it can be retried
 
     def test_06_rollback_of_new_migrations_is_non_destructive(self):
         self.upgrade()

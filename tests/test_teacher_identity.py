@@ -28,7 +28,7 @@ class TeacherIdentity(AppCase):
         return r.get_json()["data"]["message"]
 
     def save(self, cl=None, picture=None, csrf=True, **form):
-        data = dict({"accept_terms": "1", "name": "Owner of the App", "font": "classic"}, **form)
+        data = dict({"name": "Owner of the App", "font": "classic"}, **form)
         if csrf:
             data["csrf_token"] = CSRF
         if picture:
@@ -110,7 +110,7 @@ class TeacherIdentity(AppCase):
         anon = self.app.test_client()
         with anon.session_transaction() as sess:
             sess["_csrf_token"] = CSRF
-        anon.post("/register", data={"accept_terms": "1", "csrf_token": CSRF, "accept_terms": "1", "name": "Owner of the App", "class_name": "TEN",
+        anon.post("/register", data={"csrf_token": CSRF, "name": "Owner of the App", "class_name": "TEN",
                                      "email": "fake@t.local", "mobile": "9999999999", "password": "Passw0rd1",
                                      "confirm_password": "Passw0rd1", "verified": "1"})
         self.assertEqual(len(self.q("SELECT id FROM students WHERE email='fake@t.local'")), 0)

@@ -25,7 +25,7 @@
 
 <nav class="set-nav" aria-label="Settings sections">
   <a href="#account">Account</a><a href="#privacy">Privacy</a><a href="#chat">Chat</a><a href="#notifications">Notifications</a>
-  <a href="#ai">AI</a><a href="#autoreply">Auto Reply</a><a href="#language">Language</a><a href="#appearance">Appearance</a><a href="#security">Security</a>
+  <a href="#ai">AI</a><a href="#language">Language</a><a href="#appearance">Appearance</a><a href="#security">Security</a>
   <a href="#editing">Profile editing</a><a href="#storage">Storage</a>
 </nav>
 
@@ -70,19 +70,6 @@
       <span><strong><i class="fa-solid fa-lock" aria-hidden="true"></i> Private</strong>
         <small>Other students must send you a request first. Chats you already have stay open.</small></span>
     </label>
-    <button class="btn btn-primary" type="submit" {{ 'disabled' if readonly }}>Save</button>
-  </form>
-</section>
-
-<section class="card set-card" id="autoreply">
-  <h2><i class="fa-solid fa-reply" aria-hidden="true"></i> AI memory &amp; Auto Reply</h2>
-  <form method="post" action="{{ url_for('student_settings_save', section='autoreply') }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    {{ toggle('ai_chat_memory', 'Let my AI remember my chats', 'Your AI assistant may search your chats with classmates (including what they wrote to you), your tests and doubts.', prefs.ai_chat_memory) }}
-    {{ toggle('chat_ai_auto_reply', 'AI Auto Reply', 'Allow your AI assistant to automatically respond to eligible incoming chat messages when you are offline.', prefs.chat_ai_auto_reply) }}
-    <p><strong>Auto Reply is now
-      <span class="set-badge {{ 'on' if prefs.chat_ai_auto_reply else 'off' }}">{{ 'ON' if prefs.chat_ai_auto_reply else 'OFF' }}</span></strong></p>
-    <p class="text-muted">Privacy: to do this, parts of your chats are sent to the AI service and stored as search data in a vector database. Replies are clearly marked as automatic AI replies and use only the chat with that classmate. AI can be wrong. {% if chats_stored %}Your school stores all chat messages as search data even when these switches are off; switching off stops the AI from using them.{% else %}You can switch this off at any time; your stored search data is then removed.{% endif %} Ask your parent or guardian before switching it on.</p>
     <button class="btn btn-primary" type="submit" {{ 'disabled' if readonly }}>Save</button>
   </form>
 </section>
@@ -134,7 +121,7 @@
     </label>
     {% endif %}
     {{ toggle('ai_remember_chats', 'Let the AI use my earlier chats', 'The AI can look back at your previous AI chats to continue where you stopped.', prefs.ai_remember_chats) }}
-    <p class="text-muted">The AI always uses your own test results, mistakes and doubts to help you. It never sees passwords. It reads messages classmates sent you only if you allow it under AI memory &amp; Auto Reply.</p>
+    <p class="text-muted">The AI always uses your own test results, mistakes and doubts to help you. It never sees other students' data or any password.</p>
     <button class="btn btn-primary" type="submit" {{ 'disabled' if readonly }}>Save</button>
   </form>
 </section>
@@ -206,19 +193,6 @@
   <form method="post" action="{{ url_for('student_settings_save', section='storage') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {{ toggle('data_saver', 'Data saver', 'Loads smaller versions of pictures to use less mobile data.', prefs.data_saver) }}
-    <button class="btn btn-primary" type="submit" {{ 'disabled' if readonly }}>Save</button>
-  </form>
-</section>
-
-{% set c = consent_state() %}
-<section class="card set-card" id="consent" lang="bn">
-  <h2>সম্মতি (Consent)</h2>
-  <p><a href="{{ url_for('terms_page') }}">শর্তাবলি</a> · <a href="{{ url_for('privacy_page') }}">গোপনীয়তা নীতি</a></p>
-  <form method="post" action="{{ url_for('student_consent_save') }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    {{ toggle('terms', 'বর্তমান শর্তাবলি মেনে নিচ্ছি', 'AI সম্মতির জন্য আবশ্যক', c.terms) }}
-    {{ toggle('ai_processing', 'AI Data Processing', 'আমার লেখা AI সেবায় প্রক্রিয়া করা যাবে', c.ai_processing) }}
-    {{ toggle('auto_reply', 'AI Auto Reply', 'আমি offline থাকলে AI উত্তর দিতে পারবে', c.auto_reply) }}
     <button class="btn btn-primary" type="submit" {{ 'disabled' if readonly }}>Save</button>
   </form>
 </section>
